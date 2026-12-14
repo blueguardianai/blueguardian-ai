@@ -1,4 +1,4 @@
-// Browser implementation of the `api` that preload.js gives the desktop app.
+// The app's storage and AI `api`, implemented in the browser.
 // Everything stays on the device: data in IndexedDB, photos in Cache Storage (served back by sw.js),
 // and the AI model runs in the page through onnxruntime-web.
 // A cloud backend would be a third implementation of this same object.

@@ -4,7 +4,7 @@ import { renderLab, renderGame } from './ideas.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard.
-// Registered before the first await so an early event is not missed. Safari and the desktop app never send it.
+// Registered before the first await so an early event is not missed. Safari never sends it.
 let installPrompt;
 addEventListener('beforeinstallprompt', e => {
   if (localStorage.installLater) return; // dismissed: leave it to the browser's own menu
@@ -50,7 +50,7 @@ function css(color) {
 
 const stored = await api.loadDb();
 let db = stored ?? { version: 1, observations: [] };
-// Embeddings only compare within one model: the desktop app and the website use different ones.
+// Embeddings only compare within one model (backups from the old desktop app used another one).
 if (db.model !== TEXT.model) {
   for (const o of db.observations) for (const p of o.photos) p.emb = null;
   db.model = TEXT.model;
@@ -392,7 +392,7 @@ function newMap(id, tools = true) {
         L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); fn(); });
       };
       btn('fit', t('mapFit'), () => fitTo(m, m.pts));
-      if (api.platform === 'web' && navigator.geolocation) btn('locate', t('mapMe'), () => m.locate({ enableHighAccuracy: true }));
+      if (navigator.geolocation) btn('locate', t('mapMe'), () => m.locate({ enableHighAccuracy: true }));
       if (document.fullscreenEnabled) btn('expand', t('mapFull'), () =>
         (document.fullscreenElement ? document.exitFullscreen() : m.getContainer().requestFullscreen()));
       L.DomEvent.disableClickPropagation(bar);
@@ -720,8 +720,7 @@ function setLoc(lat, lon) {
   $('#obs-loc').innerHTML = `${icon('pin')}${draft.lat}, ${draft.lon}`;
 }
 
-// Browser geolocation needs a Google key inside Electron, so the button is website-only.
-$('#obs-locate').hidden = api.platform !== 'web' || !navigator.geolocation;
+$('#obs-locate').hidden = !navigator.geolocation;
 $('#obs-locate').onclick = () => navigator.geolocation.getCurrentPosition(
   pos => setLoc(pos.coords.latitude, pos.coords.longitude),
   () => { $('#obs-loc').textContent = t('locateFail'); },

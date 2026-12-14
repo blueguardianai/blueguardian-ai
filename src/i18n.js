@@ -217,7 +217,6 @@ const T = {
   storageTitle: ['Πού βρίσκονται τα δεδομένα σας', 'Where your data lives'],
   storage_web: ['Όλα αποθηκεύονται σε αυτόν τον browser, σε αυτή τη συσκευή. Τίποτα δεν ανεβαίνει σε διακομιστή, εκτός από τις καταγραφές που επιλέγετε να κοινοποιήσετε. Αν καθαρίσετε τα δεδομένα του browser θα χαθούν, γι’ αυτό κρατήστε αντίγραφο ασφαλείας.',
     'Everything is stored in this browser, on this device. Nothing is uploaded to a server, except the visits you choose to share. Clearing the browser data deletes it, so keep a backup.'],
-  storage_desktop: ['Όλα αποθηκεύονται σε αυτόν τον υπολογιστή. Τίποτα δεν ανεβαίνει σε διακομιστή, εκτός από τις καταγραφές που επιλέγετε να κοινοποιήσετε.', 'Everything is stored on this computer. Nothing is uploaded to a server, except the visits you choose to share.'],
   csvTitle: ['Ανοιχτά δεδομένα (CSV)', 'Open data (CSV)'],
   csvText: ['Ένας πίνακας με όλες τις καταγραφές, για Excel ή για να τον μοιραστείτε.', 'One table of all visits, for Excel or for sharing.'],
   csvBtn: ['Εξαγωγή CSV', 'Export CSV'],

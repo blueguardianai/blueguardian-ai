@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://gc.zgo.at; img-src 'self' data: https://blueguardianai.goatcounter.com; connect-src 'self' https://api.github.com https://anrguxneshfmtueyhqgb.supabase.co https://blueguardianai.goatcounter.com">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://gc.zgo.at; img-src 'self' data: https://blueguardianai.goatcounter.com; connect-src 'self' https://anrguxneshfmtueyhqgb.supabase.co https://blueguardianai.goatcounter.com">
   <title>BlueGuardian AI</title>
-  <meta name="description" content="BlueGuardian AI: καταγράψτε μια παραλία με φωτογραφίες και μετρήσεις, αφήστε την AI να αναγνωρίσει τα απορρίμματα και μετρήστε το αποτέλεσμα της δράσης σας. Record a beach, let the AI recognise litter, measure the result of your action.">
+  <meta name="description" content="BlueGuardian AI: ένα μαθητικό οικοσύστημα από την παρατήρηση στη δράση. Φωτογραφίες, αισθητήρες, AI και Copernicus για πιο καθαρές θάλασσες. A student ecosystem from observation to action, for cleaner seas.">
   <meta name="theme-color" content="#0b5cad">
   <link rel="icon" href="build/favicon.png">
   <link rel="apple-touch-icon" href="build/icon.png">
+  <link rel="preload" href="fonts/rounded-greek.woff2" as="font" type="font/woff2" crossorigin>
   <script src="app/theme.js"></script>
   <script src="site.js"></script>
   <link rel="stylesheet" href="site.css">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BlueGuardian AI">
   <meta property="og:title" content="BlueGuardian AI">
-  <meta property="og:description" content="Καταγράψτε μια παραλία, αφήστε την AI να βρει τα απορρίμματα και μετρήστε τι άλλαξε η δράση σας. Δωρεάν, για σχολεία.">
+  <meta property="og:description" content="Από τη γνώση στη δράση για πιο καθαρές θάλασσες. Ένα μαθητικό οικοσύστημα του 3ου Γυμνασίου Αργυρούπολης.">
   <meta property="og:url" content="https://blueguardianai.gr/">
   <meta property="og:image" content="https://blueguardianai.gr/img/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -32,14 +33,13 @@
         "@type": "SoftwareApplication",
         "name": "BlueGuardian AI",
         "url": "https://blueguardianai.gr/app/",
-        "description": "Record a beach with photos and readings, let the AI recognise litter, and measure the result of your clean-up. Free, for schools.",
+        "description": "A student ecosystem from observation to action: record a beach, let BlueVision AI recognise litter, and measure the result of your action. Free, for schools.",
         "applicationCategory": "EducationalApplication",
-        "operatingSystem": "Web, Windows, macOS, Linux",
+        "operatingSystem": "Web",
         "inLanguage": ["el", "en"],
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
         "image": "https://blueguardianai.gr/img/og.jpg",
-        "screenshot": "https://blueguardianai.gr/img/dash-en.jpg",
         "author": { "@type": "Organization", "name": "BlueGuardian AI", "url": "https://blueguardianai.gr/", "email": "BlueGuardianAI@gmail.com" }
       }
     ]
@@ -51,23 +51,57 @@
 <body>
   <svg style="display:none" aria-hidden="true">
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-bars" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-5M11 17V8M16 17V4"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0 0 6 3 3 0 0 0 3 5 3 3 0 0 0 5-1Zm0 0a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 0 6 3 3 0 0 1-3 5 3 3 0 0 1-5-1M8 9h1.5M14.5 9H16M8 14h2M14 14h2"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.1a4 4 0 0 1 0 7.8M22 21v-1a6 6 0 0 0-4-5.6"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-10-1 12-5 17-9 17Z"/><path d="M2 22c4-4 7-7 11-10"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-bottle" viewBox="0 0 24 24"><path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3ZM8 12h8M8 16h8"/></symbol>
+    <symbol id="i-fish" viewBox="0 0 24 24"><path d="M6.5 12c3-5 9-6 13.5 0-4.5 6-10.5 5-13.5 0ZM6.5 12 2 8v8Z"/><path d="M16 11h.01"/></symbol>
+    <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 7c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M2 12c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M2 17c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0Z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-4-7-13-7-13S5 11 5 15a7 7 0 0 0 7 7Z"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-sat" viewBox="0 0 24 24"><path d="m13 7-4-4-4 4 4 4M17 11l4 4-4 4-4-4M8.5 11.5l4 4 5-5-4-4ZM3 15a6 6 0 0 0 6 6M3 19a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24"><path d="M15 4a5 5 0 0 0-5 6.5L3 17.5 6.5 21l7-7A5 5 0 0 0 20 9l-3 1-2-2 1-3Z"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 2h6v4H9ZM9 12h6M9 16h4"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 15-6v14L3 13ZM11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 1 0 6 18.7M12 12v8M9 15l3-3 3 3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M8 16H3v5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-line" viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 4 4 5-6"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5 5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-boat" viewBox="0 0 24 24"><path d="M2 21c2 1 4 1 6 0s4-1 6 0 4 1 6 0M4 18l-1-5h18l-2 5M12 13V3l6 7h-6"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9ZM9 2v3M15 2v3M9 19v3M15 19v3M19 9h3M19 15h3M2 9h3M2 15h3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
   </svg>
 
   <header class="nav">
     <a class="brand" href="./"><img src="build/favicon.png" alt=""><b>BlueGuardian AI</b></a>
     <nav id="menu" popover>
-      <a href="#how"><span lang="el">Πώς λειτουργεί</span><span lang="en">How it works</span></a>
-      <a href="#ai">BlueVision AI</a>
-      <a href="#solutions"><span lang="el">Λύσεις</span><span lang="en">Solutions</span></a>
-      <a href="#about"><span lang="el">Η ομάδα</span><span lang="en">About</span></a>
-      <a href="app/#community"><span lang="el">Κοινότητα</span><span lang="en">Community</span></a>
+      <a href="#idea"><span lang="el">Η ιδέα</span><span lang="en">The idea</span></a>
+      <a href="#bluevision"><span lang="el">Εργαλεία</span><span lang="en">Tools</span></a>
+      <a href="#lab"><span lang="el">Λύσεις</span><span lang="en">Solutions</span></a>
+      <a href="#action"><span lang="el">Δράση</span><span lang="en">Action</span></a>
+      <a href="#community"><span lang="el">Κοινότητα</span><span lang="en">Community</span></a>
       <a href="#faq"><span lang="el">Ερωτήσεις</span><span lang="en">FAQ</span></a>
-      <a href="#download"><span lang="el">Λήψη</span><span lang="en">Download</span></a>
       <a href="https://github.com/blueguardianai/blueguardian-ai">GitHub</a>
       <a class="btn primary menu-app" href="app/"><span lang="el">Άνοιγμα εφαρμογής</span><span lang="en">Open the app</span></a>
     </nav>
@@ -80,174 +114,430 @@
   </header>
 
   <main>
+    <!-- 1. Title -->
     <section class="hero">
-      <p class="eyebrow"><span lang="el">Ομάδα BlueGuardian AI · 3ο Γυμνάσιο Αργυρούπολης</span><span lang="en">BlueGuardian AI team · 3rd Junior High School of Argyroupoli</span></p>
-      <h1><span lang="el">Από τη γνώση στη δράση, για πιο καθαρές θάλασσες</span><span lang="en">From knowledge to action, for cleaner seas</span></h1>
+      <p class="eyebrow"><span lang="el">3ο Γυμνάσιο Αργυρούπολης</span><span lang="en">3rd Junior High School of Argyroupoli</span></p>
+      <h1><img src="build/favicon.png" width="256" height="256" alt="">BlueGuardian AI</h1>
+      <p class="tagline"><span lang="el">Από τη γνώση στη δράση για <em>πιο καθαρές θάλασσες</em></span><span lang="en">From knowledge to action for <em>cleaner seas</em></span></p>
       <p class="lead">
-        <span lang="el">Καταγράψτε μια παραλία με φωτογραφίες και μετρήσεις. Η BlueVision AI αναγνωρίζει τα απορρίμματα, οι μαθητές την ελέγχουν, και στο τέλος βλέπετε με αριθμούς αν η δράση σας είχε αποτέλεσμα.</span>
-        <span lang="en">Record a beach with photos and measurements. BlueVision AI recognises the litter, students check it, and at the end you see in numbers whether your action made a difference.</span>
+        <span lang="el">Όλα ξεκίνησαν από μια απλή ερώτηση: τι μπορούμε να κάνουμε εμείς, ως μαθητές, για τις θάλασσές μας; Χρησιμοποιούμε όσα μαθαίνουμε, μαζί με την τεχνολογία, για να καταλάβουμε ένα πραγματικό πρόβλημα και να κάνουμε κάτι γι' αυτό.</span>
+        <span lang="en">It all started with a simple question: what can we, as students, do for our seas? We use what we learn, together with technology, to understand a real problem and do something about it.</span>
       </p>
       <div class="cta">
-        <a class="btn primary big" href="app/"><span lang="el">Άνοιγμα στον browser</span><span lang="en">Open in the browser</span><svg class="i"><use href="#i-arrow"/></svg></a>
-        <a class="btn big" href="#download"><svg class="i"><use href="#i-download"/></svg><span lang="el">Λήψη για υπολογιστή</span><span lang="en">Download for desktop</span></a>
+        <a class="btn primary big" href="app/"><span lang="el">Άνοιγμα εφαρμογής</span><span lang="en">Open the app</span><svg class="i"><use href="#i-arrow"/></svg></a>
+        <a class="btn big" href="#idea"><span lang="el">Η ιδέα μας</span><span lang="en">Our idea</span></a>
       </div>
-      <p class="fine"><span lang="el">Για Windows, macOS, Linux και κάθε browser. Δωρεάν, χωρίς λογαριασμό. Τα δεδομένα σας μένουν στη συσκευή σας, εκτός αν επιλέξετε να τα μοιραστείτε.</span><span lang="en">For Windows, macOS, Linux and any browser. Free, no account. Your data stays on your device unless you choose to share it.</span></p>
-      <figure class="shot hero-shot">
-        <picture lang="el"><source media="(max-width: 600px)" srcset="img/m-dash-el.jpg" width="780" height="1688"><img src="img/dash-el.jpg" width="1280" height="800" alt="Ο πίνακας ελέγχου του BlueGuardian AI με χάρτη, μετρήσεις και ευρήματα"></picture>
-        <picture lang="en"><source media="(max-width: 600px)" srcset="img/m-dash-en.jpg" width="780" height="1688"><img src="img/dash-en.jpg" width="1280" height="800" alt="The BlueGuardian AI dashboard with a map, readings and findings"></picture>
-      </figure>
-    </section>
-
-    <section id="how">
-      <h2><span lang="el">Πώς λειτουργεί</span><span lang="en">How it works</span></h2>
-      <ol class="steps">
-        <li><b><span lang="el">Παρατηρούμε</span><span lang="en">Observe</span></b>
-          <p><span lang="el">Πηγαίνετε στην παραλία και φωτογραφίζετε ό,τι βρίσκετε στην ακτή.</span><span lang="en">Go to the beach and photograph what you find on the shore.</span></p></li>
-        <li><b><span lang="el">Μετράμε</span><span lang="en">Measure</span></b>
-          <p><span lang="el">Σημειώνετε θερμοκρασία νερού, pH και πόσα απορρίμματα μετρήσατε, μαζί με το σημείο στον χάρτη.</span><span lang="en">Note the water temperature, pH and how much litter you counted, with the spot on the map.</span></p></li>
-        <li><b><span lang="el">Κατανοούμε</span><span lang="en">Understand</span></b>
-          <p><span lang="el">Η AI κατατάσσει κάθε φωτογραφία και ο πίνακας ελέγχου δείχνει τι αλλάζει με τον χρόνο.</span><span lang="en">The AI sorts every photo and the dashboard shows what changes over time.</span></p></li>
-        <li><b><span lang="el">Δρούμε και ξαναμετράμε</span><span lang="en">Act and measure again</span></b>
-          <p><span lang="el">Μετά τη δράση σας καταγράφετε ξανά. Η σύγκριση Πριν / Μετά δείχνει το αποτέλεσμα.</span><span lang="en">After your action you record again. The Before / After comparison shows the result.</span></p></li>
-      </ol>
-    </section>
-
-    <section id="demo">
-      <h2><span lang="el">Δείτε το σε 40 δευτερόλεπτα</span><span lang="en">See it in 40 seconds</span></h2>
-      <figure class="shot video">
-        <video lang="el" src="video/demo-el.mp4" poster="video/demo-el.jpg" width="1280" height="800" controls muted playsinline preload="none" aria-label="Παρουσίαση της εφαρμογής: πίνακας ελέγχου, BlueVision AI, Πριν / Μετά, 3D Innovation Lab, Save Symphonia Bay και Κοινότητα"></video>
-        <video lang="en" src="video/demo-en.mp4" poster="video/demo-en.jpg" width="1280" height="800" controls muted playsinline preload="none" aria-label="A tour of the app: dashboard, BlueVision AI, Before / After, 3D Innovation Lab, Save Symphonia Bay and Community"></video>
-      </figure>
-    </section>
-
-    <section id="ai" class="feature">
-      <div>
-        <h2>BlueVision AI</h2>
-        <p><span lang="el">Κάθε φωτογραφία κατατάσσεται σε μία από τέσσερις κατηγορίες, με το ποσοστό βεβαιότητας να φαίνεται πάντα.</span><span lang="en">Every photo is sorted into one of four categories, and the confidence is always shown.</span></p>
-        <ul class="classes">
-          <li style="--c:oklch(0.68 0.16 150)"><span lang="el">Καθαρή Ακτή</span><span lang="en">Clean Beach</span></li>
-          <li style="--c:oklch(0.64 0.2 20)"><span lang="el">Πλαστικά Απορρίμματα</span><span lang="en">Plastic Waste</span></li>
-          <li style="--c:oklch(0.74 0.15 65)"><span lang="el">Άλλα Απορρίμματα</span><span lang="en">Other Waste</span></li>
-          <li style="--c:oklch(0.62 0.17 295)"><span lang="el">Φυσικά Υλικά</span><span lang="en">Natural Materials</span></li>
-        </ul>
-        <h3><span lang="el">Ο άνθρωπος έχει τον τελευταίο λόγο</span><span lang="en">People have the final say</span></h3>
-        <p><span lang="el">Η AI κάνει και λάθη. Όταν ένας μαθητής πατήσει τη σωστή κατηγορία, η διόρθωση γίνεται παράδειγμα και οι παρόμοιες φωτογραφίες ενημερώνονται αμέσως.</span><span lang="en">The AI makes mistakes. When a student clicks the right category, the correction becomes an example and similar photos update straight away.</span></p>
-        <h3><span lang="el">Τρέχει στη συσκευή σας</span><span lang="en">It runs on your device</span></h3>
-        <p><span lang="el">Η ανάλυση γίνεται στη συσκευή σας: οι φωτογραφίες δεν ανεβαίνουν πουθενά για να αναλυθούν. Μετά την πρώτη φόρτωση, η εφαρμογή δουλεύει και χωρίς σύνδεση.</span><span lang="en">The analysis happens on your device: photos are not uploaded anywhere to be analysed. After the first load, the app also works offline.</span></p>
-      </div>
-      <figure class="shot">
-        <picture lang="el"><source media="(max-width: 600px)" srcset="img/m-ai-el.jpg" width="780" height="1688"><img src="img/ai-el.jpg" width="1280" height="800" loading="lazy" alt="Η σελίδα BlueVision AI με φωτογραφίες και ποσοστά ανά κατηγορία"></picture>
-        <picture lang="en"><source media="(max-width: 600px)" srcset="img/m-ai-en.jpg" width="780" height="1688"><img src="img/ai-en.jpg" width="1280" height="800" loading="lazy" alt="The BlueVision AI page with photos and a confidence per category"></picture>
-      </figure>
-    </section>
-
-    <section class="feature flip">
-      <div>
-        <h2><span lang="el">Πριν και Μετά</span><span lang="en">Before and After</span></h2>
-        <p><span lang="el">Η δράση μας είχε πραγματικό και μετρήσιμο αποτέλεσμα; Η εφαρμογή βάζει δίπλα δίπλα την κατάσταση πριν, την ημέρα της δράσης και την κατάσταση μετά, και υπολογίζει τη διαφορά.</span><span lang="en">Did our action have a real, measurable result? The app puts the state before, the day of the action and the state after side by side, and works out the difference.</span></p>
-        <h3><span lang="el">Ανοιχτά δεδομένα</span><span lang="en">Open data</span></h3>
-        <p><span lang="el">Όλες οι καταγραφές εξάγονται σε CSV, για το Excel, για μια εργασία ή για να τις μοιραστείτε με τον δήμο σας.</span><span lang="en">Every visit exports to CSV, for Excel, for a school project or to share with your municipality.</span></p>
-        <h3><span lang="el">Αναφορά PDF και QR</span><span lang="en">PDF report and QR code</span></h3>
-        <p><span lang="el">Κάθε παραλία βγάζει μια αναφορά για εκτύπωση: γραφήματα, ευρήματα, πριν και μετά. Ο κωδικός QR πάνω της ανοίγει νέα καταγραφή σε αυτή την παραλία.</span><span lang="en">Every beach prints a report: charts, findings, before and after. Its QR code opens a new visit at that beach.</span></p>
-        <h3><span lang="el">Κοινότητα σχολείων</span><span lang="en">A community of schools</span></h3>
-        <p><span lang="el">Αν θέλετε, μοιράζεστε μια καταγραφή με το όνομα του σχολείου σας. Όλες οι κοινόχρηστες καταγραφές εμφανίζονται σε έναν <a class="link" href="app/#community">κοινό χάρτη</a>. Η εφαρμογή συγκρίνει τις μετρήσεις σας με 8 ελληνικές παραλίες της έρευνας MIO-ECSDE & HELMEPA.</span><span lang="en">If you want, you share a visit under your school's name. Every shared visit appears on one <a class="link" href="app/#community">common map</a>. The app compares your counts with 8 Greek beaches from the MIO-ECSDE & HELMEPA survey.</span></p>
-        <h3><span lang="el">Χάρτης και δορυφόρος</span><span lang="en">Map and satellite</span></h3>
-        <p><span lang="el">Οι παραλίες σας εμφανίζονται σε χάρτη, με δορυφορική εικόνα υψηλής ανάλυσης.</span><span lang="en">Your beaches appear on a map, with high-resolution satellite imagery.</span></p>
-      </div>
-      <figure class="shot">
-        <picture lang="el"><source media="(max-width: 600px)" srcset="img/m-compare-el.jpg" width="780" height="1688"><img src="img/compare-el.jpg" width="1280" height="800" loading="lazy" alt="Σύγκριση Πριν, Δράση, Μετά για μια παραλία"></picture>
-        <picture lang="en"><source media="(max-width: 600px)" srcset="img/m-compare-en.jpg" width="780" height="1688"><img src="img/compare-en.jpg" width="1280" height="800" loading="lazy" alt="Before, Action, After comparison for one beach"></picture>
-      </figure>
-    </section>
-
-    <section id="solutions" class="feature">
-      <div>
-        <h2><span lang="el">Από τα δεδομένα στις λύσεις</span><span lang="en">From data to solutions</span></h2>
-        <h3>3D Innovation Lab</h3>
-        <p><span lang="el">Σχεδιάζουμε πρωτότυπα στο Tinkercad και τα φτιάχνουμε σε 3D εκτυπωτή: ένα Έξυπνο Φράγμα Ποταμού, έναν Πλωτό Συλλέκτη Απορριμμάτων και έναν Έξυπνο Παράκτιο Σταθμό. Σχεδιάζουμε, κατασκευάζουμε, δοκιμάζουμε, μετράμε και βελτιώνουμε. <a class="link" href="app/#lab">Ανοίξτε το Lab</a>.</span><span lang="en">We design prototypes in Tinkercad and make them on a 3D printer: a Smart River Gate, a Floating Waste Collector and a Smart Coastal Station. We design, build, test, measure and improve. <a class="link" href="app/#lab">Open the Lab</a>.</span></p>
-        <h3>Save Symphonia Bay</h3>
-        <p><span lang="el">Ένα παιχνίδι στρατηγικής για την τάξη. Ο Θαλάσσιος Επιστήμονας, ο Ειδικός AI και Δεδομένων, ο Υπεύθυνος Λήψης Αποφάσεων και ο Εκπρόσωπος των Πολιτών αντιμετωπίζουν καταιγίδες, πετρελαιοκηλίδες και ειδοποιήσεις Copernicus με λίγους πόρους. Δεν συμφωνούν πάντα: τα δεδομένα βοηθούν, αλλά οι άνθρωποι αποφασίζουν. <a class="link" href="app/#game">Παίξτε τώρα</a>.</span><span lang="en">A strategy game for the classroom. The Marine Scientist, the AI and Data Specialist, the Decision Maker and the Citizens' Representative face storms, oil spills and Copernicus alerts with few resources. They don't always agree: data helps, but people decide. <a class="link" href="app/#game">Play now</a>.</span></p>
-      </div>
-      <figure class="shot">
-        <picture lang="el"><source media="(max-width: 600px)" srcset="img/m-game-el.jpg" width="780" height="1688"><img src="img/game-el.jpg" width="1280" height="800" loading="lazy" alt="Ένας γύρος του Save Symphonia Bay με κάρτα γεγονότος, δείκτες και τις προτάσεις των ρόλων"></picture>
-        <picture lang="en"><source media="(max-width: 600px)" srcset="img/m-game-en.jpg" width="780" height="1688"><img src="img/game-en.jpg" width="1280" height="800" loading="lazy" alt="A round of Save Symphonia Bay with an event card, indicators and what each role suggests"></picture>
-      </figure>
-    </section>
-
-    <section id="impact">
-      <h2><span lang="el">Τι έχουμε καταγράψει μαζί</span><span lang="en">What we have recorded together</span></h2>
-      <p><span lang="el">Ζωντανά από τον κοινό χάρτη, με ό,τι έχουν μοιραστεί τα σχολεία.</span><span lang="en">Live from the common map, counting what schools have shared.</span></p>
-      <dl class="stats">
-        <div><dt><span lang="el">Καταγραφές</span><span lang="en">Visits</span></dt><dd data-stat="visits">–</dd></div>
-        <div><dt><span lang="el">Σχολεία</span><span lang="en">Schools</span></dt><dd data-stat="schools">–</dd></div>
-        <div><dt><span lang="el">Παραλίες</span><span lang="en">Beaches</span></dt><dd data-stat="beaches">–</dd></div>
-        <div><dt><span lang="el">Απορρίμματα που μετρήθηκαν</span><span lang="en">Litter pieces counted</span></dt><dd data-stat="litter">–</dd></div>
-      </dl>
-      <p class="fine" id="stats-empty" hidden><span lang="el">Δεν έχει μοιραστεί ακόμη καμία καταγραφή. Γίνετε το πρώτο σχολείο στον <a class="link" href="app/#community">κοινό χάρτη</a>!</span><span lang="en">No visit has been shared yet. Be the first school on the <a class="link" href="app/#community">common map</a>!</span></p>
-    </section>
-
-    <section id="about" class="about">
-      <h2><span lang="el">Η ομάδα</span><span lang="en">About the project</span></h2>
-      <p><span lang="el">Είμαστε η μαθητική ομάδα BlueGuardian AI του 3ου Γυμνασίου Αργυρούπολης. Ξεκινήσαμε από ένα απλό ερώτημα: όταν καθαρίζουμε μια παραλία, πώς ξέρουμε ότι άλλαξε πραγματικά κάτι; Γι' αυτό φτιάξαμε ένα εργαλείο που μετατρέπει τις παρατηρήσεις μας σε δεδομένα, τα δεδομένα σε λύσεις και τις λύσεις σε αποφάσεις που παίρνουμε μαζί.</span><span lang="en">We are the BlueGuardian AI student team of the 3rd Junior High School of Argyroupoli. We started from a simple question: when we clean a beach, how do we know that something really changed? So we built a tool that turns our observations into data, the data into solutions, and the solutions into decisions we make together.</span></p>
-      <ul class="facts">
-        <li><b><span lang="el">Δωρεάν</span><span lang="en">Free</span></b><span lang="el">Χωρίς λογαριασμό και χωρίς διαφημίσεις, για κάθε σχολείο.</span><span lang="en">No account and no ads, for every school.</span></li>
-        <li><b><span lang="el">Ανοιχτός κώδικας</span><span lang="en">Open source</span></b><span lang="el">Όλος ο κώδικας είναι στο <a class="link" href="https://github.com/blueguardianai/blueguardian-ai">GitHub</a>.</span><span lang="en">All the code is on <a class="link" href="https://github.com/blueguardianai/blueguardian-ai">GitHub</a>.</span></li>
-        <li><b><span lang="el">Ιδιωτικότητα</span><span lang="en">Private</span></b><span lang="el">Η AI τρέχει στη συσκευή σας. Μοιράζεστε μόνο ό,τι επιλέξετε.</span><span lang="en">The AI runs on your device. You share only what you choose.</span></li>
+      <img class="hero-art" src="img/idea/hero.webp" width="2400" height="402" alt="" fetchpriority="high">
+      <ul class="pillars">
+        <li style="--c:var(--blue)"><svg class="i"><use href="#i-eye"/></svg><b><span lang="el">Παρατηρούμε</span><span lang="en">Observe</span></b></li>
+        <li style="--c:var(--green)"><svg class="i"><use href="#i-bars"/></svg><b><span lang="el">Μετράμε</span><span lang="en">Measure</span></b></li>
+        <li style="--c:var(--yellow)"><svg class="i"><use href="#i-brain"/></svg><b><span lang="el">Κατανοούμε</span><span lang="en">Understand</span></b></li>
+        <li style="--c:var(--purple)"><svg class="i"><use href="#i-bulb"/></svg><b><span lang="el">Σχεδιάζουμε</span><span lang="en">Design</span></b></li>
+        <li style="--c:var(--red)"><svg class="i"><use href="#i-users"/></svg><b><span lang="el">Αποφασίζουμε</span><span lang="en">Decide</span></b></li>
+        <li style="--c:var(--blue)"><svg class="i"><use href="#i-leaf"/></svg><b><span lang="el">Δρούμε</span><span lang="en">Act</span></b></li>
+        <li style="--c:var(--green)"><svg class="i"><use href="#i-globe"/></svg><b><span lang="el">Εμπνέουμε</span><span lang="en">Inspire</span></b></li>
       </ul>
     </section>
 
-    <section id="download">
-      <h2><span lang="el">Χρησιμοποιήστε το</span><span lang="en">Use it</span></h2>
-      <div class="options">
-        <div class="card">
-          <h3><span lang="el">Στον browser</span><span lang="en">In the browser</span></h3>
-          <p><span lang="el">Σε υπολογιστή, tablet ή κινητό, χωρίς εγκατάσταση. Την πρώτη φορά κατεβαίνει το μοντέλο AI (περίπου 90 MB).</span><span lang="en">On a computer, tablet or phone, with nothing to install. The first time, the AI model downloads (about 90 MB).</span></p>
-          <p class="phone-tip"><span lang="el">Στο κινητό: ανοίξτε την εφαρμογή και πατήστε «Προσθήκη στην οθόνη Αφετηρίας» (iPhone, κουμπί Κοινοποίηση) ή «Εγκατάσταση εφαρμογής» (Android, μενού ⋮). Ανοίγει σαν κανονική εφαρμογή.</span><span lang="en">On a phone: open the app and tap "Add to Home Screen" (iPhone, Share button) or "Install app" (Android, ⋮ menu). It then opens like a normal app.</span></p>
-          <a class="btn primary" href="app/"><span lang="el">Άνοιγμα εφαρμογής</span><span lang="en">Open the app</span></a>
+    <!-- 2. The problem -->
+    <section id="problem">
+      <header class="head">
+        <h2><span lang="el">Το πρόβλημα</span><span lang="en">The problem</span></h2>
+      </header>
+      <div class="split problem">
+        <img class="art" src="img/idea/problem.webp" width="1600" height="548" loading="lazy" alt="Μια χελώνα μπλεγμένη σε δίχτυ, δίπλα σε ακτή γεμάτη πλαστικά">
+        <ul class="icon-list">
+          <li><span class="ic"><svg class="i"><use href="#i-bottle"/></svg></span><span lang="el">Πλαστικά και απορρίμματα στις ακτές</span><span lang="en">Plastics and litter on the shores</span></li>
+          <li><span class="ic"><svg class="i"><use href="#i-fish"/></svg></span><span lang="el">Επιπτώσεις στη θαλάσσια ζωή</span><span lang="en">Harm to marine life</span></li>
+          <li><span class="ic"><svg class="i"><use href="#i-waves"/></svg></span><span lang="el">Υποβάθμιση παράκτιων οικοσυστημάτων</span><span lang="en">Damaged coastal ecosystems</span></li>
+          <li><span class="ic"><svg class="i"><use href="#i-thermo"/></svg></span><span lang="el">Περιβαλλοντικές αλλαγές</span><span lang="en">Environmental change</span></li>
+        </ul>
+      </div>
+      <p class="wide"><span lang="el">Είναι σημαντικό να καθαρίσουμε μια παραλία. Αλλά τι γίνεται μετά; Πώς ξέρουμε ότι αυτό που κάναμε είχε πραγματικά αποτέλεσμα; Δεν αρκεί μια φωτογραφία πριν και μετά. Χρειαζόμαστε παρατήρηση, μετρήσεις και δεδομένα.</span><span lang="en">Cleaning a beach matters. But what happens next? How do we know that what we did really worked? One photo before and one after is not enough. We need observation, measurements and data.</span></p>
+      <p class="question"><span lang="el">Η δράση μας είχε πραγματικό <em>και μετρήσιμο αποτέλεσμα;</em></span><span lang="en">Did our action have a real <em>and measurable result?</em></span><svg class="i"><use href="#i-question"/></svg></p>
+    </section>
+
+    <!-- 3. The idea: a cycle -->
+    <section id="idea">
+      <header class="head">
+        <h2><span lang="el">Η ιδέα μας</span><span lang="en">Our idea</span></h2>
+        <p class="sub"><span lang="el">Ένα μαθητικό οικοσύστημα από την παρατήρηση στη δράση</span><span lang="en">A student ecosystem from observation to action</span></p>
+      </header>
+      <p class="wide"><span lang="el">Σχεδιάσαμε το BlueGuardian AI σαν έναν κύκλο. Ο κύκλος δεν τελειώνει με τη δράση: επιστρέφουμε στο ίδιο σημείο και μετράμε ξανά, γιατί θέλουμε στοιχεία που να δείχνουν αν πραγματικά κάναμε τη διαφορά.</span><span lang="en">We designed BlueGuardian AI as a cycle. It does not end with the action: we return to the same spot and measure again, because we want evidence that shows whether we really made a difference.</span></p>
+      <ol class="ring">
+        <li style="--i:0"><img src="img/idea/c-observe.webp" width="400" height="400" loading="lazy" alt=""><b><svg class="i"><use href="#i-eye"/></svg><span lang="el">Παρατηρούμε</span><span lang="en">Observe</span></b></li>
+        <li style="--i:1"><img src="img/idea/c-measure.webp" width="400" height="400" loading="lazy" alt=""><b><svg class="i"><use href="#i-bars"/></svg><span lang="el">Μετράμε</span><span lang="en">Measure</span></b></li>
+        <li style="--i:2"><img src="img/idea/c-analyze.webp" width="400" height="400" loading="lazy" alt=""><b><svg class="i"><use href="#i-brain"/></svg><span lang="el">Αναλύουμε με AI</span><span lang="en">Analyse with AI</span></b></li>
+        <li style="--i:3"><img src="img/idea/c-design.webp" width="400" height="400" loading="lazy" alt=""><b><svg class="i"><use href="#i-gear"/></svg><span lang="el">Σχεδιάζουμε λύσεις</span><span lang="en">Design solutions</span></b></li>
+        <li style="--i:4"><img src="img/idea/c-decide.webp" width="400" height="400" loading="lazy" alt=""><b><svg class="i"><use href="#i-users"/></svg><span lang="el">Αποφασίζουμε μαζί</span><span lang="en">Decide together</span></b></li>
+        <li style="--i:5"><img src="img/idea/c-act.webp" width="400" height="400" loading="lazy" alt=""><b><svg class="i"><use href="#i-leaf"/></svg><span lang="el">Δρούμε</span><span lang="en">Act</span></b></li>
+        <li style="--i:6"><img src="img/idea/c-recheck.webp" width="400" height="400" loading="lazy" alt=""><b><svg class="i"><use href="#i-refresh"/></svg><span lang="el">Επιστρέφουμε και μετράμε ξανά</span><span lang="en">Return and measure again</span></b></li>
+        <li class="ring-core" aria-hidden="true"><img src="build/favicon.png" width="256" height="256" alt=""><b>BlueGuardian AI</b></li>
+      </ol>
+    </section>
+
+    <!-- 4. BlueVision AI -->
+    <section id="bluevision">
+      <header class="head">
+        <h2>BlueVision AI</h2>
+        <p class="sub"><span lang="el">Σύστημα Τεχνητής Νοημοσύνης για την αναγνώριση εικόνων της ακτής</span><span lang="en">An AI system that recognises pictures of the shore</span></p>
+      </header>
+      <div class="split">
+        <div>
+          <p><span lang="el">Συλλέγουμε φωτογραφίες και εκπαιδεύουμε το μοντέλο ώστε να αναγνωρίζει τέσσερις κατηγορίες. Μετά του δίνουμε μια φωτογραφία που δεν έχει ξαναδεί και περιμένουμε την πρόβλεψή του.</span><span lang="en">We collect photos and train the model to recognise four categories. Then we give it a photo it has never seen and wait for its prediction.</span></p>
+          <ol class="flow">
+            <li><span class="ic"><svg class="i"><use href="#i-camera"/></svg></span><span lang="el">Συλλέγουμε φωτογραφίες από τις ακτές μας</span><span lang="en">We collect photos from our shores</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-brain"/></svg></span><span lang="el">Εκπαιδεύουμε το μοντέλο με τις φωτογραφίες</span><span lang="en">We train the model with the photos</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><span lang="el">Δίνουμε μια νέα φωτογραφία και περιμένουμε την πρόβλεψη</span><span lang="en">We give it a new photo and wait for the prediction</span></li>
+          </ol>
+          <a class="btn primary" href="app/#ai"><span lang="el">Δοκιμάστε τη BlueVision AI</span><span lang="en">Try BlueVision AI</span><svg class="i"><use href="#i-arrow"/></svg></a>
         </div>
-        <div class="card">
-          <h3>Windows</h3>
-          <p><span lang="el">Πρόγραμμα εγκατάστασης για Windows 10 και 11. Μεγαλύτερο και ακριβέστερο μοντέλο AI, δουλεύει πλήρως χωρίς σύνδεση (περίπου 700 MB).</span><span lang="en">Installer for Windows 10 and 11. A larger, more accurate AI model that works fully offline (about 700 MB).</span></p>
-          <div class="dl"><a class="btn" data-dl="windows"><svg class="i"><use href="#i-download"/></svg><span lang="el">Λήψη (.exe)</span><span lang="en">Download (.exe)</span></a></div>
+        <img class="art" src="img/idea/bv-screen.webp" width="1200" height="900" loading="lazy" alt="Η BlueVision AI σε φορητό υπολογιστή: Πλαστικά Απορρίμματα 92%">
+      </div>
+      <ul class="cats">
+        <li style="--c:var(--green)"><b><span lang="el">Καθαρή Ακτή</span><span lang="en">Clean Beach</span></b><img src="img/idea/cat-clean.webp" width="640" height="504" loading="lazy" alt=""></li>
+        <li style="--c:var(--red)"><b><span lang="el">Πλαστικά Απορρίμματα</span><span lang="en">Plastic Waste</span></b><img src="img/idea/cat-plastic.webp" width="640" height="478" loading="lazy" alt=""></li>
+        <li style="--c:var(--orange)"><b><span lang="el">Άλλα Απορρίμματα</span><span lang="en">Other Waste</span></b><img src="img/idea/cat-other.webp" width="640" height="478" loading="lazy" alt=""></li>
+        <li style="--c:var(--purple)"><b><span lang="el">Φυσικά Υλικά</span><span lang="en">Natural Materials</span></b><img src="img/idea/cat-natural.webp" width="640" height="464" loading="lazy" alt=""></li>
+      </ul>
+      <div class="verdicts">
+        <div class="verdict ok">
+          <h3><svg class="i"><use href="#i-check"/></svg><span lang="el">Κάποιες φορές τα καταφέρνει πολύ καλά</span><span lang="en">Sometimes it does really well</span></h3>
+          <figure><img src="img/idea/cat-clean.webp" width="640" height="504" loading="lazy" alt=""><figcaption style="--c:var(--green)"><span lang="el">Καθαρή Ακτή</span><span lang="en">Clean Beach</span><i style="--p:98%"></i><b>98%</b></figcaption></figure>
+          <figure><img src="img/idea/cat-plastic.webp" width="640" height="478" loading="lazy" alt=""><figcaption style="--c:var(--red)"><span lang="el">Πλαστικά Απορρίμματα</span><span lang="en">Plastic Waste</span><i style="--p:95%"></i><b>95%</b></figcaption></figure>
         </div>
-        <div class="card">
-          <h3>macOS</h3>
-          <p><span lang="el">Για Mac με Apple Silicon (M1 και νεότερα). Σε Mac με Intel χρησιμοποιήστε την εφαρμογή στον browser. Την πρώτη φορά κάντε δεξί κλικ στην εφαρμογή και «Άνοιγμα», επειδή δεν είναι υπογεγραμμένη από την Apple.</span><span lang="en">For Macs with Apple Silicon (M1 and newer). On Intel Macs, use the browser app. The first time, right-click the app and choose "Open", because it is not signed by Apple.</span></p>
-          <div class="dl">
-            <a class="btn" data-dl="macArm"><svg class="i"><use href="#i-download"/></svg>Apple Silicon</a>
-          </div>
-        </div>
-        <div class="card">
-          <h3>Linux</h3>
-          <p><span lang="el">Πακέτο .deb για Debian, Ubuntu και Mint, ή AppImage που τρέχει σε κάθε διανομή χωρίς εγκατάσταση.</span><span lang="en">A .deb package for Debian, Ubuntu and Mint, or an AppImage that runs on any distribution without installing.</span></p>
-          <div class="dl">
-            <a class="btn" data-dl="linuxDeb"><svg class="i"><use href="#i-download"/></svg>.deb</a>
-            <a class="btn" data-dl="linux"><svg class="i"><use href="#i-download"/></svg>AppImage</a>
-          </div>
+        <div class="verdict bad">
+          <h3><svg class="i"><use href="#i-x"/></svg><span lang="el">Κάποιες άλλες όμως… η AI κάνει λάθος!</span><span lang="en">But other times… the AI gets it wrong!</span></h3>
+          <figure><img src="img/idea/cat-natural.webp" width="640" height="464" loading="lazy" alt=""><figcaption style="--c:var(--red)"><span lang="el">Πλαστικά Απορρίμματα</span><span lang="en">Plastic Waste</span><i style="--p:78%"></i><b>78%</b></figcaption></figure>
+          <p class="bubble"><span lang="el">Αυτό είναι φυσικό υλικό, όχι πλαστικό!</span><span lang="en">That's a natural material, not plastic!</span></p>
         </div>
       </div>
-      <p class="fine"><span lang="el">Μεταφέρετε τα δεδομένα σας ανάμεσα στον browser και την εφαρμογή από τη σελίδα «Δεδομένα», με αντίγραφο ασφαλείας.</span><span lang="en">Move your data between the browser and the desktop app from the "Data" page, using a backup file.</span></p>
     </section>
+
+    <!-- 5. Human in the Loop -->
+    <section id="loop">
+      <header class="head">
+        <h2>Human in the Loop</h2>
+        <p class="sub"><span lang="el">Ο άνθρωπος μέσα στη διαδικασία ελέγχου της Τεχνητής Νοημοσύνης</span><span lang="en">People inside the loop that checks the AI</span></p>
+      </header>
+      <p class="wide"><span lang="el">Όταν η AI κάνει λάθος, δεν το θεωρούμε αποτυχία. Αντίθετα, είναι μια ευκαιρία να μάθουμε.</span><span lang="en">When the AI makes a mistake, we don't see it as a failure. It's a chance to learn.</span></p>
+      <ol class="chain">
+        <li><img src="img/idea/cat-natural.webp" width="640" height="464" loading="lazy" alt=""><b><span lang="el">Μια φωτογραφία που δεν έχει ξαναδεί η AI</span><span lang="en">A photo the AI has never seen</span></b></li>
+        <li class="bad"><span class="ic"><svg class="i"><use href="#i-x"/></svg></span><b><span lang="el">Λανθασμένη πρόβλεψη</span><span lang="en">Wrong prediction</span></b><span lang="el">Η AI μπερδεύει το φυσικό υλικό με σκουπίδι.</span><span lang="en">The AI mistakes a natural material for litter.</span></li>
+        <li><img src="img/idea/hitl-check.webp" width="640" height="484" loading="lazy" alt=""><b><span lang="el">Ελέγχουμε: σωστή κατηγορία, Φυσικά Υλικά</span><span lang="en">We check: right category, Natural Materials</span></b></li>
+        <li><span class="ic"><svg class="i"><use href="#i-db"/></svg></span><b><span lang="el">Προσθέτουμε το σωστό παράδειγμα στα δεδομένα μας</span><span lang="en">We add the right example to our data</span></b></li>
+        <li><span class="ic"><svg class="i"><use href="#i-gear"/></svg></span><b><span lang="el">Εκπαιδεύουμε ξανά το μοντέλο</span><span lang="en">We train the model again</span></b></li>
+      </ol>
+      <div class="split">
+        <div>
+          <p class="logic"><span><svg class="i"><use href="#i-brain"/></svg><span lang="el">Η AI προβλέπει</span><span lang="en">AI predicts</span></span><svg class="i"><use href="#i-arrow"/></svg><span><svg class="i"><use href="#i-users"/></svg><span lang="el">Οι άνθρωποι επαληθεύουν</span><span lang="en">Humans verify</span></span></p>
+          <p><span lang="el">Έτσι μάθαμε ότι η Τεχνητή Νοημοσύνη μπορεί να είναι ένας πολύ δυνατός βοηθός.</span><span lang="en">This is how we learned that AI can be a very strong helper.</span></p>
+          <p class="quote"><span lang="el">Ο άνθρωπος όμως παραμένει στο κέντρο και έχει τον τελευταίο λόγο.</span><span lang="en">But people stay at the centre and have the final say.</span></p>
+        </div>
+        <img class="art" src="img/idea/hitl-team.webp" width="1400" height="881" loading="lazy" alt="Μαθητές κάνουν high five σε μια παραλία">
+      </div>
+    </section>
+
+    <!-- 6. Smart Monitoring Kit -->
+    <section id="kit">
+      <header class="head">
+        <h2>Smart Monitoring Kit</h2>
+        <p class="sub"><span lang="el">Έξυπνο Σύστημα Περιβαλλοντικής Παρακολούθησης</span><span lang="en">A smart environmental monitoring system</span></p>
+      </header>
+      <div class="split">
+        <img class="art" src="img/idea/kit-team.webp" width="1400" height="730" loading="lazy" alt="Μαθητές μετρούν το νερό της θάλασσας με micro:bit και αισθητήρες">
+        <div>
+          <p><span lang="el">Οι φωτογραφίες δεν μπορούν να μας πουν τα πάντα για την κατάσταση μιας παραλίας. Γι' αυτό χρησιμοποιούμε και <b>micro:bit</b> ή <b>Arduino</b> με αισθητήρες: θερμοκρασία, pH και, ανάλογα με τον εξοπλισμό μας, άλλες περιβαλλοντικές παραμέτρους.</span><span lang="en">Photos can't tell us everything about the state of a beach. So we also use a <b>micro:bit</b> or an <b>Arduino</b> with sensors: temperature, pH and, depending on our equipment, other environmental readings.</span></p>
+          <ul class="parts">
+            <li><img src="img/idea/kit-microbit.webp" width="400" height="338" loading="lazy" alt=""><b>micro:bit</b></li>
+            <li><img src="img/idea/kit-arduino.webp" width="400" height="282" loading="lazy" alt=""><b>Arduino</b></li>
+            <li><img src="img/idea/kit-temp.webp" width="360" height="311" loading="lazy" alt=""><b><span lang="el">Αισθητήρας θερμοκρασίας</span><span lang="en">Temperature sensor</span></b><small>DS18B20</small></li>
+            <li><img src="img/idea/kit-ph.webp" width="360" height="311" loading="lazy" alt=""><b><span lang="el">Αισθητήρας pH</span><span lang="en">pH sensor</span></b></li>
+          </ul>
+          <p class="fine"><span lang="el">Και άλλοι αισθητήρες, ανάλογα με τον εξοπλισμό μας: φωτισμός, θολερότητα, αλατότητα, ήχος.</span><span lang="en">And other sensors, depending on our equipment: light, turbidity, salinity, sound.</span></p>
+        </div>
+      </div>
+      <div class="split">
+        <ol class="steps4">
+          <li style="--c:var(--blue)"><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><b><span lang="el">Μετράμε</span><span lang="en">Measure</span></b></li>
+          <li style="--c:var(--green)"><span class="ic"><svg class="i"><use href="#i-db"/></svg></span><b><span lang="el">Καταγράφουμε</span><span lang="en">Record</span></b></li>
+          <li style="--c:var(--yellow)"><span class="ic"><svg class="i"><use href="#i-bars"/></svg></span><b><span lang="el">Συγκρίνουμε</span><span lang="en">Compare</span></b></li>
+          <li style="--c:var(--red)"><span class="ic"><svg class="i"><use href="#i-alert"/></svg></span><b><span lang="el">Εντοπίζουμε την αλλαγή</span><span lang="en">Detect the change</span></b></li>
+        </ol>
+        <p class="note"><svg class="i"><use href="#i-pin"/></svg><span lang="el">Καταγράφουμε πού και πότε έγινε κάθε μέτρηση, ώστε να μπορούμε να επιστρέψουμε και να συγκρίνουμε.</span><span lang="en">We record where and when every measurement was taken, so we can come back and compare.</span></p>
+      </div>
+    </section>
+
+    <!-- 7. Copernicus & Dashboard -->
+    <section id="copernicus">
+      <header class="head">
+        <h2>Copernicus &amp; BlueGuardian Dashboard</h2>
+        <p class="sub"><span lang="el">Η παραλία από κοντά και από ψηλά</span><span lang="en">The beach up close and from above</span></p>
+      </header>
+      <p class="wide"><span lang="el">Μέχρι τώρα κοιτούσαμε την παραλία από κοντά. Σκεφτήκαμε όμως: τι θα γινόταν αν μπορούσαμε να τη δούμε και από ψηλά; Εδώ χρησιμοποιούμε το Copernicus, το Ευρωπαϊκό Πρόγραμμα Παρατήρησης της Γης.</span><span lang="en">Until now we looked at the beach up close. But we wondered: what if we could also see it from above? This is where we use Copernicus, the European Earth observation programme.</span></p>
+      <ol class="trio">
+        <li><img src="img/idea/cop-field.webp" width="900" height="613" loading="lazy" alt=""><h3><svg class="i"><use href="#i-waves"/></svg><span lang="el">Δεδομένα Πεδίου</span><span lang="en">Field data</span></h3><p><span lang="el">Βρισκόμαστε στην ακτή, φωτογραφίζουμε και κάνουμε τις δικές μας μετρήσεις με το Smart Monitoring Kit.</span><span lang="en">We are on the shore, taking photos and our own measurements with the Smart Monitoring Kit.</span></p></li>
+        <li><img src="img/idea/cop-map.webp" width="900" height="360" loading="lazy" alt=""><h3><svg class="i"><use href="#i-sat"/></svg><span lang="el">Δεδομένα Παρατήρησης της Γης</span><span lang="en">Earth observation data</span></h3><p><span lang="el">Με τα δορυφορικά δεδομένα του Copernicus παρατηρούμε την ευρύτερη περιοχή και έχουμε μια μεγαλύτερη εικόνα.</span><span lang="en">With Copernicus satellite data we observe the wider area and get a bigger picture.</span></p></li>
+        <li><img src="img/idea/cop-dash.webp" width="1000" height="570" loading="lazy" alt=""><h3><svg class="i"><use href="#i-layers"/></svg>BlueGuardian Dashboard</h3><p><span lang="el">Όλες οι πληροφορίες συγκεντρώνονται στον Πίνακα Ελέγχου BlueGuardian.</span><span lang="en">All the information comes together in the BlueGuardian Dashboard.</span></p></li>
+      </ol>
+      <div class="equation">
+        <p><b><span lang="el">Έδαφος + Διάστημα = Μεγαλύτερη εικόνα</span><span lang="en">Ground + Space = Bigger Picture</span></b></p>
+        <img src="img/idea/cop-island.webp" width="800" height="470" loading="lazy" alt="">
+      </div>
+    </section>
+
+    <!-- 8. Digital Twin -->
+    <section id="twin">
+      <header class="head">
+        <h2>Digital Twin</h2>
+        <p class="sub"><span lang="el">Ψηφιακό Δίδυμο της Παραλίας</span><span lang="en">A digital twin of the beach</span></p>
+      </header>
+      <div class="split">
+        <div>
+          <p><span lang="el">Με όλα αυτά δημιουργούμε ένα ψηφιακό προφίλ της πραγματικής περιοχής, που εξελίσσεται κάθε φορά που επιστρέφουμε και προσθέτουμε νέα δεδομένα.</span><span lang="en">With all of this we build a digital profile of the real place, which grows every time we come back and add new data.</span></p>
+          <ul class="icon-list compact">
+            <li><span class="ic"><svg class="i"><use href="#i-camera"/></svg></span><span lang="el">Φωτογραφίες</span><span lang="en">Photos</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-thermo"/></svg></span><span lang="el">Μετρήσεις αισθητήρων</span><span lang="en">Sensor readings</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-brain"/></svg></span><span lang="el">Αποτελέσματα της AI</span><span lang="en">AI results</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-sat"/></svg></span><span lang="el">Δεδομένα από το Copernicus</span><span lang="en">Copernicus data</span></li>
+          </ul>
+        </div>
+        <img class="art" src="img/idea/twin-screen.webp" width="1400" height="1237" loading="lazy" alt="Το ψηφιακό δίδυμο μιας παραλίας σε οθόνη, με χάρτη, αισθητήρες και δορυφόρο">
+      </div>
+      <div class="split">
+        <div class="pair">
+          <figure><img src="img/idea/twin-before.webp" width="640" height="467" loading="lazy" alt=""><figcaption style="--c:var(--blue)"><span lang="el">Πριν</span><span lang="en">Before</span></figcaption></figure>
+          <figure><img src="img/idea/twin-after.webp" width="640" height="467" loading="lazy" alt=""><figcaption style="--c:var(--green)"><span lang="el">Μετά</span><span lang="en">After</span></figcaption></figure>
+        </div>
+        <div>
+          <p><span lang="el">Έτσι δεν βλέπουμε μόνο πώς είναι η παραλία σήμερα. Μπορούμε να παρακολουθούμε πώς αλλάζει με τον χρόνο, και κυρίως να συγκρίνουμε:</span><span lang="en">So we don't only see the beach as it is today. We can follow how it changes over time and, above all, compare:</span></p>
+          <p class="bab"><b style="--c:var(--blue)"><span lang="el">Πριν</span><span lang="en">Before</span></b><svg class="i"><use href="#i-arrow"/></svg><b style="--c:var(--green)"><span lang="el">Δράση</span><span lang="en">Action</span></b><svg class="i"><use href="#i-arrow"/></svg><b style="--c:var(--orange)"><span lang="el">Μετά</span><span lang="en">After</span></b></p>
+          <p class="fine"><span lang="el">Τι υπήρχε πριν, τι κάναμε και τι άλλαξε μετά.</span><span lang="en">What was there before, what we did and what changed after.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. 3D Innovation Lab -->
+    <section id="lab">
+      <header class="head">
+        <h2>3D Innovation Lab</h2>
+        <p class="sub"><span lang="el">Εργαστήριο Τρισδιάστατης Καινοτομίας</span><span lang="en">A 3D innovation workshop</span></p>
+      </header>
+      <div class="split">
+        <img class="art" src="img/idea/lab-team.webp" width="1400" height="714" loading="lazy" alt="Μαθητές σχεδιάζουν σε laptop δίπλα σε 3D εκτυπωτή">
+        <div>
+          <p><span lang="el">Δεν θέλουμε το BlueGuardian AI απλώς να δείχνει ότι υπάρχει ένα πρόβλημα. Θέλουμε τα δεδομένα να μας οδηγούν και σε πιθανές λύσεις. Γι' αυτό σχεδιάζουμε πρωτότυπες κατασκευές στο <b>Tinkercad</b> και τις φτιάχνουμε σε 3D εκτυπωτή.</span><span lang="en">We don't want BlueGuardian AI to only show that there is a problem. We want the data to lead us to possible solutions. So we design prototypes in <b>Tinkercad</b> and make them on a 3D printer.</span></p>
+          <a class="btn primary" href="app/#lab"><span lang="el">Ανοίξτε το Lab</span><span lang="en">Open the Lab</span><svg class="i"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+      <ul class="protos">
+        <li style="--c:var(--blue)"><b><span lang="el">Έξυπνο Φράγμα Ποταμού</span><span lang="en">Smart River Gate</span></b><img src="img/idea/lab-gate.webp" width="640" height="407" loading="lazy" alt=""><span lang="el">Συγκρατεί απορρίμματα πριν φτάσουν στη θάλασσα.</span><span lang="en">Holds back litter before it reaches the sea.</span></li>
+        <li style="--c:var(--green)"><b><span lang="el">Πλωτός Συλλέκτης Απορριμμάτων</span><span lang="en">Floating Waste Collector</span></b><img src="img/idea/lab-collector.webp" width="640" height="356" loading="lazy" alt=""><span lang="el">Συλλέγει απορρίμματα από τη θάλασσα.</span><span lang="en">Collects litter from the sea.</span></li>
+        <li style="--c:var(--orange)"><b><span lang="el">Έξυπνος Παράκτιος Σταθμός</span><span lang="en">Smart Coastal Station</span></b><img src="img/idea/lab-station.webp" width="640" height="345" loading="lazy" alt=""><span lang="el">Για περιβαλλοντικές μετρήσεις.</span><span lang="en">For environmental measurements.</span></li>
+      </ul>
+      <div class="cycle-row">
+        <ol class="dots">
+          <li style="--c:var(--blue)"><span class="ic"><svg class="i"><use href="#i-cube"/></svg></span><b><span lang="el">Σχεδιάζουμε</span><span lang="en">Design</span></b></li>
+          <li style="--c:var(--green)"><span class="ic"><svg class="i"><use href="#i-tools"/></svg></span><b><span lang="el">Κατασκευάζουμε</span><span lang="en">Build</span></b></li>
+          <li style="--c:var(--orange)"><span class="ic"><svg class="i"><use href="#i-clipboard"/></svg></span><b><span lang="el">Δοκιμάζουμε</span><span lang="en">Test</span></b></li>
+          <li style="--c:var(--red)"><span class="ic"><svg class="i"><use href="#i-bars"/></svg></span><b><span lang="el">Μετράμε</span><span lang="en">Measure</span></b></li>
+          <li style="--c:var(--purple)"><span class="ic"><svg class="i"><use href="#i-gear"/></svg></span><b><span lang="el">Βελτιώνουμε</span><span lang="en">Improve</span></b></li>
+        </ol>
+        <img src="img/idea/lab-kid.webp" width="480" height="443" loading="lazy" alt="">
+      </div>
+      <p class="note center"><svg class="i"><use href="#i-refresh"/></svg><span lang="el">Και αν η πρώτη μας ιδέα δεν λειτουργήσει; Τη βελτιώνουμε και ξαναδοκιμάζουμε.</span><span lang="en">And if our first idea doesn't work? We improve it and try again.</span></p>
+    </section>
+
+    <!-- 10. Save Symphonia Bay -->
+    <section id="game">
+      <header class="head">
+        <h2>Save Symphonia Bay</h2>
+        <p class="sub"><span lang="el">Ένα παιχνίδι στρατηγικής για καθαρότερες θάλασσες και πιο υγιείς κοινωνίες</span><span lang="en">A strategy game for cleaner seas and healthier communities</span></p>
+      </header>
+      <div class="split">
+        <img class="art" src="img/idea/game-board.webp" width="1600" height="740" loading="lazy" alt="Το επιτραπέζιο Save Symphonia Bay με κάρτες γεγονότων και πιόνια">
+        <div>
+          <p class="question small"><span lang="el">Ακόμη κι αν έχουμε όλα τα δεδομένα, <em>ποιος αποφασίζει τι πρέπει να κάνουμε;</em></span><span lang="en">Even with all the data, <em>who decides what we should do?</em></span><svg class="i"><use href="#i-question"/></svg></p>
+          <h3><span lang="el">Αναλαμβάνουμε διαφορετικούς ρόλους</span><span lang="en">We take on different roles</span></h3>
+          <ul class="chips">
+            <li style="--c:var(--blue)"><svg class="i"><use href="#i-search"/></svg><span lang="el">Θαλάσσιος Επιστήμονας</span><span lang="en">Marine Scientist</span></li>
+            <li style="--c:var(--purple)"><svg class="i"><use href="#i-chip"/></svg><span lang="el">Ειδικός Τεχνητής Νοημοσύνης και Δεδομένων</span><span lang="en">AI and Data Specialist</span></li>
+            <li style="--c:var(--green)"><svg class="i"><use href="#i-bars"/></svg><span lang="el">Υπεύθυνος Λήψης Αποφάσεων</span><span lang="en">Decision Maker</span></li>
+            <li style="--c:var(--orange)"><svg class="i"><use href="#i-users"/></svg><span lang="el">Εκπρόσωπος των Πολιτών</span><span lang="en">Citizens' Representative</span></li>
+          </ul>
+          <h3><span lang="el">Με περιορισμένους πόρους, οι αποφάσεις μας επηρεάζουν</span><span lang="en">With limited resources, our decisions affect</span></h3>
+          <ul class="chips">
+            <li style="--c:var(--blue)"><svg class="i"><use href="#i-waves"/></svg><span lang="el">την Υγεία του Θαλάσσιου Οικοσυστήματος</span><span lang="en">Ocean health</span></li>
+            <li style="--c:var(--green)"><svg class="i"><use href="#i-heart"/></svg><span lang="el">τη Βιοποικιλότητα</span><span lang="en">Biodiversity</span></li>
+            <li style="--c:var(--red)"><svg class="i"><use href="#i-users"/></svg><span lang="el">την Κοινότητα</span><span lang="en">Community</span></li>
+            <li style="--c:var(--yellow)"><svg class="i"><use href="#i-boat"/></svg><span lang="el">τη Γαλάζια Οικονομία</span><span lang="en">Blue economy</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="split callout pink">
+        <img src="img/idea/game-team.webp" width="1000" height="699" loading="lazy" alt="Μαθητές συζητούν γύρω από το ταμπλό">
+        <div>
+          <h3><span lang="el">Και δεν συμφωνούμε πάντα!</span><span lang="en">And we don't always agree!</span></h3>
+          <p><span lang="el">Έτσι καταλαβαίνουμε ότι τα δεδομένα μάς βοηθούν να αποφασίσουμε, αλλά οι άνθρωποι είναι αυτοί που τελικά παίρνουν τις αποφάσεις.</span><span lang="en">This shows us that data helps us decide, but in the end it is people who make the decisions.</span></p>
+          <a class="btn primary" href="app/#game"><span lang="el">Παίξτε τώρα</span><span lang="en">Play now</span><svg class="i"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. From data to action -->
+    <section id="action">
+      <header class="head">
+        <h2><span lang="el">Από τα δεδομένα στη δράση</span><span lang="en">From data to action</span></h2>
+      </header>
+      <div class="split">
+        <img class="art" src="img/idea/act-team.webp" width="1200" height="480" loading="lazy" alt="Μαθητές κοιτούν μαζί ένα tablet στην παραλία">
+        <div>
+          <p><span lang="el">Και τώρα φτάνουμε στο πιο σημαντικό σημείο: <b>στη δράση</b>. Έχουμε φωτογραφίες, αισθητήρες, AI, δεδομένα πεδίου και Copernicus. Έχουμε συζητήσει και σχεδιάσει λύσεις. Τώρα επιλέγουμε μια πραγματική παρέμβαση και την πραγματοποιούμε.</span><span lang="en">Now we reach the most important part: <b>the action</b>. We have photos, sensors, AI, field data and Copernicus. We have discussed and designed solutions. Now we choose a real intervention and carry it out.</span></p>
+        </div>
+      </div>
+      <ol class="bac">
+        <li style="--c:var(--blue)">
+          <h3><span lang="el">Πριν</span><span lang="en">Before</span></h3>
+          <p><span lang="el">Καταγράφουμε την κατάσταση πριν από τη δράση.</span><span lang="en">We record the state before the action.</span></p>
+          <img src="img/idea/act-before.webp" width="640" height="483" loading="lazy" alt="">
+          <ul><li><svg class="i"><use href="#i-camera"/></svg><span lang="el">Φωτογραφίζουμε</span><span lang="en">We take photos</span></li><li><svg class="i"><use href="#i-thermo"/></svg><span lang="el">Μετράμε (π.χ. θερμοκρασία, pH)</span><span lang="en">We measure (e.g. temperature, pH)</span></li><li><svg class="i"><use href="#i-pin"/></svg><span lang="el">Καταγράφουμε στον χάρτη</span><span lang="en">We mark it on the map</span></li></ul>
+        </li>
+        <li style="--c:var(--green)">
+          <h3><span lang="el">Δράση</span><span lang="en">Action</span></h3>
+          <p><span lang="el">Πραγματοποιούμε την παρέμβασή μας.</span><span lang="en">We carry out our intervention.</span></p>
+          <img src="img/idea/act-action.webp" width="640" height="433" loading="lazy" alt="">
+          <ul><li><svg class="i"><use href="#i-leaf"/></svg><span lang="el">Καθαρισμός παραλίας</span><span lang="en">Beach clean-up</span></li><li><svg class="i"><use href="#i-gear"/></svg><span lang="el">Εγκατάσταση πρωτότυπης λύσης</span><span lang="en">Installing a prototype</span></li><li><svg class="i"><use href="#i-users"/></svg><span lang="el">Ενημέρωση της τοπικής κοινωνίας</span><span lang="en">Informing the local community</span></li></ul>
+        </li>
+        <li style="--c:var(--orange)">
+          <h3><span lang="el">Μετά</span><span lang="en">After</span></h3>
+          <p><span lang="el">Επιστρέφουμε στο ίδιο σημείο και ξαναμετράμε.</span><span lang="en">We return to the same spot and measure again.</span></p>
+          <img src="img/idea/act-after.webp" width="640" height="508" loading="lazy" alt="">
+          <ul><li><svg class="i"><use href="#i-camera"/></svg><span lang="el">Φωτογραφίζουμε ξανά</span><span lang="en">We take photos again</span></li><li><svg class="i"><use href="#i-thermo"/></svg><span lang="el">Μετράμε ξανά</span><span lang="en">We measure again</span></li><li><svg class="i"><use href="#i-bars"/></svg><span lang="el">Συγκρίνουμε τα νέα δεδομένα με τα προηγούμενα</span><span lang="en">We compare the new data with the old</span></li></ul>
+        </li>
+      </ol>
+      <p class="question"><span lang="el">Η δράση μας είχε πραγματικό <em>και μετρήσιμο αποτέλεσμα;</em></span><span lang="en">Did our action have a real <em>and measurable result?</em></span><svg class="i"><use href="#i-check"/></svg></p>
+      <p class="wide center"><span lang="el">Για εμάς, αυτό είναι που κλείνει πραγματικά τον κύκλο. Η εφαρμογή βάζει δίπλα δίπλα το Πριν, τη Δράση και το Μετά και υπολογίζει τη διαφορά.</span><span lang="en">For us, this is what really closes the cycle. The app puts Before, Action and After side by side and works out the difference.</span></p>
+    </section>
+
+    <!-- 12. Community -->
+    <section id="community">
+      <header class="head">
+        <h2><span lang="el">Μαζί για καθαρότερες θάλασσες και πιο υγιείς κοινωνίες!</span><span lang="en">Together for cleaner seas and healthier communities!</span></h2>
+        <p class="sub"><span lang="el">Κοινότητα · Διάδοση · Συνεργασία</span><span lang="en">Community · Outreach · Cooperation</span></p>
+      </header>
+      <p class="wide"><span lang="el">Δεν θέλουμε το BlueGuardian AI να μείνει μόνο μέσα στο σχολείο. Ο τελικός μας στόχος δεν είναι μόνο καθαρότερες θάλασσες, αλλά και πιο ενημερωμένες, ενεργές και υγιείς κοινωνίες.</span><span lang="en">We don't want BlueGuardian AI to stay inside the school. Our final goal is not only cleaner seas, but also better-informed, active and healthy communities.</span></p>
+      <ul class="tiles">
+        <li style="--c:var(--pink)"><img src="img/idea/com-present.webp" width="320" height="320" loading="lazy" alt=""><div><h3><svg class="i"><use href="#i-megaphone"/></svg><span lang="el">Παρουσιάζουμε το έργο μας</span><span lang="en">We present our work</span></h3><p><span lang="el">Μοιραζόμαστε τη δουλειά μας στο σχολείο, στην τοπική κοινωνία και σε εκδηλώσεις, για να ευαισθητοποιούμε περισσότερους ανθρώπους.</span><span lang="en">We share our work at school, in the local community and at events, to reach more people.</span></p></div></li>
+        <li style="--c:var(--blue)"><img src="img/idea/com-cooperate.webp" width="320" height="320" loading="lazy" alt=""><div><h3><svg class="i"><use href="#i-users"/></svg><span lang="el">Συνεργαζόμαστε και συμμετέχουμε</span><span lang="en">We cooperate and take part</span></h3><p><span lang="el">Δουλεύουμε με φορείς, οργανισμούς και την τοπική κοινωνία, για μεγαλύτερο αντίκτυπο και πραγματική αλλαγή.</span><span lang="en">We work with organisations and the local community, for a bigger impact and real change.</span></p></div></li>
+        <li style="--c:var(--green)"><img src="img/idea/com-citizens.webp" width="320" height="320" loading="lazy" alt=""><div><h3><svg class="i"><use href="#i-phone"/></svg><span lang="el">Ενεργοποιούμε τους πολίτες</span><span lang="en">We engage citizens</span></h3><p><span lang="el">Χρησιμοποιούμε την τεχνολογία για να ενθαρρύνουμε περισσότερους ανθρώπους να προστατεύουν τις θάλασσες και τις ακτές μας.</span><span lang="en">We use technology to encourage more people to protect our seas and shores.</span></p></div></li>
+        <li style="--c:var(--orange)"><img src="img/idea/com-education.webp" width="320" height="320" loading="lazy" alt=""><div><h3><svg class="i"><use href="#i-book"/></svg><span lang="el">Εκπαίδευση και ευαισθητοποίηση</span><span lang="en">Education and awareness</span></h3><p><span lang="el">Δημιουργούμε εκπαιδευτικό υλικό και οργανώνουμε δράσεις, για να καλλιεργήσουμε περιβαλλοντική συνείδηση.</span><span lang="en">We create learning material and organise activities to build environmental awareness.</span></p></div></li>
+        <li style="--c:var(--blue)"><img src="img/idea/com-impact.webp" width="320" height="320" loading="lazy" alt=""><div><h3><svg class="i"><use href="#i-globe"/></svg><span lang="el">Μεγαλύτερος αντίκτυπος</span><span lang="en">A bigger impact</span></h3><p><span lang="el">Συμβάλλουμε στους Στόχους Βιώσιμης Ανάπτυξης (SDGs), μέσα από τοπικές δράσεις με παγκόσμια αξία.</span><span lang="en">We contribute to the Sustainable Development Goals (SDGs) through local actions with global value.</span></p></div></li>
+        <li style="--c:var(--blue)"><img src="img/idea/com-opendata.webp" width="320" height="320" loading="lazy" alt=""><div><h3><svg class="i"><use href="#i-cloud"/></svg><span lang="el">Ανοιχτά δεδομένα για όλους</span><span lang="en">Open data for everyone</span></h3><p><span lang="el">Μοιραζόμαστε τα δεδομένα μας με διαφάνεια, ώστε να τα αξιοποιούν μαθητές, ερευνητές και η ευρύτερη κοινότητα.</span><span lang="en">We share our data openly, so students, researchers and the wider community can use it.</span></p></div></li>
+      </ul>
+      <div id="impact">
+        <h3><span lang="el">Τι έχουμε καταγράψει μαζί</span><span lang="en">What we have recorded together</span></h3>
+        <p><span lang="el">Ζωντανά από τον <a class="link" href="app/#community">κοινό χάρτη</a>, με ό,τι έχουν μοιραστεί τα σχολεία.</span><span lang="en">Live from the <a class="link" href="app/#community">common map</a>, counting what schools have shared.</span></p>
+        <dl class="stats">
+          <div><dt><span lang="el">Καταγραφές</span><span lang="en">Visits</span></dt><dd data-stat="visits">–</dd></div>
+          <div><dt><span lang="el">Σχολεία</span><span lang="en">Schools</span></dt><dd data-stat="schools">–</dd></div>
+          <div><dt><span lang="el">Παραλίες</span><span lang="en">Beaches</span></dt><dd data-stat="beaches">–</dd></div>
+          <div><dt><span lang="el">Απορρίμματα που μετρήθηκαν</span><span lang="en">Litter pieces counted</span></dt><dd data-stat="litter">–</dd></div>
+        </dl>
+        <p class="fine" id="stats-empty" hidden><span lang="el">Δεν έχει μοιραστεί ακόμη καμία καταγραφή. Γίνετε το πρώτο σχολείο στον <a class="link" href="app/#community">κοινό χάρτη</a>!</span><span lang="en">No visit has been shared yet. Be the first school on the <a class="link" href="app/#community">common map</a>!</span></p>
+      </div>
+    </section>
+
+    <!-- 13. The future -->
+    <section id="future">
+      <header class="head">
+        <h2><span lang="el">Το μέλλον</span><span lang="en">The future</span></h2>
+        <p class="sub">BlueGuardian AI</p>
+      </header>
+      <div class="split">
+        <img class="art" src="img/idea/fut-team.webp" width="1200" height="693" loading="lazy" alt="Μαθητές κοιτούν ένα tablet δίπλα στη θάλασσα">
+        <p><span lang="el">Το BlueGuardian AI ξεκίνησε από ένα πρόβλημα που βλέπουμε στις θάλασσές μας. Στην πορεία καταλάβαμε ότι η ιδέα μας μπορεί να πάει πολύ πιο μακριά. Σήμερα παρακολουθούμε μια παραλία. Αύριο το ίδιο μοντέλο θα μπορούσε να προσαρμοστεί σε ένα ποτάμι, μια λίμνη, ένα δάσος ή ακόμη και μια πόλη. Θα αλλάξουν οι αισθητήρες, τα δεδομένα και ίσως το μοντέλο της AI. Η βασική ιδέα όμως παραμένει ίδια.</span><span lang="en">BlueGuardian AI started from a problem we see in our seas. Along the way we realised our idea can go much further. Today we monitor a beach. Tomorrow the same model could be adapted to a river, a lake, a forest or even a city. The sensors, the data and maybe the AI model will change. The core idea stays the same.</span></p>
+      </div>
+      <ul class="places">
+        <li><img src="img/idea/fut-beach.webp" width="520" height="260" loading="lazy" alt=""><b><span lang="el">Παραλία</span><span lang="en">Beach</span></b></li>
+        <li><img src="img/idea/fut-river.webp" width="520" height="274" loading="lazy" alt=""><b><span lang="el">Ποτάμι</span><span lang="en">River</span></b></li>
+        <li><img src="img/idea/fut-lake.webp" width="520" height="250" loading="lazy" alt=""><b><span lang="el">Λίμνη</span><span lang="en">Lake</span></b></li>
+        <li><img src="img/idea/fut-forest.webp" width="520" height="239" loading="lazy" alt=""><b><span lang="el">Δάσος</span><span lang="en">Forest</span></b></li>
+        <li><img src="img/idea/fut-city.webp" width="520" height="234" loading="lazy" alt=""><b><span lang="el">Πόλη</span><span lang="en">City</span></b></li>
+      </ul>
+      <ol class="dots seven">
+        <li style="--c:var(--blue)"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><b><span lang="el">Παρατηρούμε</span><span lang="en">Observe</span></b></li>
+        <li style="--c:var(--green)"><span class="ic"><svg class="i"><use href="#i-thermo"/></svg></span><b><span lang="el">Μετράμε</span><span lang="en">Measure</span></b></li>
+        <li style="--c:var(--yellow)"><span class="ic"><svg class="i"><use href="#i-bars"/></svg></span><b><span lang="el">Κατανοούμε</span><span lang="en">Understand</span></b></li>
+        <li style="--c:var(--purple)"><span class="ic"><svg class="i"><use href="#i-bulb"/></svg></span><b><span lang="el">Σχεδιάζουμε</span><span lang="en">Design</span></b></li>
+        <li style="--c:var(--red)"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><b><span lang="el">Αποφασίζουμε</span><span lang="en">Decide</span></b></li>
+        <li style="--c:var(--blue)"><span class="ic"><svg class="i"><use href="#i-target"/></svg></span><b><span lang="el">Δρούμε</span><span lang="en">Act</span></b></li>
+        <li style="--c:var(--green)"><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><b><span lang="el">Ελέγχουμε ξανά</span><span lang="en">Recheck</span></b></li>
+      </ol>
+      <div class="banner">
+        <svg class="i"><use href="#i-leaf"/></svg>
+        <p><b><span lang="el">Η τεχνολογία από μόνη της δεν προστατεύει το περιβάλλον. Οι άνθρωποι το κάνουν.</span><span lang="en">Technology alone does not protect the environment. People do.</span></b></p>
+        <ul>
+          <li><svg class="i"><use href="#i-gear"/></svg><span lang="el">Η τεχνολογία μάς δίνει εργαλεία.</span><span lang="en">Technology gives us tools.</span></li>
+          <li><svg class="i"><use href="#i-bars"/></svg><span lang="el">Τα δεδομένα μάς δίνουν γνώση.</span><span lang="en">Data gives us knowledge.</span></li>
+          <li><svg class="i"><use href="#i-users"/></svg><span lang="el">Εμείς αποφασίζουμε τι θα κάνουμε με αυτή τη γνώση.</span><span lang="en">We decide what to do with that knowledge.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 14. Try the app -->
+    <section id="app">
+      <header class="head">
+        <h2><span lang="el">Δοκιμάστε την εφαρμογή</span><span lang="en">Try the app</span></h2>
+        <p class="sub"><span lang="el">Δωρεάν, στον browser, χωρίς λογαριασμό</span><span lang="en">Free, in the browser, no account</span></p>
+      </header>
+      <div class="split">
+        <figure class="shot video">
+          <video lang="el" src="video/demo-el.mp4" poster="video/demo-el.jpg" width="1280" height="800" controls muted playsinline preload="none" aria-label="Παρουσίαση της εφαρμογής: πίνακας ελέγχου, BlueVision AI, Πριν / Μετά, 3D Innovation Lab, Save Symphonia Bay και Κοινότητα"></video>
+          <video lang="en" src="video/demo-en.mp4" poster="video/demo-en.jpg" width="1280" height="800" controls muted playsinline preload="none" aria-label="A tour of the app: dashboard, BlueVision AI, Before / After, 3D Innovation Lab, Save Symphonia Bay and Community"></video>
+        </figure>
+        <div>
+          <p><span lang="el">Καταγράψτε μια παραλία με φωτογραφίες και μετρήσεις, αφήστε τη BlueVision AI να αναγνωρίσει τα απορρίμματα και δείτε με αριθμούς αν η δράση σας είχε αποτέλεσμα. Σε υπολογιστή, tablet ή κινητό, χωρίς εγκατάσταση.</span><span lang="en">Record a beach with photos and measurements, let BlueVision AI recognise the litter and see in numbers whether your action worked. On a computer, tablet or phone, with nothing to install.</span></p>
+          <ul class="icon-list compact">
+            <li><span class="ic"><svg class="i"><use href="#i-phone"/></svg></span><span lang="el">Η AI τρέχει στη συσκευή σας. Οι φωτογραφίες δεν ανεβαίνουν πουθενά.</span><span lang="en">The AI runs on your device. Photos are not uploaded anywhere.</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-cloud"/></svg></span><span lang="el">Δουλεύει και χωρίς σύνδεση μετά την πρώτη φόρτωση (περίπου 90 MB).</span><span lang="en">Works offline after the first load (about 90 MB).</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-clipboard"/></svg></span><span lang="el">Αναφορά PDF με QR και εξαγωγή σε CSV.</span><span lang="en">PDF report with a QR code, and CSV export.</span></li>
+          </ul>
+          <a class="btn primary big" href="app/"><span lang="el">Άνοιγμα εφαρμογής</span><span lang="en">Open the app</span><svg class="i"><use href="#i-arrow"/></svg></a>
+          <p class="fine"><span lang="el">Στο κινητό: ανοίξτε την εφαρμογή και πατήστε «Προσθήκη στην οθόνη Αφετηρίας» (iPhone) ή «Εγκατάσταση εφαρμογής» (Android). Ανοίγει σαν κανονική εφαρμογή.</span><span lang="en">On a phone: open the app and tap "Add to Home Screen" (iPhone) or "Install app" (Android). It then opens like a normal app.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15. Closing -->
+    <section id="thanks" class="finale">
+      <img src="img/idea/end-team.webp" width="2000" height="657" loading="lazy" alt="Μαθητές της ομάδας κάθονται στα βράχια και κοιτούν τη θάλασσα">
+      <div>
+        <p class="tagline"><span lang="el">Από τα δεδομένα στη γνώση και από τη γνώση στη δράση.</span><span lang="en">From data to knowledge, from knowledge to action.</span></p>
+        <p class="thanks"><span lang="el">Σας ευχαριστούμε.</span><span lang="en">Thank you.</span></p>
+        <p><span lang="el">Ομάδα BlueGuardian AI · 3ο Γυμνάσιο Αργυρούπολης</span><span lang="en">BlueGuardian AI team · 3rd Junior High School of Argyroupoli</span></p>
+      </div>
+    </section>
+
     <section id="faq">
-      <h2><span lang="el">Συχνές ερωτήσεις</span><span lang="en">Questions</span></h2>
+      <h2 class="plain"><span lang="el">Συχνές ερωτήσεις</span><span lang="en">Questions</span></h2>
       <div class="faq">
         <details><summary><span lang="el">Κοστίζει κάτι;</span><span lang="en">Does it cost anything?</span></summary><p><span lang="el">Όχι. Είναι δωρεάν, χωρίς λογαριασμό και χωρίς διαφημίσεις.</span><span lang="en">No. It is free, with no account and no ads.</span></p></details>
         <details><summary><span lang="el">Για ποιους είναι;</span><span lang="en">Who is it for?</span></summary><p><span lang="el">Το φτιάξαμε ως μαθητές Γυμνασίου για σχολικές ομάδες, αλλά ταιριάζει σε κάθε τάξη, σύλλογο ή εθελοντική ομάδα που φροντίζει μια παραλία.</span><span lang="en">We built it as junior high students for school teams, but it suits any class, club or volunteer group that looks after a beach.</span></p></details>
         <details><summary><span lang="el">Χρειάζεται ίντερνετ στην παραλία;</span><span lang="en">Do we need internet at the beach?</span></summary><p><span lang="el">Μόνο την πρώτη φορά, για να κατέβει η εφαρμογή και το μοντέλο AI. Μετά, η καταγραφή και η AI δουλεύουν χωρίς σύνδεση. Ο χάρτης και η κοινοποίηση χρειάζονται σύνδεση.</span><span lang="en">Only the first time, so the app and the AI model can download. After that, recording and the AI work offline. The map and sharing need a connection.</span></p></details>
-        <details><summary><span lang="el">Σε ποιες συσκευές δουλεύει;</span><span lang="en">Which devices does it work on?</span></summary><p><span lang="el">Σε κάθε σύγχρονο browser (Chrome, Edge, Firefox, Safari), σε υπολογιστή, tablet ή κινητό. Υπάρχει και εφαρμογή για Windows, macOS και Linux.</span><span lang="en">Any modern browser (Chrome, Edge, Firefox, Safari), on a computer, tablet or phone. There is also an app for Windows, macOS and Linux.</span></p></details>
+        <details><summary><span lang="el">Σε ποιες συσκευές δουλεύει;</span><span lang="en">Which devices does it work on?</span></summary><p><span lang="el">Σε κάθε σύγχρονο browser (Chrome, Edge, Firefox, Safari), σε υπολογιστή, tablet ή κινητό.</span><span lang="en">Any modern browser (Chrome, Edge, Firefox, Safari), on a computer, tablet or phone.</span></p></details>
         <details><summary><span lang="el">Μπορώ να το εγκαταστήσω στο κινητό;</span><span lang="en">Can I install it on my phone?</span></summary><p><span lang="el">Ναι, από τον browser. Στο Android πατήστε «Εγκατάσταση» στον πίνακα ελέγχου ή στο μενού ⋮. Στο iPhone πατήστε Κοινοποίηση και «Προσθήκη στην οθόνη Αφετηρίας». Δεν υπάρχει στο Google Play ή στο App Store.</span><span lang="en">Yes, from the browser. On Android, tap "Install" on the dashboard or in the ⋮ menu. On iPhone, tap Share, then "Add to Home Screen". It is not on Google Play or the App Store.</span></p></details>
         <details><summary><span lang="el">Πού πάνε οι φωτογραφίες και τα δεδομένα μας;</span><span lang="en">Where do our photos and data go?</span></summary><p><span lang="el">Μένουν στη συσκευή σας και η AI τρέχει εκεί. Δημόσιο γίνεται μόνο ό,τι μοιραστείτε στον κοινό χάρτη. Λεπτομέρειες στη σελίδα <a class="link" href="privacy.html">Απόρρητο</a>.</span><span lang="en">They stay on your device, and the AI runs there too. Only what you share on the common map becomes public. Details on the <a class="link" href="privacy.html">privacy page</a>.</span></p></details>
         <details><summary><span lang="el">Πόσο σωστή είναι η AI;</span><span lang="en">How accurate is the AI?</span></summary><p><span lang="el">Κάνει μια πρόταση, όχι την τελική απόφαση. Οι μαθητές ελέγχουν τις φωτογραφίες, κάθε διόρθωση βελτιώνει τις επόμενες προβλέψεις και η εφαρμογή δείχνει πόσο συχνά η AI συμφωνεί μαζί τους.</span><span lang="en">It makes a suggestion, not the final decision. Students check the photos, every correction improves the next predictions, and the app shows how often the AI agrees with them.</span></p></details>
-        <details><summary><span lang="el">Πώς μεταφέρω τα δεδομένα σε άλλη συσκευή;</span><span lang="en">How do I move our data to another device?</span></summary><p><span lang="el">Από τη σελίδα «Δεδομένα»: φτιάξτε αντίγραφο ασφαλείας και ανοίξτε το στην άλλη συσκευή, στον browser ή στην εφαρμογή.</span><span lang="en">From the "Data" page: make a backup file and open it on the other device, in the browser or the desktop app.</span></p></details>
-        <details><summary><span lang="el">Τα Windows λένε «Τα Windows προστάτευσαν τον υπολογιστή σας».</span><span lang="en">Windows says "Windows protected your PC".</span></summary><p><span lang="el">Η εφαρμογή για Windows δεν έχει ψηφιακή υπογραφή, γιατί η υπογραφή κοστίζει. Πατήστε «Περισσότερες πληροφορίες» και μετά «Εκτέλεση οπωσδήποτε». Ή χρησιμοποιήστε την εφαρμογή στον browser, που δεν χρειάζεται εγκατάσταση.</span><span lang="en">The Windows app has no digital signature, because signing costs money. Click "More info", then "Run anyway". Or use the browser app, which needs no installing.</span></p></details>
+        <details><summary><span lang="el">Πώς μεταφέρω τα δεδομένα σε άλλη συσκευή;</span><span lang="en">How do I move our data to another device?</span></summary><p><span lang="el">Από τη σελίδα «Δεδομένα»: φτιάξτε αντίγραφο ασφαλείας και ανοίξτε το στην άλλη συσκευή.</span><span lang="en">From the "Data" page: make a backup file and open it on the other device.</span></p></details>
       </div>
     </section>
+
     <section id="credits">
-      <h2><span lang="el">Πηγές και ευχαριστίες</span><span lang="en">Sources and thanks</span></h2>
+      <h2 class="plain"><span lang="el">Πηγές και ευχαριστίες</span><span lang="en">Sources and thanks</span></h2>
       <p><span lang="el">Το BlueGuardian AI στηρίζεται σε ανοιχτά εργαλεία και δωρεάν υπηρεσίες. Τους ευχαριστούμε.</span><span lang="en">BlueGuardian AI is built on open tools and free services. Thank you to all of them.</span></p>
       <ul class="credits">
         <li><b>OpenAI CLIP</b><span lang="el">Το μοντέλο όρασης πίσω από τη BlueVision AI, μέσω <a class="link" href="https://huggingface.co/Xenova">Hugging Face</a>.</span><span lang="en">The vision model behind BlueVision AI, via <a class="link" href="https://huggingface.co/Xenova">Hugging Face</a>.</span></li>
-        <li><b>ONNX Runtime</b><span lang="el">Τρέχει την AI μέσα στον browser και στον υπολογιστή.</span><span lang="en">Runs the AI in the browser and on the desktop.</span></li>
+        <li><b>ONNX Runtime</b><span lang="el">Τρέχει την AI μέσα στον browser.</span><span lang="en">Runs the AI in the browser.</span></li>
         <li><b>OpenStreetMap · Leaflet</b><span lang="el">Οι χάρτες της εφαρμογής.</span><span lang="en">The maps in the app.</span></li>
         <li><b>Esri, Maxar, Earthstar Geographics</b><span lang="el">Οι δορυφορικές εικόνες.</span><span lang="en">The satellite imagery.</span></li>
         <li><b>Wikimedia Commons</b><span lang="el">Οι φωτογραφίες του παραδείγματος είναι ελεύθερες (CC0 / δημόσιο κτήμα), από το Εθνικό Αρχείο των ΗΠΑ (NARA) και άλλους φωτογράφους.</span><span lang="en">The example photos are free to use (CC0 / public domain), from the US National Archives (NARA) and other photographers.</span></li>
@@ -256,7 +546,8 @@
         <li><b>Chart.js</b><span lang="el">Τα γραφήματα.</span><span lang="en">The charts.</span></li>
         <li><b>Tinkercad</b><span lang="el">Σχεδιασμός των πρωτοτύπων του 3D Innovation Lab.</span><span lang="en">Designing the 3D Innovation Lab prototypes.</span></li>
         <li><b>Supabase</b><span lang="el">Η βάση δεδομένων του κοινού χάρτη.</span><span lang="en">The database behind the common map.</span></li>
-        <li><b>Electron</b><span lang="el">Η εφαρμογή για Windows, macOS και Linux.</span><span lang="en">The desktop app for Windows, macOS and Linux.</span></li>
+        <li><b>Real-ESRGAN</b><span lang="el">Η αναβάθμιση ανάλυσης των εικόνων από την παρουσίαση της ομάδας.</span><span lang="en">Upscaling the pictures from the team's presentation.</span></li>
+        <li><b>M PLUS Rounded 1c</b><span lang="el">Η γραμματοσειρά των τίτλων (SIL Open Font License).</span><span lang="en">The heading font (SIL Open Font License).</span></li>
         <li><b>GitHub · Cloudflare · GoatCounter</b><span lang="el">Φιλοξενία, domain και μέτρηση επισκέψεων χωρίς cookies.</span><span lang="en">Hosting, the domain and cookie-free visit counts.</span></li>
       </ul>
     </section>
@@ -265,7 +556,7 @@
   <footer>
     <p><b>BlueGuardian AI</b> · <span lang="el">Έργο της μαθητικής ομάδας BlueGuardian AI, 3ο Γυμνάσιο Αργυρούπολης.</span><span lang="en">A project by the BlueGuardian AI student team, 3rd Junior High School of Argyroupoli.</span></p>
     <p><span lang="el">Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics.</span><span lang="en">Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics.</span> <a class="link" href="#credits"><span lang="el">Όλες οι πηγές</span><span lang="en">All sources</span></a></p>
-    <p><a class="link" href="privacy.html"><span lang="el">Απόρρητο και κοινοποίηση</span><span lang="en">Privacy and sharing</span></a> · <a class="link" href="code-signing.html"><span lang="el">Υπογραφή κώδικα</span><span lang="en">Code signing</span></a> · <a class="link" href="https://github.com/blueguardianai/blueguardian-ai">GitHub</a> · <a class="link" href="mailto:BlueGuardianAI@gmail.com">BlueGuardianAI@gmail.com</a></p>
+    <p><a class="link" href="privacy.html"><span lang="el">Απόρρητο και κοινοποίηση</span><span lang="en">Privacy and sharing</span></a> · <a class="link" href="https://github.com/blueguardianai/blueguardian-ai">GitHub</a> · <a class="link" href="mailto:BlueGuardianAI@gmail.com">BlueGuardianAI@gmail.com</a></p>
     <p id="views" hidden><span lang="el">Προβολές ιστότοπου</span><span lang="en">Website views</span>: <b></b></p>
   </footer>
 </body>
