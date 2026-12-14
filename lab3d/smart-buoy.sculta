@@ -1,0 +1,28 @@
+# Smart Buoy: a waterproof float with a micro:bit holder, a small solar panel and an antenna. Millimetres.
+# render: {"env": "water", "water": [-210, -150, 210, 150, 6], "az": -35, "el": 26, "zoom": 1.15}
+units("mm")
+hull = revolve([(0, -58), (16, -58), (22, -40), (66, -12), (80, 0), (80, 16), (70, 28), (36, 33), (0, 33)], segs=96)
+  | mat("buoy_red", color=(0.86, 0.22, 0.18), roughness=0.45)
+bumper = torus(80, 6, segs=96, rings=16, at=(0, 0, 8))
+  | mat("bumper_white", color=(0.95, 0.95, 0.93), roughness=0.6)
+_box = box(64, 46, 34, z0=32) | bevel(vertical, 8, segs=4)
+housing = _box | cut(box(44, 10, 22, at=(0, -23, 51)))
+  | mat("housing_white", color=(0.93, 0.94, 0.95), roughness=0.35)
+window = box(46, 3, 24, at=(0, -19.5, 51)) | mat("window", color=(0.55, 0.75, 0.9, 0.35), alpha=0.35, transmission=0.6, roughness=0.05)
+microbit = box(40, 2, 32, at=(0, -16, 50)) | mat("microbit_green", color=(0.1, 0.45, 0.3), roughness=0.5)
+_panel = box(76, 56, 4, z0=0)
+panel = _panel | cut(box(1.2, 60, 2), at=[(-38 + 12.666 * i, 0, 4) for i in range(1, 6)]) | cut(box(80, 1.2, 2), at=[(0, -28 + 14 * j, 4) for j in range(1, 4)])
+  | rot(18, 0, 0) | move(0, 4, 74)
+  | mat("solar", color=(0.08, 0.16, 0.38), metallic=0.4, roughness=0.18)
+legs = cyl(3, 10, z0=64, at=[(-26, -12, 0), (26, -12, 0), (-26, 14, 0), (26, 14, 0)])
+  | mat("steel", color=(0.7, 0.72, 0.75), metallic=0.9, roughness=0.3)
+antenna = cyl(2.2, 120, z0=66, at=(24, 16, 0)) | add(sphere(5, at=(24, 16, 188)))
+  | mat("antenna", color=(0.15, 0.15, 0.17), roughness=0.4)
+tip = sphere(5.5, at=(24, 16, 188)) | mat("tip_orange", color=(1.0, 0.55, 0.1), emissive=(1.0, 0.5, 0.1))
+probe = cyl(9, 62, z0=-118) | add(cone(9, 3, 14, at=(0, 0, -125)))
+  | mat("probe_grey", color=(0.55, 0.58, 0.62), metallic=0.6, roughness=0.35)
+eye = torus(9, 3, rot=(90, 0, 0), at=(0, 0, -134)) | mat("steel_eye", color=(0.7, 0.72, 0.75), metallic=0.9, roughness=0.3)
+
+# Test basin (render only).
+scene_basin = box(460, 340, 180, z0=-160) | cut(box(420, 300, 200, z0=-140))
+  | bevel(vertical, 6) | mat("basin", color=(0.96, 0.97, 0.98), roughness=0.4)

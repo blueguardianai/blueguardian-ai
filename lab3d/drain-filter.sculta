@@ -1,0 +1,26 @@
+# Storm Drain Filter: a mesh basket that fits under the drain grate and lifts out for emptying. Millimetres.
+# render: {"env": "studio", "az": -34, "el": 30, "zoom": 1.6, "focus": [-40, -30, 80], "floor": -260}
+units("mm")
+_box = box(120, 120, 100, z0=0) | bevel(vertical, 6, segs=3) | shell(3, open_top=true)
+basket = _box
+  | cut(cyl(4, 140, axis=y, segs=16), at=[(-48 + 12 * (i % 9), 0, 16 + 12 * floor(i / 9)) for i in range(54)])
+  | cut(cyl(4, 140, axis=x, segs=16), at=[(0, -48 + 12 * (i % 9), 16 + 12 * floor(i / 9)) for i in range(54)])
+  | cut(cyl(4, 20, segs=16), at=[(-48 + 12 * (i % 9), -48 + 12 * floor(i / 9), 0) for i in range(81)])
+  | add(box(140, 140, 5, z0=97) | bevel(vertical, 8, segs=3) | cut(box(114, 114, 20, z0=90)))
+  | move(0, 0, 60)
+  | mat("basket_blue", color=(0.1, 0.45, 0.85), roughness=0.4)
+handles = union([arc_tube(center=(0, 0, 160), rx=30, rz=22, start=0, end=180, r=4) | move(0, -56, 0), arc_tube(center=(0, 0, 160), rx=30, rz=22, start=0, end=180, r=4) | move(0, 56, 0)])
+  | mat("handle_yellow", color=(1.0, 0.78, 0.12), roughness=0.4)
+
+# The street gully and its grate, and what the basket caught (render only).
+scene_street = box(1600, 1400, 40, z0=-40) | cut(box(146, 146, 100, z0=-60))
+scene_pit = box(180, 180, 220, z0=-250) | cut(box(146, 146, 230, z0=-230)) | mat("pit", color=(0.2, 0.2, 0.21), roughness=0.95) | mat("asphalt", color=(0.3, 0.31, 0.33), roughness=0.9)
+scene_kerb = box(1600, 60, 60, z0=-40, at=(0, 290, 0)) | bevel(top_rim, 6, segs=2) | mat("kerb", color=(0.78, 0.78, 0.76), roughness=0.8)
+scene_frame = box(176, 176, 4, z0=-1) | cut(box(146, 146, 20, z0=-5)) | mat("iron", color=(0.22, 0.22, 0.24), metallic=0.7, roughness=0.5)
+scene_grate = box(150, 150, 8, z0=0) | cut(box(12, 120, 20, z0=-5), at=[(-60 + 20 * i, 0, 0) for i in range(7)])
+  | rot(0, 0, 18) | move(-200, -110, 0) | mat("iron", color=(0.22, 0.22, 0.24), metallic=0.7, roughness=0.5)
+scene_butts = cyl(3.5, 22, axis=x, segs=12, at=[(-40 + 80 * rand(i, 1), -40 + 80 * rand(i, 2), 66 + 4 * rand(i, 3)) for i in range(9)])
+  | mat("butt_orange", color=(0.92, 0.6, 0.3), roughness=0.7)
+scene_leaves = box(26, 14, 1.5, at=[(-45 + 90 * rand(i, 4), -45 + 90 * rand(i, 5), 65 + 3 * rand(i, 6)) for i in range(8)])
+  | mat("leaf", color=(0.55, 0.45, 0.15), roughness=0.8)
+scene_cap = cyl(6, 5, segs=20, at=(20, -10, 68)) | mat("cap_red", color=(0.9, 0.2, 0.15), roughness=0.4)

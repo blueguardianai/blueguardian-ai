@@ -1,0 +1,22 @@
+# Smart River Gate: a frame of boxes and a grille of upright bars. Water flows through, plastics stay behind. Millimetres.
+# render: {"env": "water", "water": [-80, -320, 80, 320, 52], "az": -48, "el": 28, "zoom": 1.05, "focus": [10, 0, 45]}
+units("mm")
+sill = box(184, 24, 10, z0=0) | bevel(vertical, 3) | mat("gate_blue", color=(0.12, 0.38, 0.85), roughness=0.4)
+posts = box(16, 24, 104, z0=0, at=[(-84, 0, 0), (84, 0, 0)]) | bevel(vertical, 3, segs=2) | mat("gate_blue", color=(0.12, 0.38, 0.85), roughness=0.4)
+beam = box(200, 28, 16, z0=100) | bevel(all, 3, segs=2) | mat("gate_blue", color=(0.12, 0.38, 0.85), roughness=0.4)
+bars = cyl(3.2, 92, segs=24, z0=9, at=[(-70 + 10 * i, 0, 0) for i in range(15)]) | mat("bar_steel", color=(0.78, 0.8, 0.84), metallic=0.85, roughness=0.25)
+label = box(70, 2, 10, at=(0, -14.5, 108)) | mat("label_white", color=(0.97, 0.97, 0.97), roughness=0.5)
+sensor = box(22, 14, 14, z0=116, at=(60, 0, 0)) | bevel(vertical, 3) | mat("sensor_dark", color=(0.15, 0.17, 0.2), roughness=0.4)
+led = sphere(4, at=(60, -7, 123)) | mat("led_green", color=(0.2, 1.0, 0.4), emissive=(0.2, 1.0, 0.4))
+
+# Test channel and the plastics it holds back (render only).
+scene_channel = box(220, 640, 90, z0=-20) | cut(box(160, 700, 120, z0=0)) | mat("channel", color=(0.95, 0.96, 0.97), roughness=0.5)
+def bottle(bx, by, rz, n, c) = cyl(9, 44, axis=x, segs=24) | add(cone(9, 4, 10, rot=(0, 90, 0), at=(27, 0, 0))) | add(cyl(4.5, 7, axis=x, at=(34, 0, 0)))
+  | rot(0, 0, rz) | move(bx, by, 53) | mat("bottle_" + n, color=c, alpha=0.8, roughness=0.1)
+scene_b1 = bottle(-32, -36, 8, 1, (0.45, 0.75, 0.95))
+scene_b2 = bottle(28, -34, 172, 2, (0.55, 0.9, 0.6))
+scene_b3 = bottle(4, -110, 60, 3, (0.45, 0.75, 0.95))
+scene_cap = cyl(6, 5, at=(-2, -26, 52)) | mat("cap_red", color=(0.9, 0.2, 0.15), roughness=0.4)
+scene_cap2 = cyl(6, 5, at=(50, -60, 52)) | mat("cap_yellow", color=(1.0, 0.8, 0.1), roughness=0.4)
+scene_bag = sheet([[(-12, -50, 53), (0, -48, 55), (12, -52, 53)], [(-14, -36, 54), (0, -30, 56), (14, -34, 53)], [(-10, -22, 53), (2, -18, 55), (12, -22, 53)]], t=0.8)
+  | mat("bag", color=(0.95, 0.95, 0.9, 0.6), alpha=0.6, roughness=0.3)

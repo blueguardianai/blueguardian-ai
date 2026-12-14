@@ -1,0 +1,26 @@
+# Turtle Nest Guard: a mesh dome with gaps big enough for the hatchlings to get out, and a sign. Millimetres.
+# render: {"env": "sand", "az": -24, "el": 34, "zoom": 0.95, "focus": [20, -75, 40], "floor": 0}
+units("mm")
+R = 110
+_dome = sphere(R, segs=64) | cut(sphere(R - 4, segs=64)) | cut(box(400, 400, 200, z0=-200))
+dome = _dome
+  | cut(box(15, 15, 300, z0=-10), at=[(-100 + 20 * (i % 11), -100 + 20 * floor(i / 11), 0) for i in range(121)])
+  | add([torus(sqrt(R * R - h * h) - 2, 2.6, segs=96, rings=10, at=(0, 0, h)) for h in [3, 34, 64, 90]])
+  | mat("mesh_green", color=(0.16, 0.5, 0.34), roughness=0.45)
+stakes = cyl(3, 60, z0=-40, at=[(R * cos(pi * k / 3), R * sin(pi * k / 3), 0) for k in range(6)])
+  | mat("stake_wood", color=(0.6, 0.42, 0.25), roughness=0.8)
+post = box(10, 10, 210, z0=-40, at=(150, -80, 0)) | mat("stake_wood", color=(0.6, 0.42, 0.25), roughness=0.8)
+sign = box(110, 6, 70, at=(150, -86, 145)) | bevel(vertical, 4) | mat("sign_yellow", color=(1.0, 0.8, 0.15), roughness=0.5)
+# A sea turtle on the sign: shell, head and four flippers.
+turtle = sphere(16, segs=32) | scale(1.25, 1, 0.25) | add(sphere(6, segs=24, at=(24, 0, 0)) | scale(1, 1, 0.3))
+  | add(sphere(9, segs=20, at=(8, 18, 0)) | scale(1, 0.6, 0.25)) | add(sphere(9, segs=20, at=(8, -18, 0)) | scale(1, 0.6, 0.25))
+  | add(sphere(6, segs=20, at=(-14, 14, 0)) | scale(1, 0.6, 0.25)) | add(sphere(6, segs=20, at=(-14, -14, 0)) | scale(1, 0.6, 0.25))
+  | rot(-90, 0, 0) | move(150, -89, 147) | mat("turtle_green", color=(0.1, 0.42, 0.3), roughness=0.5)
+
+# The nest and the hatchlings heading for the sea (render only).
+scene_eggs = sphere(9, segs=24, at=[(-30 + 60 * rand(i, 1), -30 + 60 * rand(i, 2), 2) for i in range(14)]) | mat("egg", color=(0.97, 0.95, 0.9), roughness=0.6)
+def baby(bx, by, rz) = sphere(9, segs=24) | scale(1.3, 1, 0.45) | add(sphere(4, segs=16, at=(13, 0, 1)))
+  | add(box(4, 24, 2, at=(3, 0, 0)) | rot(0, 0, 25)) | add(box(3, 18, 2, at=(-8, 0, 0)) | rot(0, 0, -20))
+  | rot(0, 0, rz) | move(bx, by, 5)
+scene_babies = union([baby(-60, -170, -110), baby(10, -200, -95), baby(-140, -140, -125)]) | mat("baby", color=(0.25, 0.22, 0.18), roughness=0.6)
+scene_tracks = box(3, 3, 1, at=[(-60 + 4 * sin(i), -110 - 10 * i, 0.3) for i in range(6)]) | mat("tracks", color=(0.72, 0.6, 0.4), roughness=0.95)

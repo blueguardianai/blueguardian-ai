@@ -1,0 +1,20 @@
+# Eco Mooring: a helical screw that twists into the sand, with a ring for the buoy rope. Millimetres.
+# render: {"env": "under", "az": -48, "el": 26, "zoom": 1.3, "focus": [0, 0, -70], "floor": -270, "water": [-4000, -4000, 4000, 4000, 900]}
+units("mm")
+shaft = cyl(12, 300, segs=40, z0=-240) | add(cone(12, 1, 30, segs=40, z0=-270))
+  | mat("galvanised", color=(0.72, 0.74, 0.76), metallic=0.85, roughness=0.35)
+helix = sheet([[(r * cos(2 * pi * j / 32), r * sin(2 * pi * j / 32), -226 + 44 * j / 32) for j in range(49)] for r in [10, 36, 64]], t=5)
+  | mat("galvanised", color=(0.72, 0.74, 0.76), metallic=0.85, roughness=0.35)
+helix2 = sheet([[(r * cos(2 * pi * j / 32), r * sin(2 * pi * j / 32), -130 + 36 * j / 32) for j in range(41)] for r in [10, 30, 50]], t=5)
+  | mat("galvanised", color=(0.72, 0.74, 0.76), metallic=0.85, roughness=0.35)
+eye = torus(24, 6, segs=48, rings=16, rot=(90, 0, 0), at=(0, 0, 84)) | add(cyl(14, 16, segs=40, z0=54))
+  | mat("galvanised", color=(0.72, 0.74, 0.76), metallic=0.85, roughness=0.35)
+shackle = torus(12, 3.5, segs=32, rings=12, at=(0, 0, 108)) | mat("shackle_orange", color=(1.0, 0.5, 0.1), roughness=0.4)
+
+# A cut-away block of seabed with seagrass (Posidonia), and the rope up to the buoy (render only).
+scene_sand = box(520, 420, 270, z0=-270) | cut(box(270, 220, 300, z0=-290, at=(-135, -110, 0))) | mat("sand_block", color=(0.92, 0.8, 0.58), roughness=0.95)
+def blade(bx, by, a, h) = tube(bezier([(bx, by, 0), (bx + 0.08 * h * cos(a), by + 0.08 * h * sin(a), 0.5 * h), (bx + 0.3 * h * cos(a), by + 0.3 * h * sin(a), h)], segs=8), r=2)
+def clump(cx, cy, s) = union([blade(cx + 6 * cos(2 * pi * k / 7), cy + 6 * sin(2 * pi * k / 7), 2 * pi * k / 7 + rand(k, s), 110 + 70 * rand(k, s + 1)) for k in range(7)])
+scene_grass = union([clump(x, y, i) for (i, x, y) in [(1, 60, -150), (2, 190, -60), (3, 200, 130), (4, 50, 160), (5, -120, 150), (6, -215, 60), (7, 120, 50), (8, -70, 70), (9, 230, -170), (10, -200, 180), (11, 140, -130), (12, 20, 60)]])
+  | mat("posidonia", color=(0.16, 0.45, 0.22), roughness=0.6)
+scene_rope = tube([(0, 0, 112), (10, 30, 300), (30, 80, 700)], r=4) | mat("rope", color=(0.95, 0.92, 0.85), roughness=0.8)

@@ -16,6 +16,9 @@ const OPENAI = Deno.env.get('OPENAI_API_KEY');
 const TURNSTILE = Deno.env.get('TURNSTILE_SECRET');
 const CLASSES = ['clean', 'plastic', 'other', 'natural'];
 const STAGES = ['monitor', 'before', 'action', 'after'];
+// Item groups of "Count by type" (app.js ITEM_KEYS).
+const ITEMS = ['butts', 'pieces', 'foam', 'string', 'caps', 'straws', 'sheets', 'wrappers', 'buds', 'bags', 'bottles',
+  'sticks', 'packs', 'glass', 'cups', 'paper', 'lighters', 'cans', 'other'];
 const MAX_PHOTOS = 8, MAX_PHOTO_BYTES = 700_000, PER_HOUR = 10, PER_DAY = 40;
 
 const cors = {
@@ -95,10 +98,15 @@ async function share(body: any, ipHash: string, ip: string) {
 
   const counts: Record<string, number> = {};
   for (const p of photos) if (p.class) counts[p.class] = (counts[p.class] ?? 0) + 1;
+  const items: Record<string, number> = {};
+  for (const [k, n] of Object.entries(v.items && typeof v.items === 'object' ? v.items : {})) {
+    const x = numberIn(n, 0, 100000);
+    if (ITEMS.includes(k) && x) items[k] = Math.round(x);
+  }
   const { data: row, error } = await db.from('shared_visits').insert({
     edit_key_hash: await sha256(editKey), ip_hash: ipHash, school, site, notes, stage: v.stage,
     lat: numberIn(v.lat, -90, 90), lon: numberIn(v.lon, -180, 180), visited_at: visitedAt.toISOString(),
-    temp: numberIn(v.temp, -5, 45), ph: numberIn(v.ph, 0, 14), litter: numberIn(v.litter, 0, 100000), counts,
+    temp: numberIn(v.temp, -5, 45), ph: numberIn(v.ph, 0, 14), litter: numberIn(v.litter, 0, 100000), counts, items,
   }).select('id').single();
   if (error) throw new Refuse(500, 'db_error');
 
@@ -141,7 +149,7 @@ async function moderate(body: any) {
   if (!key || key.length < 16 || typeof body.key !== 'string' || await sha256(body.key) !== await sha256(key)) throw new Refuse(403, 'not_moderator');
   if (body.do === 'list') {
     const { data, error } = await db.from('shared_visits')
-      .select('id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,status,reports,shared_photos(path,class)')
+      .select('id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,items,status,reports,shared_photos(path,class)')
       .order('reports', { ascending: false }).order('visited_at', { ascending: false }).limit(500);
     if (error) throw error;
     return data;

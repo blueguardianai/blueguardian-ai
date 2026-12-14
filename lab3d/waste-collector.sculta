@@ -1,0 +1,25 @@
+# Floating Waste Collector: two floats with a basket full of holes between them. Millimetres.
+# render: {"env": "water", "water": [-400, -260, 400, 260, 4], "az": -30, "el": 30, "zoom": 1.0}
+units("mm")
+def float_at(y) = cyl(20, 200, axis=x, segs=48) | add(sphere(20, segs=48, at=(100, 0, 0))) | add(sphere(20, segs=48, at=(-100, 0, 0))) | move(0, y, 6)
+floats = union([float_at(-78), float_at(78)]) | mat("float_green", color=(0.18, 0.66, 0.36), roughness=0.35)
+stripes = torus(20.4, 1.6, at=[(x, y, 6) for (x, y) in [(-60, -78), (60, -78), (-60, 78), (60, 78)]], rot=(0, 90, 0)) | mat("stripe_white", color=(0.96, 0.96, 0.96), roughness=0.5)
+_shell = box(150, 112, 56, z0=-30) | bevel(vertical, 8, segs=3) | shell(3, open_top=true)
+basket = _shell
+  | cut(cyl(4, 140, axis=y, segs=16), at=[(-60 + 15 * (i % 9), 0, -16 + 13 * floor(i / 9)) for i in range(36)])
+  | cut(cyl(4, 80, segs=16), at=[(-60 + 15 * (i % 9), -44 + 14.6 * floor(i / 9), -30) for i in range(63)])
+  | cut(box(10, 70, 40, at=(-75, 0, 6)))
+  | mat("basket_grey", color=(0.35, 0.38, 0.42), roughness=0.5)
+beams = box(16, 172, 8, z0=24, at=[(-62, 0, 0), (62, 0, 0)]) | bevel(vertical, 3) | mat("frame_white", color=(0.95, 0.95, 0.95), roughness=0.4)
+arms = box(112, 6, 30, z0=-12) | rot(0, 0, 37) | move(-155, -104, 0) | add(box(112, 6, 30, z0=-12) | rot(0, 0, -37) | move(-155, 104, 0)) | mat("arm_yellow", color=(1.0, 0.78, 0.15), roughness=0.4)
+handle = arc_tube(center=(0, 0, 28), rx=58, rz=40, start=0, end=180, r=4) | rot(0, 0, 90) | mat("frame_white", color=(0.95, 0.95, 0.95), roughness=0.4)
+
+# Litter in the water and in the basket (render only).
+scene_l1 = cyl(9, 40, axis=x, segs=24) | rot(0, 0, 25) | move(-215, 25, 4) | mat("bottle_clear", color=(0.45, 0.75, 0.95), alpha=0.8, roughness=0.1)
+scene_l7 = box(30, 20, 2) | rot(0, 0, -20) | move(-250, -40, 4) | mat("wrapper_yellow", color=(1.0, 0.8, 0.1), roughness=0.4)
+scene_l8 = cyl(6, 5, at=(-190, 70, 3)) | mat("cap_red", color=(0.9, 0.2, 0.15), roughness=0.4)
+scene_l2 = box(22, 14, 2, at=(-180, -50, 3)) | rot(0, 0, 40) | mat("wrapper_red", color=(0.9, 0.2, 0.2), roughness=0.4)
+scene_l3 = cyl(6, 5, at=(-240, -20, 2)) | mat("cap_blue", color=(0.1, 0.4, 0.9), roughness=0.4)
+scene_l4 = box(18, 12, 10, at=(20, 10, -20)) | mat("cup_white", color=(0.96, 0.96, 0.92), roughness=0.4)
+scene_l5 = cyl(9, 40, axis=x, segs=24, at=(-10, -20, -18)) | rot(0, 0, -20) | mat("bottle_green", color=(0.45, 0.8, 0.5), alpha=0.6, roughness=0.1)
+scene_l6 = cyl(6, 5, at=(40, -25, -24)) | mat("cap_yellow", color=(1.0, 0.8, 0.1), roughness=0.4)

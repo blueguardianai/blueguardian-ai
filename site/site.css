@@ -451,6 +451,7 @@ h3 { color: var(--navy); }
 .projects summary::after { content: "+"; font-size: 18px; line-height: 1; }
 .projects details[open] summary::after { content: "−"; }
 .projects details p { margin: 10px 4px 0; font-weight: 400; font-size: 14.5px; text-align: left; color: var(--muted); }
+.projects details a { color: var(--c); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .dots li small { font-size: 13px; font-weight: 550; line-height: 1.25; color: var(--muted); }
 
 .game-stats { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 18px 0 22px; padding: 0; }
@@ -663,3 +664,53 @@ html[lang="en"] [data-tip-el]::after { content: attr(data-tip-en); }
 .toast:popover-open { @starting-style { opacity: 0; translate: -50% 18px; scale: .97; } }
 .toast:not(:popover-open) { opacity: 0; translate: -50% 10px; scale: .97; transition-duration: .18s; }
 .toast .i { width: 22px; height: 22px; padding: 3px; border-radius: 50%; color: #fff; background: var(--green); --iw: 3; box-shadow: 0 4px 10px -4px var(--green); }
+
+/* Data story (data.html): numbers built from the reference surveys. */
+.story .lead { font-size: 19px; color: var(--muted); text-wrap: pretty; }
+.story .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 22px; }
+.story .facts p { margin: 0; padding: 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--elev); color: var(--muted); font-size: 14px; font-weight: 550; }
+.story .facts b { display: block; font: 800 34px/1.1 var(--round); color: var(--text); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.story h3 { font-size: 16px; margin: 18px 0 6px; }
+.story .bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; color: var(--text); }
+.story .bars li { --c: var(--blue); display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) 6ch; align-items: center; column-gap: 12px; font-size: 15px; }
+.story .bars.red li { --c: var(--red); } .story .bars.green li { --c: var(--green); }
+.story .bars li > span small { display: block; color: var(--muted); font-size: 13px; font-weight: 550; }
+.story .bars li > i { height: 12px; border-radius: 99px; background: color-mix(in oklab, var(--text) 8%, transparent); position: relative; overflow: hidden; }
+.story .bars li > i::after { content: ""; position: absolute; inset: 0; transform-origin: left; scale: var(--v) 1; border-radius: inherit; background: var(--c); }
+.story .bars li > b { text-align: right; font-variant-numeric: tabular-nums; }
+.story .bars li > small { grid-column: 2 / -1; color: var(--muted); font-size: 13px; font-weight: 550; }
+.story .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
+.story .two .bars li { grid-template-columns: minmax(0, 1fr) minmax(0, 90px) 6ch; }
+.story .mats { display: flex; height: 18px; border-radius: 99px; overflow: hidden; gap: 2px; margin-top: 14px; }
+.story .legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 14px; }
+.story .legend li { display: flex; align-items: center; gap: 6px; }
+.story .legend i { width: 10px; height: 10px; border-radius: 3px; }
+.story .legend b { color: var(--text); }
+.m-plastic { background: oklch(0.62 0.16 250); } .m-metal { background: oklch(0.62 0.03 255); } .m-glass { background: oklch(0.70 0.11 195); }
+.m-paper { background: oklch(0.78 0.11 85); } .m-wood { background: oklch(0.58 0.09 55); } .m-cloth { background: oklch(0.63 0.14 330); }
+.m-rubber { background: oklch(0.42 0.03 255); } .m-other { background: oklch(0.82 0.02 255); }
+.story .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 560px) { .story .bars li { grid-template-columns: minmax(0, 130px) minmax(0, 1fr) 6ch; } }
+
+/* Teacher pack (teachers.html): lesson plans, and a worksheet that prints on its own page. */
+.teach .lead { font-size: 19px; color: var(--muted); text-wrap: pretty; }
+.teach .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+.teach h3 { font-size: 16px; margin: 18px 0 6px; }
+.teach .plan { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; color: var(--muted); }
+.teach .plan li { display: grid; grid-template-columns: 4ch 1fr; gap: 12px; }
+.teach .plan b { color: var(--text); font-variant-numeric: tabular-nums; }
+.teach .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 14px 0; }
+.teach .fields p { margin: 0; padding: 18px 0 4px; border-bottom: 1.5px solid var(--line-strong, var(--line)); font-size: 13px; font-weight: 600; color: var(--muted); }
+.teach table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.teach th, .teach td { border: 1px solid var(--line-strong, var(--line)); padding: 7px 10px; text-align: left; }
+.teach thead th { background: color-mix(in oklab, var(--text) 6%, var(--surface)); }
+.teach tbody td:nth-child(2) { width: 55%; }
+.teach tbody td:last-child, .teach tfoot td:last-child { width: 14%; }
+.teach .questions { margin-top: 16px; display: grid; gap: 34px; padding-bottom: 30px; }
+@media print {
+  .nav, .noprint { display: none !important; }
+  body { background: none; }
+  .teach .sheet { break-before: page; }
+  .teach .sheet h2 { margin-top: 0; }
+  .teach th, .teach td { padding: 5px 8px; }
+}

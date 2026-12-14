@@ -1,0 +1,22 @@
+# Microplastic Sand Sieve: a square frame with handles and a mesh bottom with holes from 1 to 5 mm. Millimetres.
+# render: {"env": "sand", "az": -30, "el": 42, "zoom": 1.0, "floor": -6}
+units("mm")
+_frame = box(200, 200, 44, z0=0) | bevel(vertical, 12, segs=4) | cut(box(184, 184, 60, z0=-5) | bevel(vertical, 6, segs=3))
+frame = _frame | mat("sieve_purple", color=(0.52, 0.3, 0.85), roughness=0.4)
+# Five bands of holes, 1 to 5 mm across, so students see which sizes the sand passes through.
+mesh = box(186, 186, 3, z0=4)
+  | cut(cyl(0.5, 10, segs=8), at=[(-84 + 6 * (i % 29), -84 + 6 * floor(i / 29), 4) for i in range(174)])
+  | cut(cyl(1.0, 10, segs=10), at=[(-84 + 7 * (i % 25), -44 + 7 * floor(i / 25), 4) for i in range(125)])
+  | cut(cyl(1.5, 10, segs=12), at=[(-84 + 8 * (i % 22), -6 + 8 * floor(i / 22), 4) for i in range(88)])
+  | cut(cyl(2.0, 10, segs=12), at=[(-84 + 9 * (i % 19), 28 + 9 * floor(i / 19), 4) for i in range(57)])
+  | cut(cyl(2.5, 10, segs=16), at=[(-84 + 10 * (i % 17), 62 + 10 * floor(i / 17), 4) for i in range(51)])
+  | mat("mesh_white", color=(0.94, 0.94, 0.96), roughness=0.4)
+handles = box(36, 70, 14, z0=26, at=[(-115, 0, 0), (115, 0, 0)]) | bevel(vertical, 6, segs=3) | cut(box(16, 50, 30, z0=20, at=[(-118, 0, 0), (118, 0, 0)])) | mat("sieve_purple", color=(0.52, 0.3, 0.85), roughness=0.4)
+
+# Sand and the microplastics left on the mesh (render only).
+scene_sand = sphere(80, segs=48) | scale(1.4, 1.1, 0.45) | move(-60, 190, -6) | mat("sand_pile", color=(0.85, 0.72, 0.5), roughness=0.95)
+scene_p1 = box(7, 4, 2, at=[(-75 + 150 * rand(i, 1), -80 + 160 * rand(i, 2), 8.5) for i in range(14)]) | mat("micro_blue", color=(0.1, 0.5, 1.0), roughness=0.4)
+scene_p2 = sphere(2.8, segs=12, at=[(-75 + 150 * rand(i, 3), -80 + 160 * rand(i, 4), 8.5) for i in range(16)]) | mat("micro_white", color=(0.98, 0.98, 0.95), roughness=0.3)
+scene_p3 = box(6, 5, 1.5, at=[(-75 + 150 * rand(i, 5), -80 + 160 * rand(i, 6), 8.2) for i in range(12)]) | mat("micro_red", color=(0.95, 0.25, 0.2), roughness=0.4)
+scene_p4 = cyl(2, 7, axis=x, at=[(-75 + 150 * rand(i, 7), -80 + 160 * rand(i, 8), 8.6) for i in range(10)]) | mat("micro_green", color=(0.2, 0.8, 0.35), roughness=0.4)
+scene_scoop = cyl(32, 56, segs=40, z0=-6, at=(110, 190, 0)) | shell(3, open_top=true) | mat("bucket", color=(1.0, 0.75, 0.1), roughness=0.4)

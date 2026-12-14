@@ -1,6 +1,7 @@
 import { predict, dot } from './ai/predict.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
+import { renderQuiz } from './quiz.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard.
@@ -302,7 +303,11 @@ const metrics = o => [
   o.temp != null && `<span>${icon('thermometer')}${o.temp} °C</span>`,
   o.ph != null && `<span>${icon('droplet')}pH ${o.ph}</span>`,
   o.litter != null && `<span>${icon('trash')}${o.litter} ${t('items')}</span>`,
+  o.items && Object.keys(o.items).length && `<span class="types">${Object.entries(o.items).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([k, n]) => `${t('it_' + k)} ${n}`).join(' · ')}</span>`,
 ].filter(Boolean).join('');
+const cleanItems = items => Object.fromEntries(Object.entries(items)
+  .filter(([k, n]) => ITEM_KEYS.includes(k) && Number.isFinite(n) && n > 0).map(([k, n]) => [k, Math.round(n)]));
 const emptyState = (text, button, id) =>
   `<div class="empty"><p>${text}</p>${button ? `<button class="btn primary" id="${id}">${button}</button>` : ''}</div>`;
 
@@ -611,9 +616,26 @@ vImg.onpointerup = vImg.onpointercancel = e => {
   spring(vImg, from, v);
 };
 
-// Litter per 100 m on 8 Greek beaches, autumn-winter 2018 (MIO-ECSDE & HELMEPA, "Marine litter on Mediterranean beaches", 2019).
-// Same beaches as the Preset rows in Community.
-const SURVEY = [989, 840, 539, 267, 230, 210, 151, 108];
+// Reference beaches (src/preset/beaches.json, the Community map's published surveys): each one's latest record,
+// to compare a school's count with. Loaded once; the dashboard redraws when they arrive.
+let refBeaches = null;
+const refReady = fetch('preset/beaches.json').then(r => r.json())
+  .then(rows => { refBeaches = groupBeaches(rows).filter(b => b.latest); })
+  .catch(() => { refBeaches = []; });
+refReady.then(() => current === 'dashboard' && renderDashboard());
+const kmBetween = (a, b, c, d) => { // great-circle distance in km
+  const r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+};
+// n items per 100 m against the reference beaches: how many are dirtier, the median, and the nearest one.
+function compareRef(n, lat, lon, skip) {
+  const refs = (refBeaches ?? []).filter(b => b.site !== skip);
+  if (!refs.length) return null;
+  const vals = refs.map(b => b.latest.litter).sort((a, b) => a - b);
+  const mid = vals.length >> 1;
+  const near = lat == null ? null : refs.map(b => ({ b, km: kmBetween(lat, lon, b.lat, b.lon) })).sort((a, b) => a.km - b.km)[0];
+  return { dirtier: vals.filter(x => x > n).length, of: vals.length, median: vals.length % 2 ? vals[mid] : Math.round((vals[mid - 1] + vals[mid]) / 2), near };
+}
 
 // Plain-language findings computed from the data. Each may carry a link to where the student can act on it.
 // `only` limits them to one beach (the printed report).
@@ -631,11 +653,12 @@ function insights(only) {
     } else if (before && !after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
     const days = Math.floor((Date.now() - new Date(v.at(-1).date)) / DAY);
     if (days >= 30 && !v.at(-1).demo) out.push({ text: t('insStale', { site: esc(site), n: days }) });
-    const n = v.findLast(o => o.litter != null)?.litter;
-    if (n != null) {
-      const k = SURVEY.filter(x => x > n).length;
-      out.push({ tone: k >= SURVEY.length / 2 ? 'good' : 'bad', text: t('insSurvey', { site: esc(site), n, k, of: SURVEY.length }) });
-    }
+    const last = v.findLast(o => o.litter != null), cmp = last && compareRef(last.litter, last.lat, last.lon);
+    if (cmp) out.push({
+      tone: cmp.dirtier >= cmp.of / 2 ? 'good' : 'bad', go: 'community',
+      text: t('insRef', { site: esc(site), n: last.litter, k: cmp.dirtier, of: cmp.of })
+        + (cmp.near ? ' ' + t('insNear', { name: esc(cmp.near.b.name), m: cmp.near.b.latest.litter, km: Math.round(cmp.near.km) }) : ''),
+    });
   }
   if (only) return out;
   const todo = allPhotos().filter(p => !p.label && p.emb).length;
@@ -662,7 +685,7 @@ function renderDashboard() {
   $('#insights').hidden = !found.length;
   $('#insights').innerHTML = `<h2>${t('insights')}</h2><ul>${found.map(f => `
     <li class="${f.tone ?? ''}"><i class="dot"></i><span>${f.text}</span>
-      ${f.go ? `<button data-go="${f.go}">${t('tab' + { ai: 'Ai', compare: 'Compare' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
+      ${f.go ? `<button data-go="${f.go}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
   document.querySelectorAll('#insights button').forEach(b => b.onclick = () => show(b.dataset.go));
 
   map ??= newMap('map', true, null); // its first view comes from fitTo below
@@ -776,6 +799,31 @@ let obsMap, obsMarker, draft, original, addedFiles;
 const dlg = $('#obs-dialog');
 const form = $('#obs-form').elements;
 
+// Count by type: the item groups of the EU beach surveys (EMODnet), most common on Greek beaches first.
+// When any type has a number, the litter total is their sum.
+const ITEM_KEYS = ['butts', 'pieces', 'foam', 'string', 'caps', 'straws', 'sheets', 'wrappers', 'buds', 'bags', 'bottles',
+  'sticks', 'packs', 'glass', 'cups', 'paper', 'lighters', 'cans', 'other'];
+$('#obs-tally').innerHTML = ITEM_KEYS.map(k => `<div class="tally-row"><span id="tl-${k}" data-t="it_${k}"></span>
+  <button type="button" class="btn icon" data-step="-1" data-k="${k}" aria-label="−1">${icon('minus')}</button>
+  <input name="it_${k}" type="number" min="0" step="1" inputmode="numeric" aria-labelledby="tl-${k}">
+  <button type="button" class="btn icon" data-step="1" data-k="${k}" aria-label="+1">${icon('plus')}</button></div>`).join('');
+translate($('#obs-tally'));
+const tallyItems = () => Object.fromEntries(ITEM_KEYS.map(k => [k, Math.max(0, Math.round(num(form['it_' + k].value) ?? 0))]).filter(([, n]) => n > 0));
+function syncTally() {
+  const items = tallyItems(), sum = Object.values(items).reduce((s, n) => s + n, 0);
+  if (sum > 0) form.litter.value = sum;
+  else if (form.litter.readOnly) form.litter.value = ''; // the counts were the total: with none left there is no total
+  form.litter.readOnly = sum > 0;
+}
+$('#obs-tally').addEventListener('click', e => {
+  const b = e.target.closest('[data-step]');
+  if (!b) return;
+  const input = form['it_' + b.dataset.k];
+  input.value = Math.max(0, (num(input.value) ?? 0) + Number(b.dataset.step)) || '';
+  syncTally();
+});
+$('#obs-tally').addEventListener('input', syncTally);
+
 // `preset` pre-fills a new observation, e.g. the beach and stage when coming from Before / After.
 function openObs(obs, preset = {}) {
   original = obs;
@@ -785,6 +833,10 @@ function openObs(obs, preset = {}) {
   };
   addedFiles = [];
   for (const k of ['site', 'date', 'stage', 'temp', 'ph', 'litter', 'notes']) form[k].value = draft[k] ?? '';
+  for (const k of ITEM_KEYS) form['it_' + k].value = draft.items?.[k] ?? '';
+  form.litter.readOnly = false;
+  syncTally(); // with counts by type, the total is their sum
+  $('#obs-items').open = !!draft.items;
   $('#obs-title').textContent = t(obs ? 'editVisit' : 'newVisit');
   $('#obs-delete').hidden = !obs;
   $('#photo-note').textContent = '';
@@ -799,6 +851,7 @@ function openObs(obs, preset = {}) {
   obsMarker?.remove();
   obsMarker = null;
   setTimeout(() => {
+    if (!draft) return; // closed already
     obsMap.invalidateSize();
     form.site.onchange(); // a new visit at a known beach starts from that beach's location
     if (draft.lat != null) setLoc(draft.lat, draft.lon);
@@ -870,6 +923,9 @@ $('#obs-form').onsubmit = () => {
     site: form.site.value.trim(), date: form.date.value, stage: form.stage.value,
     temp: num(form.temp.value), ph: num(form.ph.value), litter: num(form.litter.value), notes: form.notes.value.trim(),
   });
+  const items = tallyItems();
+  if (Object.keys(items).length) draft.items = items;
+  else delete draft.items;
   delete draft.demo; // an edited example becomes the student's own visit
   const kept = new Set(draft.photos.map(p => p.file));
   api.removePhotos([...(original?.photos ?? []).map(p => p.file), ...addedFiles].filter(f => !kept.has(f)));
@@ -970,7 +1026,8 @@ function renderIdeas() {
   placeKnob($('#ideas-seg'));
   $('#lab-view').hidden = sub !== 'lab';
   $('#game-view').hidden = sub !== 'game';
-  (sub === 'lab' ? renderLab : renderGame)();
+  $('#quiz-view').hidden = sub !== 'quiz';
+  ({ lab: renderLab, game: renderGame, quiz: renderQuiz })[sub]();
 }
 
 // ---------- before / after ----------
@@ -1141,7 +1198,7 @@ $('#share-form').onsubmit = async e => {
     const allowed = o.photos.filter(p => shareForm.people.checked || !flagged.has(p));
     const photos = shareForm.photos.checked ? await Promise.all(allowed.slice(0, 8).map(photoForSharing)) : [];
     const key = crypto.randomUUID() + crypto.randomUUID(); // proves later that this device shared it
-    const visit = { site: o.site, lat: o.lat, lon: o.lon, date: new Date(o.date).toISOString(), stage: o.stage, temp: o.temp, ph: o.ph, litter: o.litter, notes: o.notes };
+    const visit = { site: o.site, lat: o.lat, lon: o.lon, date: new Date(o.date).toISOString(), stage: o.stage, temp: o.temp, ph: o.ph, litter: o.litter, notes: o.notes, items: o.items };
     const res = await shareVisit(school, visit, photos, key);
     o.shared = { id: res.id, key };
     refresh();
@@ -1223,16 +1280,14 @@ async function renderCommunity() {
     (schoolVisits.length ? tile(new Set(schoolVisits.map(v => v.school)).size, t('schools')) : '') +
     (measured.length ? tile(`${measured.filter(b => b.latest.litter > EU_LIMIT).length}/${measured.length}`, t('overLimit')) : '') +
     (counted ? tile(counted, t('litterCounted')) : '');
-  comMap.pins.clearLayers();
-  comPins.clear();
-  const pts = comBeaches.filter(b => b.lat != null).map(b => {
-    const pin = L.circleMarker([b.lat, b.lon], pinStyle(b.latest?.litter)).addTo(comMap.pins)
-      .bindTooltip(esc(b.name), { direction: 'top', offset: [0, -10], className: 'map-tip' });
-    pin.on('click', () => openBeach(b.site));
-    comPins.set(b.site, pin);
-    return [b.lat, b.lon];
-  });
-  fitTo(comMap, pts);
+  comYears = [...new Set(visits.filter(v => v.litter != null).map(v => +v.visited_at.slice(0, 4)))].sort((a, b) => a - b);
+  const slider = $('#years');
+  stopYears();
+  slider.max = comYears.length;
+  slider.value = comYears.length; // the last stop is "all years": each beach's latest record
+  $('#com-years').hidden = comYears.length < 2;
+  drawPins();
+  fitTo(comMap, comBeaches.filter(b => b.lat != null).map(b => [b.lat, b.lon]));
 
   list.innerHTML = (schoolVisits.length ? '' : `<p class="callout" style="--c:var(--c-blue)"><span class="badge">i</span><span>${t('comPresetHint')}</span></p>`) +
     '<div class="beach-grid" id="com-grid"></div>' +
@@ -1251,6 +1306,47 @@ async function renderCommunity() {
     renderCommunity();
   });
 }
+
+// Community map pins: one per beach, coloured by its latest record, or by its records of the year on the slider.
+let comYears = [], yearsTimer;
+function drawPins() {
+  const i = +$('#years').value, year = comYears[i]; // undefined at the last stop: all years
+  comMap.pins.clearLayers();
+  comPins.clear();
+  let shown = 0;
+  for (const b of comBeaches.filter(b => b.lat != null)) {
+    const of = year ? b.visits.filter(v => v.litter != null && +v.visited_at.slice(0, 4) === year) : null;
+    if (of && !of.length) continue;
+    const litter = of ? Math.round(of.reduce((s, v) => s + v.litter, 0) / of.length) : b.latest?.litter;
+    const pin = L.circleMarker([b.lat, b.lon], pinStyle(litter)).addTo(comMap.pins)
+      .bindTooltip(`${esc(b.name)}${litter != null ? ` · ${litter}/100 m` : ''}`, { direction: 'top', offset: [0, -10], className: 'map-tip' });
+    pin.on('click', () => openBeach(b.site));
+    comPins.set(b.site, pin);
+    shown++;
+  }
+  $('#years-out').textContent = year ? t('yearOf', { year, n: shown }) : t('allYears');
+}
+function stopYears() {
+  clearInterval(yearsTimer);
+  yearsTimer = null;
+  $('#years-play').innerHTML = icon('play');
+  $('#years-play').setAttribute('aria-label', t('yearsPlay'));
+}
+$('#years').oninput = () => { stopYears(); drawPins(); };
+$('#years-play').onclick = () => {
+  if (yearsTimer) return stopYears();
+  const slider = $('#years');
+  if (+slider.value >= comYears.length) slider.value = 0;
+  else slider.value = +slider.value + 1;
+  drawPins();
+  $('#years-play').innerHTML = icon('pause');
+  $('#years-play').setAttribute('aria-label', t('yearsPause'));
+  yearsTimer = setInterval(() => {
+    if (current !== 'community' || +slider.value >= comYears.length) return stopYears();
+    slider.value = +slider.value + 1;
+    drawPins();
+  }, 1200);
+};
 
 // Beaches: every record of one place (reference surveys and school visits), newest first.
 const EU_LIMIT = 20; // EU threshold for a clean beach (MSFD, 2020): 20 items per 100 m of coastline
@@ -1331,6 +1427,11 @@ function openBeach(site) {
   const photos = b.visits.flatMap(v => (v.shared_photos ?? []).map(p => sharedPhotoUrl(p.path)));
   const schools = b.visits.filter(v => !isPreset(v));
   const mine = new Set(db.observations.map(o => o.shared?.id));
+  // A school beach next to the reference beaches: the nearest one and the median.
+  const cmp = b.school && n != null ? compareRef(n, b.lat, b.lon, b.site) : null;
+  const bars = cmp && [[t('thisBeach'), n], cmp.near && [`${esc(cmp.near.b.name)} <small>${t('kmAway', { km: Math.round(cmp.near.km) })}</small>`, cmp.near.b.latest.litter],
+    [t('refMedian'), cmp.median]].filter(Boolean);
+  const barTop = bars && Math.max(...bars.map(x => x[1]), 1);
   const body = $('#beach-body');
   body.innerHTML = `
     <header class="sheet-head"><div><h2 id="beach-title">${esc(b.name)}</h2><p class="hint">${esc(b.area)}</p></div>
@@ -1344,6 +1445,9 @@ function openBeach(site) {
       ${temp != null ? tile(`${fmtNum(temp, 1)} °C`, t('seaTemp')) : ''}
       ${ph != null ? tile(fmtNum(ph, 2), t('seaPh')) : ''}
     </div>
+    ${cmp ? `<h3>${t('compareTitle')}</h3><ul class="b-items b-cmp">${bars.map(([label, x], i) => `
+      <li class="${tone(x)}${i ? '' : ' me'}" style="--v:${(x / barTop).toFixed(3)}"><span>${label}</span><i></i><b>${x}</b></li>`).join('')}</ul>
+      <p class="hint">${t('cmpRank', { k: cmp.dirtier, of: cmp.of })}</p>` : ''}
     ${surveys.length > 1 || surveys[0]?.temp != null ? `<h3>${t('historyTitle')}</h3><ol class="b-history">${surveys.map(v => `
       <li class="${tone(v.litter)}" style="--v:${(v.litter / top).toFixed(3)}">
         <span>${fmtDay(v.visited_at)}<small>${isPreset(v) ? t('kind_' + (v.kind ?? 'study')) + (v.sections ? ` · ${t('nSections', { n: v.sections })}` : '') : esc(v.school)}</small></span>
@@ -1363,7 +1467,8 @@ function openBeach(site) {
         ${mine.has(v.id) ? `<span class="example">${t('shared')}</span>` : `<button type="button" class="btn quiet" data-report="${v.id}">${icon('flag')}${t('report')}</button>`}
       </div>`).join('')}` : ''}
     ${schools.length < b.visits.length ? `<p class="b-src"><b>${t('sourcesTitle')}:</b> ${t('srcNote')}</p>` : ''}
-    ${b.lat != null ? `<div class="row"><button type="button" class="btn" data-fly>${icon('pin')}${t('showOnMap')}</button></div>` : ''}`;
+    <div class="row">${b.lat != null ? `<button type="button" class="btn" data-fly>${icon('pin')}${t('showOnMap')}</button>` : ''}
+      ${n != null ? `<button type="button" class="btn" data-card>${icon('share')}${t('shareImage')}</button>` : ''}</div>`;
   wirePhotos(body);
   body.querySelector('[data-close]').onclick = () => beachDlg.close();
   const fly = body.querySelector('[data-fly]');
@@ -1373,6 +1478,8 @@ function openBeach(site) {
     comMap.flyTo([b.lat, b.lon], Math.max(comMap.getZoom(), 12), { duration: 0.8 });
     comMap.once('moveend', () => comPins.get(b.site)?.openTooltip());
   };
+  const card = body.querySelector('[data-card]');
+  if (card) card.onclick = () => shareCard(b).catch(() => toast(t('err_other'), true));
   body.querySelectorAll('[data-report]').forEach(btn => btn.onclick = async () => {
     if (!confirm(t('confirmReport'))) return;
     await reportVisit(btn.dataset.report).catch(() => {});
@@ -1381,6 +1488,74 @@ function openBeach(site) {
   });
   beachDlg.showModal();
   body.scrollTop = 0;
+}
+
+// Share image: a 1080×1350 picture of a beach's result (the size Instagram and Viber show whole).
+// The phone's share menu when it can share files, otherwise a download.
+const CARD_TONE = { good: 'oklch(0.50 0.14 150)', warm: 'oklch(0.60 0.16 55)', bad: 'oklch(0.52 0.19 22)' };
+async function shareCard(b) {
+  const W = 1080, H = 1350, P = 84;
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
+  const font = getComputedStyle(document.body).fontFamily;
+  const logo = new Image();
+  logo.src = new URL('../build/favicon.png', location.href).href; // transparent
+  await Promise.all([document.fonts.ready, logo.decode().catch(() => {})]);
+  const n = b.latest.litter, col = CARD_TONE[tone(n)];
+  const text = (s, x, y, size, weight, color, max = W - 2 * P) => { // shrinks to fit one line
+    let px = size;
+    do g.font = `${weight} ${px}px ${font}`; while (g.measureText(s).width > max && (px -= 2) > 20);
+    g.fillStyle = color;
+    g.fillText(s, x, y);
+    return g.measureText(s).width;
+  };
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, 'oklch(0.98 0.015 240)');
+  sky.addColorStop(1, 'oklch(0.90 0.05 235)');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+  if (logo.naturalWidth) g.drawImage(logo, P, P - 6, 84, 84 * (logo.naturalHeight / logo.naturalWidth));
+  text('BlueGuardian AI', P + 104, P + 52, 44, 800, 'oklch(0.40 0.15 258)');
+  const ink = 'oklch(0.24 0.03 255)', muted = 'oklch(0.48 0.025 255)';
+  text(b.name, P, 300, 84, 800, ink);
+  text(b.area, P, 366, 42, 500, muted);
+  // The number and what it means.
+  g.fillStyle = 'oklch(1 0 0)';
+  g.beginPath();
+  g.roundRect(P - 24, 420, W - 2 * P + 48, 380, 40);
+  g.fill();
+  const w = text(String(n), P + 16, 620, 210, 800, col, 620);
+  text('/100 m', P + 36 + w, 620, 52, 700, muted, W - 2 * P - w - 40);
+  text(t('cardItems', { date: fmtDay(b.latest.visited_at) }), P + 16, 690, 36, 500, muted);
+  text(n > EU_LIMIT ? t('timesOver', { x: fmtNum(n / EU_LIMIT, n / EU_LIMIT < 10 ? 1 : 0) }) : t('underLimit'), P + 16, 750, 36, 700, ink);
+  // History: up to 10 records, oldest first.
+  const hist = b.visits.filter(v => v.litter != null).slice(0, 10).reverse();
+  if (hist.length > 1) {
+    text(t('historyTitle'), P, 880, 38, 700, ink);
+    const top = Math.max(...hist.map(v => v.litter)), slot = (W - 2 * P) / hist.length, base = 1140;
+    hist.forEach((v, i) => {
+      const h = Math.max(8, (v.litter / top) * 200), x = P + i * slot + slot * 0.18;
+      g.fillStyle = CARD_TONE[tone(v.litter)];
+      g.beginPath();
+      g.roundRect(x, base - h, slot * 0.64, h, 10);
+      g.fill();
+      g.textAlign = 'center';
+      text(new Date(v.visited_at).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }), x + slot * 0.32, base + 40, 26, 600, muted, slot - 8);
+      g.textAlign = 'start';
+    });
+  }
+  const from = b.school ? b.visits.find(v => !isPreset(v)).school : t('cardSource');
+  text(from, P, H - 110, 32, 600, muted);
+  text('blueguardianai.gr', P, H - 60, 40, 800, 'oklch(0.40 0.15 258)');
+
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], `${fold(b.name).replace(/[^a-z0-9]+/g, '-')}-blueguardian.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: b.name }); } catch {} // closing the menu is not an error
+  } else {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
 }
 
 // ---------- data: export, backup, restore ----------
@@ -1448,6 +1623,7 @@ fileRestore.onchange = async () => {
         id: String(o.id), site: String(o.site ?? ''), date: String(o.date ?? ''), lat: num(o.lat), lon: num(o.lon),
         stage: ['monitor', 'before', 'action', 'after'].includes(o.stage) ? o.stage : 'monitor',
         temp: num(o.temp), ph: num(o.ph), litter: num(o.litter), notes: String(o.notes ?? ''), photos, ...(o.demo && { demo: true }),
+        ...(o.items && typeof o.items === 'object' && { items: cleanItems(o.items) }),
         ...(typeof o.shared?.id === 'string' && typeof o.shared?.key === 'string' && { shared: { id: o.shared.id, key: o.shared.key } }),
       });
       n++;

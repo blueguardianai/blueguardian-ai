@@ -1,0 +1,26 @@
+# Artificial Reef Module: hexagonal pieces with round holes that stack. Printed as a model; the real one is clay or concrete. Millimetres.
+# render: {"env": "under", "az": -32, "el": 16, "zoom": 1.25, "floor": 0, "water": [-3000, -3000, 3000, 3000, 900]}
+units("mm")
+def module(px, pz) = cyl(60, 64, segs=6, z0=0) | bevel(vertical, 6, segs=2)
+  | cut(cyl(46, 80, segs=6, z0=6))
+  | cut(cyl(17, 200, axis=x, segs=32, at=(0, 0, 32)) | rot(0, 0, 30))
+  | cut(cyl(17, 200, axis=x, segs=32, at=(0, 0, 32)) | rot(0, 0, 90))
+  | cut(cyl(17, 200, axis=x, segs=32, at=(0, 0, 32)) | rot(0, 0, 150))
+  | cut(cyl(7, 20, segs=24, z0=-5, at=[(24 * cos(pi * k / 3), 24 * sin(pi * k / 3), 0) for k in range(6)]))
+  | rot(0, 0, 30) | move(px, 0, pz)
+reef = union([module(0, 0), module(103, 0), module(51.5, 63.5)])
+  | mat("terracotta", color=(0.78, 0.46, 0.34), roughness=0.9)
+
+# Fish, seagrass and stones (render only).
+def fish(fx, fy, fz, rz, s, n, c) = sphere(10, segs=24) | scale(2.0, 0.8, 1.1) | add(cone(9, 1, 12, rot=(0, 90, 0), at=(-26, 0, 0)) | scale(1, 0.25, 1)) | scale(s, s, s) | rot(0, 0, rz) | move(fx, fy, fz)
+  | mat("fish_" + n, color=c, roughness=0.35)
+scene_f1 = fish(-70, -60, 120, 20, 1.0, 1, (1.0, 0.72, 0.1))
+scene_f2 = fish(150, -40, 150, 160, 0.9, 2, (0.25, 0.65, 1.0))
+scene_f3 = fish(40, -90, 40, -10, 0.7, 3, (1.0, 0.45, 0.2))
+scene_f4 = fish(200, 60, 90, 190, 0.8, 4, (0.25, 0.65, 1.0))
+def blade(bx, by, a, h) = tube(bezier([(bx, by, 0), (bx + 0.08 * h * cos(a), by + 0.08 * h * sin(a), 0.5 * h), (bx + 0.3 * h * cos(a), by + 0.3 * h * sin(a), h)], segs=8), r=2)
+def clump(cx, cy, s) = union([blade(cx + 6 * cos(2 * pi * k / 7), cy + 6 * sin(2 * pi * k / 7), 2 * pi * k / 7 + rand(k, s), 110 + 70 * rand(k, s + 1)) for k in range(7)])
+scene_grass = union([clump(x, y, i) for (i, x, y) in [(1, -150, 120), (2, -60, 170), (3, 40, 140), (4, 150, 170), (5, 250, 110), (6, -200, 20), (7, -180, -120), (8, 300, -20)]])
+  | mat("seagrass", color=(0.18, 0.5, 0.25), roughness=0.6)
+scene_stones = union([icosphere(18, subdiv=2) | scale(1.00, 1.00, 0.55) | move(-110, -130, 0), icosphere(18, subdiv=2) | scale(1.15, 0.85, 0.55) | move(-70, -170, 0), icosphere(18, subdiv=2) | scale(1.30, 1.00, 0.55) | move(180, -120, 0), icosphere(18, subdiv=2) | scale(1.00, 0.85, 0.55) | move(230, -80, 0), icosphere(18, subdiv=2) | scale(1.15, 1.00, 0.55) | move(-160, -40, 0), icosphere(18, subdiv=2) | scale(1.30, 0.85, 0.55) | move(260, 40, 0), icosphere(18, subdiv=2) | scale(1.00, 1.00, 0.55) | move(20, -190, 0)])
+  | mat("stone", color=(0.55, 0.52, 0.48), roughness=0.9)

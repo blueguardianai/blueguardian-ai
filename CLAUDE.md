@@ -9,6 +9,7 @@ A school project against beach litter. Website only: no desktop apps.
   - fills the `<!--@name-->` spots in `site/index.html`,
   - writes `/en/`, the English copy of the landing page,
   - draws the poster's QR code.
+- `lab3d/` holds the 3D Innovation Lab models as Sculta scripts. `node lab3d/build.mjs` renders each into `src/img/lab-<id>.jpg` (Blender) and exports `src/lab/<id>.stl`. Run it by hand after changing a model; it is not part of the website build.
 - `scripts/build-presets.py` rebuilds `src/preset/beaches.json`, the community map's reference beaches. Sources: EMODnet litter, NOAA OISST sea temperature, Copernicus pH.
 
 ## Rules

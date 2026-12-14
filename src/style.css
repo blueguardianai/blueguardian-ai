@@ -466,6 +466,7 @@ button, a, .btn { touch-action: manipulation; }
 .proto header small { font-size: 12px; font-weight: 700; padding: 1px 8px; margin-top: 4px; border-radius: 99px; background: oklch(1 0 0 / .25); }
 .proto > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .proto > :not(img, header) { margin-inline: 14px; }
+.proto .stl { font-size: 13.5px; }
 .proto .does { font-weight: 600; text-align: center; padding: 8px 10px; border-radius: 12px; background: var(--tint); margin-top: 4px; }
 .proto .hint { font-size: 13.5px; }
 .proto > .btn { align-self: flex-start; margin-bottom: 14px; }
@@ -866,3 +867,50 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .people-warn p { margin: 0 0 8px; }
 .people-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .people-thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; outline: 1px solid var(--img-edge); outline-offset: -1px; }
+
+/* Count by type (visit form): one row per item group, with - and + for counting on the beach. */
+.count-by summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.count-by .hint { margin: 4px 0 10px; }
+.tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 16px; }
+.tally-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 64px 40px; align-items: center; gap: 6px; font-size: 14px; }
+.tally-row .btn.icon { width: 40px; height: 40px; }
+.tally-row input { text-align: center; padding-inline: 4px; }
+.form input[readonly] { color: var(--muted); background: color-mix(in oklab, var(--surface) 70%, var(--bg)); }
+.metrics .types { color: var(--muted); }
+/* Beach sheet comparison: the school's own beach is the first bar. */
+.b-cmp li { grid-template-columns: minmax(0, min(260px, 46%)) minmax(0, 1fr) 6ch; }
+.b-cmp li.me span { font-weight: 700; }
+.b-cmp li small { color: var(--muted); font-weight: 550; }
+.b-cmp + .hint { margin-top: 6px; }
+.b-cmp li.good { --c: var(--good); } .b-cmp li.warm { --c: var(--warm); } .b-cmp li.bad { --c: var(--bad); }
+/* Year slider under the community map. */
+.years { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 4px 2px; }
+.years input[type=range] { flex: 1 1 140px; min-width: 0; accent-color: var(--accent); }
+.years output { min-width: 15ch; margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Quiz (Solutions). */
+.quiz-intro, .quiz-q, .quiz-end { max-width: 760px; }
+.quiz-q .round { margin: 0 0 8px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.quiz-bar { height: 6px; border-radius: 99px; background: color-mix(in oklab, var(--text) 8%, transparent); overflow: hidden; margin-bottom: 18px; }
+.quiz-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: inherit; background: var(--accent); transition: width .4s var(--ease); }
+.quiz-q h2 { font-size: 21px; line-height: 1.3; text-wrap: balance; margin: 0 0 16px; }
+.quiz-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.quiz-opt { --c: var(--line); display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 12px 16px; border-radius: 16px; text-align: left;
+  font: inherit; font-weight: 600; color: var(--text); background: var(--surface); border: 2px solid var(--c); cursor: pointer; transition: border-color .2s, background-color .2s, scale .15s var(--ease); }
+.quiz-opt:hover:not([disabled]) { --c: color-mix(in oklch, var(--accent) 55%, transparent); }
+.quiz-opt:active:not([disabled]) { scale: .98; }
+.quiz-opt[disabled] { cursor: default; opacity: .7; }
+.quiz-opt.right, .quiz-opt.wrong { opacity: 1; }
+.quiz-opt.right { --c: var(--good); background: color-mix(in oklab, var(--good) 12%, var(--surface)); }
+.quiz-opt.wrong { --c: var(--bad); background: color-mix(in oklab, var(--bad) 10%, var(--surface)); }
+.quiz-opt .i { flex: none; color: var(--c); }
+.quiz-why { margin: 16px 0 0; padding: 12px 14px; border-radius: 14px; text-wrap: pretty; }
+.quiz-why.right { background: color-mix(in oklab, var(--good) 10%, var(--surface)); }
+.quiz-why.wrong { background: color-mix(in oklab, var(--bad) 8%, var(--surface)); }
+.quiz-end { text-align: center; }
+.quiz-end .row { justify-content: center; }
+.quiz-score { margin: 0; font-size: 22px; font-weight: 700; color: var(--muted); }
+.quiz-score b { font-size: 64px; font-weight: 800; line-height: 1; color: var(--accent); }
+.quiz-end h2 { justify-content: center; text-align: center; }
+a.btn { text-decoration: none; }
+.com-links { margin: 0 0 14px; font-size: 14px; font-weight: 550; color: var(--muted); }

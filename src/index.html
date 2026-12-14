@@ -38,6 +38,9 @@
     <symbol id="i-compare" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
@@ -163,16 +166,24 @@
       <div class="seg" id="ideas-seg">
         <button class="active" data-sub="lab">3D Innovation Lab</button>
         <button data-sub="game">Save Symphonia Bay</button>
+        <button data-sub="quiz" data-t="quizTab"></button>
       </div>
       <div id="lab-view"></div>
       <div id="game-view" hidden></div>
+      <div id="quiz-view" hidden></div>
     </section>
 
     <section id="community" class="page">
       <header class="head"><div><h1 data-t="tabCommunity"></h1><p class="hint" data-t="communityHint"></p></div></header>
       <div class="card row" id="mod-bar" hidden><p class="grow" data-t="modOn"></p><button class="btn" id="mod-exit" data-t="modExit"></button></div>
       <div class="tiles" id="com-tiles"></div>
-      <div class="card com-map"><div id="com-map" class="map"></div></div>
+      <div class="card com-map"><div id="com-map" class="map"></div>
+        <div class="years" id="com-years" hidden>
+          <button type="button" class="btn icon" id="years-play" data-t-aria-label="yearsPlay"><svg class="i"><use href="#i-play"/></svg></button>
+          <input type="range" id="years" min="0" max="0" step="1" value="0" data-t-aria-label="yearsLabel">
+          <output id="years-out" for="years" aria-live="polite"></output>
+        </div>
+      </div>
       <div class="com-tools">
         <span class="clear-wrap grow"><input id="com-search" autocomplete="off" enterkeyhint="search" data-t-placeholder="comSearch" data-t-aria-label="comSearch"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span>
         <select id="com-sort" data-t-aria-label="comSort">
@@ -180,6 +191,7 @@
           <option value="recent" data-t="sortRecent"></option><option value="name" data-t="sortName"></option>
         </select>
       </div>
+      <p class="com-links"><a class="link" href="../data.html" data-t="dataStoryLink"></a> · <a class="link" href="../teachers.html" data-t="teachersLink"></a></p>
       <div id="com-list"></div>
     </section>
 
@@ -228,6 +240,10 @@
           <label><span><span data-t="fTemp"></span> <em data-t="optional"></em></span><input name="temp" type="number" step="0.1" min="-5" max="45" inputmode="decimal"><small data-t="tempHelp"></small></label>
           <label><span><span data-t="fPh"></span> <em data-t="optional"></em></span><input name="ph" type="number" step="0.01" min="0" max="14" inputmode="decimal"><small data-t="phHelp"></small></label>
           <label><span><span data-t="fLitter"></span> <em data-t="optional"></em></span><input name="litter" type="number" step="1" min="0" inputmode="numeric"><small data-t="litterHelp"></small></label>
+          <details class="wide count-by" id="obs-items"><summary><span data-t="countByType"></span> <em data-t="optional"></em></summary>
+            <p class="hint" data-t="countByTypeHint"></p>
+            <div class="tally" id="obs-tally"></div>
+          </details>
           <label class="wide"><span><span data-t="fNotes"></span> <em data-t="optional"></em></span><textarea name="notes" rows="2"></textarea></label>
         </div>
         <h3><span data-t="location"></span> <span id="obs-loc" class="loc"></span>

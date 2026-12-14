@@ -11,7 +11,7 @@ export const sharedPhotoUrl = path => (path.startsWith('preset/') ? path : `${UR
 // when the database is unreachable or paused, and the data is versioned in git. The database adds the school
 // visits (its own old copies of the presets are skipped). Only when the bundled file is missing does this throw.
 export async function listShared() {
-  const cols = 'id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,shared_photos(path,class)';
+  const cols = 'id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,items,shared_photos(path,class)';
   const [rows, presets] = await Promise.all([
     fetch(`${URL_}/rest/v1/shared_visits?select=${cols}&order=visited_at.desc&limit=500`, { headers: { apikey: KEY } })
       .then(r => (r.ok ? r.json() : [])).catch(() => []),

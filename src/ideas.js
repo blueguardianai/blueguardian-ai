@@ -36,6 +36,7 @@ export function renderLab() {
         <p class="does">${L(p.does)}</p>
         <p class="hint">${L(p.make)}</p>
         <p class="hint">${L(p.test)}</p>
+        <a class="btn stl" href="lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${icon('download')}${L(['Το μοντέλο 3D (STL) για Tinkercad', 'The 3D model (STL) for Tinkercad'])}</a>
         <div class="progress" role="group" aria-label="${L(['Πρόοδος', 'Progress'])}">${CYCLE.map((c, i) =>
           `<button class="${i < s.done ? 'done' : i === s.done ? 'next' : ''}" style="--c:var(--c-${c.c})" data-proto="${p.id}" data-step="${i}" aria-pressed="${i < s.done}" title="${L(c.name)}" aria-label="${L(c.name)}"><img src="img/cy-${c.id}.svg" alt=""></button>`).join('')}</div>
         ${s.done === CYCLE.length ? `<button class="btn" data-again="${p.id}">${L(['Νέα έκδοση, νέος κύκλος', 'New version, new cycle'])}</button>` : ''}
