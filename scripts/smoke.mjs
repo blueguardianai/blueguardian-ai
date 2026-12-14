@@ -13,12 +13,12 @@ if (!chrome) throw new Error('No Chrome or Chromium found: set CHROME to its pat
 const server = spawn('python3', ['-m', 'http.server', PORT, '-b', '127.0.0.1', '-d', 'dist/web'], { stdio: 'ignore' });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'));
 const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${profile}`,
-  `--remote-debugging-port=${DEBUG}`, ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
+  `--remote-debugging-port=${DEBUG}`, ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const done = async code => {
   server.kill();
-  if (browser.exitCode === null) { browser.kill(); await new Promise(r => browser.once('exit', r)); } // Chrome writes its profile until it is gone
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  if (browser.exitCode === null) { process.kill(-browser.pid); await new Promise(r => browser.once('exit', r)); } // Chrome writes its profile until it is gone
+  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {} // a leftover temp folder must not fail the check
   process.exit(code);
 };
 
