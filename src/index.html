@@ -5,7 +5,18 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://server.arcgisonline.com https://anrguxneshfmtueyhqgb.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://anrguxneshfmtueyhqgb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b5cad">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e141b" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="BlueGuardian AI: καταγράψτε μια παραλία με φωτογραφίες και μετρήσεις, αφήστε την AI να αναγνωρίσει τα απορρίμματα και μετρήστε το αποτέλεσμα της δράσης σας.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BlueGuardian AI">
+  <meta property="og:title" content="BlueGuardian AI · Εφαρμογή">
+  <meta property="og:description" content="Καταγράψτε μια παραλία, αφήστε την AI να αναγνωρίσει τα απορρίμματα και μετρήστε το αποτέλεσμα της δράσης σας.">
+  <meta property="og:url" content="https://blueguardianai.gr/app/">
+  <meta property="og:image" content="https://blueguardianai.gr/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../build/favicon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="../build/icon.png">
@@ -54,19 +65,19 @@
       <img src="../build/favicon.png" alt="">
       <div><b>BlueGuardian AI</b><small data-t="tagline"></small></div>
     </div>
-    <button class="btn primary" id="new-obs" data-t-title="newVisitTip"><svg class="i"><use href="#i-plus"/></svg><span data-t="newVisit"></span></button>
-    <button class="tab active" data-tab="dashboard" data-t-title="dashHint"><svg class="i"><use href="#i-grid"/></svg><span data-t="tabDashboard"></span></button>
-    <button class="tab" data-tab="observations" data-t-title="visitsHint"><svg class="i"><use href="#i-list"/></svg><span data-t="tabVisits"></span></button>
-    <button class="tab" data-tab="ai" data-t-title="aiHint"><svg class="i"><use href="#i-scan"/></svg><span data-t="tabAi"></span><b class="count" id="todo-count" hidden></b></button>
-    <button class="tab" data-tab="compare" data-t-title="compareHint"><svg class="i"><use href="#i-compare"/></svg><span data-t="tabCompare"></span></button>
-    <button class="tab" data-tab="ideas" data-t-title="ideasHint"><svg class="i"><use href="#i-bulb"/></svg><span data-t="tabIdeas"></span></button>
-    <button class="tab" data-tab="community" data-t-title="communityHint"><svg class="i"><use href="#i-users"/></svg><span data-t="tabCommunity"></span></button>
-    <button class="tab" data-tab="data" data-t-title="dataHint"><svg class="i"><use href="#i-database"/></svg><span data-t="tabData"></span></button>
+    <button class="btn primary" id="new-obs" data-t-tip="newVisitTip" data-t-aria-label="newVisit"><svg class="i"><use href="#i-plus"/></svg><span data-t="newVisit"></span></button>
+    <button class="tab active" data-tab="dashboard" data-t-tip="dashHint" data-t-aria-label="tabDashboard"><svg class="i"><use href="#i-grid"/></svg><span data-t="tabDashboard"></span></button>
+    <button class="tab" data-tab="observations" data-t-tip="visitsHint" data-t-aria-label="tabVisits"><svg class="i"><use href="#i-list"/></svg><span data-t="tabVisits"></span></button>
+    <button class="tab" data-tab="ai" data-t-tip="aiHint" data-t-aria-label="tabAi"><svg class="i"><use href="#i-scan"/></svg><span data-t="tabAi"></span><b class="count" id="todo-count" hidden></b></button>
+    <button class="tab" data-tab="compare" data-t-tip="compareHint" data-t-aria-label="tabCompare"><svg class="i"><use href="#i-compare"/></svg><span data-t="tabCompare"></span></button>
+    <button class="tab" data-tab="ideas" data-t-tip="ideasHint" data-t-aria-label="tabIdeas"><svg class="i"><use href="#i-bulb"/></svg><span data-t="tabIdeas"></span></button>
+    <button class="tab" data-tab="community" data-t-tip="communityHint" data-t-aria-label="tabCommunity"><svg class="i"><use href="#i-users"/></svg><span data-t="tabCommunity"></span></button>
+    <button class="tab" data-tab="data" data-t-tip="dataHint" data-t-aria-label="tabData"><svg class="i"><use href="#i-database"/></svg><span data-t="tabData"></span></button>
     <div class="grow"></div>
     <div class="side-foot">
-      <button class="btn" id="guide-open" data-t-title="guide"><svg class="i"><use href="#i-help"/></svg><span data-t="guide"></span></button>
-      <button class="btn icon" id="lang" data-t-title="otherLang" data-t-aria-label="otherLang"><svg class="i"><use href="#i-globe"/></svg></button>
-      <button class="btn icon" id="theme" data-t-title="theme" data-t-aria-label="theme">
+      <button class="btn" id="guide-open" data-t-tip="guide"><svg class="i"><use href="#i-help"/></svg><span data-t="guide"></span></button>
+      <button class="btn icon" id="lang" data-t-tip="otherLang" data-t-aria-label="otherLang"><svg class="i"><use href="#i-globe"/></svg></button>
+      <button class="btn icon" id="theme" data-t-tip="theme" data-t-aria-label="theme">
         <span class="swap"><svg class="i"><use href="#i-moon"/></svg><svg class="i"><use href="#i-sun"/></svg></span>
       </button>
     </div>
@@ -158,13 +169,13 @@
         <div class="card"><h2 data-t="storageTitle"></h2><p id="storage-text"></p></div>
         <div class="card"><h2 data-t="backupTitle"></h2><p data-t="backupText"></p>
           <div class="row">
-            <button class="btn" id="backup"><span class="swap"><svg class="i"><use href="#i-download"/></svg><svg class="i"><use href="#i-check"/></svg></span><span data-t="backupBtn"></span></button>
+            <button class="btn" id="backup"><span class="swap"><svg class="i"><use href="#i-download"/></svg><svg class="i check-draw"><use href="#i-check"/></svg></span><span data-t="backupBtn"></span></button>
             <button class="btn" id="restore"><svg class="i"><use href="#i-upload"/></svg><span data-t="restoreBtn"></span></button>
           </div>
           <p class="note" id="restore-note" role="status"></p>
         </div>
         <div class="card"><h2 data-t="csvTitle"></h2><p data-t="csvText"></p>
-          <div class="row"><button class="btn" id="export"><span class="swap"><svg class="i"><use href="#i-download"/></svg><svg class="i"><use href="#i-check"/></svg></span><span data-t="csvBtn"></span></button></div>
+          <div class="row"><button class="btn" id="export"><span class="swap"><svg class="i"><use href="#i-download"/></svg><svg class="i check-draw"><use href="#i-check"/></svg></span><span data-t="csvBtn"></span></button></div>
         </div>
         <div class="card"><h2 data-t="demoTitle"></h2><p data-t="demoText"></p>
           <div class="row"><button class="btn" id="demo-toggle"></button></div>
@@ -182,7 +193,7 @@
       <h2 id="obs-title"></h2>
       <div class="dlg-body scroll-fade">
         <div class="form">
-          <label><span data-t="fBeach"></span><input name="site" list="sites" required data-t-placeholder="fBeachPh"></label>
+          <label><span data-t="fBeach"></span><span class="clear-wrap"><input name="site" list="sites" required data-t-placeholder="fBeachPh"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span></label>
           <datalist id="sites"></datalist>
           <label><span data-t="fDate"></span><input name="date" type="datetime-local" required></label>
           <label class="wide"><span data-t="fStage"></span>
@@ -224,10 +235,10 @@
       <div class="dlg-body">
         <p class="hint" id="share-what"></p>
         <div class="form">
-          <label class="wide"><span data-t="fSchool"></span><input name="school" required minlength="2" maxlength="80" data-t-placeholder="fSchoolPh" autocomplete="organization">
+          <label class="wide"><span data-t="fSchool"></span><span class="clear-wrap"><input name="school" required minlength="2" maxlength="80" data-t-placeholder="fSchoolPh" autocomplete="organization"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span>
             <small data-t="schoolHelp"></small></label>
         </div>
-        <label class="check"><input type="checkbox" name="photos" checked><span id="share-photos-label"></span></label>
+        <label class="check"><input type="checkbox" name="photos" checked><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span id="share-photos-label"></span></label>
         <ul class="rules">
           <li data-t="rulePublic"></li>
           <li data-t="rulePeople"></li>
@@ -266,6 +277,7 @@
     <button class="btn icon" id="viewer-next" data-t-aria-label="next"><svg class="i"><use href="#i-arrow"/></svg></button>
     <button class="btn icon" id="viewer-close" data-t-aria-label="close"><svg class="i"><use href="#i-x"/></svg></button>
   </dialog>
+  <div class="toast" id="toast" popover="manual" role="status"><svg class="i"><use href="#i-check"/></svg><span></span></div>
   <input type="file" id="file-restore" accept=".json,application/json" hidden>
 
   <script src="../node_modules/leaflet/dist/leaflet.js"></script>

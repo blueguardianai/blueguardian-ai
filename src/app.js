@@ -169,6 +169,8 @@ async function storePhoto(blob) {
 const pages = { dashboard: renderDashboard, observations: renderObservations, ai: renderAi, compare: renderCompare, ideas: renderIdeas, community: renderCommunity, data: renderData };
 let current = 'dashboard';
 function show(tab) {
+  const tabs = [...document.querySelectorAll('.tab')].map(b => b.dataset.tab);
+  document.documentElement.dataset.dir = tabs.indexOf(tab) < tabs.indexOf(current) ? 'up' : 'down'; // directional slide (style.css)
   const swap = () => {
     document.querySelectorAll('.tab, .page').forEach(x => x.classList.remove('active', 'entering'));
     $(`.tab[data-tab="${tab}"]`).classList.add('active');
@@ -238,7 +240,51 @@ const wastePct = obsList => {
   return s.n ? Math.round(((s.counts.plastic + s.counts.other) / s.n) * 100) : null;
 };
 
-const tile = (value, label) => `<div class="tile"><span>${label}</span><b>${value}</b></div>`;
+const popDigits = v => (typeof v === 'number' ? [...String(v)].map((ch, i) => `<span class="pop-digit" style="--i:${i}">${ch}</span>`).join('') : v);
+const tile = (value, label) => `<div class="tile"><span>${label}</span><b>${popDigits(value)}</b></div>`;
+
+// Toast: one line at the bottom, gone after a moment. An error one is red and shakes once.
+let toastTimer;
+function toast(text, bad = false) {
+  const el = $('#toast');
+  el.querySelector('span').textContent = text;
+  el.classList.toggle('bad', bad);
+  el.querySelector('use').setAttribute('href', bad ? '#i-x' : '#i-check');
+  el.showPopover();
+  if (bad) { el.classList.remove('shake'); requestAnimationFrame(() => el.classList.add('shake')); navigator.vibrate?.([10, 40, 10]); }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.hidePopover(), bad ? 4000 : 2600);
+}
+const shake = el => { el.classList.remove('shake'); requestAnimationFrame(() => el.classList.add('shake')); };
+// Text state swap: the old words blur out, the new ones blur in.
+async function swapText(el, text) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return void (el.textContent = text);
+  await el.animate({ opacity: [1, 0], filter: ['none', 'blur(4px)'], translate: ['0 0', '0 -4px'] }, { duration: 140, easing: 'ease-in' }).finished;
+  el.textContent = text;
+  el.animate({ opacity: [0, 1], filter: ['blur(4px)', 'none'], translate: ['0 4px', '0 0'] }, { duration: 200, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+}
+
+// Tooltips (data-tip): after one has been shown, the next ones skip the delay for a short while.
+let tipAt = 0, tipTimer;
+addEventListener('pointerover', e => { if (e.target.closest('[data-tip]')) tipAt = performance.now(); });
+addEventListener('pointerout', e => {
+  if (!e.target.closest('[data-tip]') || performance.now() - tipAt < 500) return; // left before it showed
+  document.documentElement.classList.add('tips-warm');
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => document.documentElement.classList.remove('tips-warm'), 600);
+});
+
+// Input clear: the text dissolves, then the field is empty and focused.
+document.querySelectorAll('.clear-wrap .clear').forEach(b => b.onclick = () => {
+  const input = b.previousElementSibling;
+  input.classList.add('dissolve');
+  setTimeout(() => {
+    input.classList.remove('dissolve');
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+  }, 280);
+});
 const thumbs = (o, cls = '') =>
   `<div class="thumbs ${cls}">${o.photos.slice(0, 4).map(p => `<img src="${api.photoUrl(p.file)}" loading="lazy" alt="">`).join('')}</div>`;
 // `o` is a local visit or a shared one; both carry temp, ph and litter.
@@ -405,7 +451,7 @@ function newMap(id, tools = true) {
     (me ??= L.circleMarker(e.latlng, { radius: 7, className: 'me', interactive: false }).addTo(m)).setLatLng(e.latlng);
     m.flyTo(e.latlng, 12, { duration: 1.2 });
   });
-  m.on('locationerror', () => alert(t('locateFail')));
+  m.on('locationerror', () => toast(t('locateFail'), true));
   m.getContainer().addEventListener('fullscreenchange', () => m.invalidateSize());
   m.on('popupopen', e => {
     const el = e.popup.getElement();
@@ -498,17 +544,57 @@ function wirePhotos(root) {
     viewer.showModal();
   });
 }
-$('#viewer-prev').onclick = () => showPhoto(gi - 1);
-$('#viewer-next').onclick = () => showPhoto(gi + 1);
+// Directional slide: the next photo comes in from the side it was pushed towards.
+const vImg = $('#viewer-img');
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function slidePhoto(dir) {
+  showPhoto(gi + dir);
+  if (!reduceMotion()) vImg.animate({ opacity: [0, 1], translate: [`${dir * 48}px 0`, '0 0'] }, { duration: 260, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+}
+$('#viewer-prev').onclick = () => slidePhoto(-1);
+$('#viewer-next').onclick = () => slidePhoto(1);
 $('#viewer-close').onclick = () => viewer.close();
 viewer.onclick = e => e.target === viewer && viewer.close(); // backdrop
 viewer.onkeydown = e => {
-  if (e.key === 'ArrowLeft') showPhoto(gi - 1);
-  if (e.key === 'ArrowRight') showPhoto(gi + 1);
+  if (e.key === 'ArrowLeft') slidePhoto(-1);
+  if (e.key === 'ArrowRight') slidePhoto(1);
 };
-let swipeX; // phones: swipe left or right
-viewer.onpointerdown = e => { swipeX = e.clientX; };
-viewer.onpointerup = e => { const dx = e.clientX - swipeX; if (Math.abs(dx) > 50 && gallery.length > 1) showPhoto(gi + (dx < 0 ? 1 : -1)); };
+// Swipe: the photo follows the finger. With a single photo it pulls like a rubber band. Let go and it springs back,
+// starting at the finger's own speed; flung or dragged far enough, it slides on to the next photo.
+const rubber = (x, dim = 300) => (1 - 1 / (Math.abs(x) * .55 / dim + 1)) * dim * Math.sign(x);
+function spring(el, from, v0) { // critically damped spring, in 60 fps keyframes; v0 in px/s
+  const k = 420, c = 2 * Math.sqrt(k), frames = [];
+  for (let x = from, v = v0, i = 0; i < 90 && (Math.abs(x) > .3 || Math.abs(v) > 5); i++) {
+    frames.push({ translate: `${x}px 0` });
+    v += (-k * x - c * v) / 60;
+    x += v / 60;
+  }
+  frames.push({ translate: '0 0' });
+  el.style.translate = '';
+  el.animate(frames, { duration: frames.length * 1000 / 60, easing: 'linear' });
+}
+let drag = null;
+vImg.onpointerdown = e => { drag = { x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0 }; vImg.setPointerCapture(e.pointerId); };
+vImg.onpointermove = e => {
+  if (!drag) return;
+  drag.v = .8 * ((e.clientX - drag.x) / Math.max(1, e.timeStamp - drag.t) * 1000) + .2 * drag.v; // px/s, smoothed
+  drag.x = e.clientX;
+  drag.t = e.timeStamp;
+  const dx = drag.x - drag.x0;
+  vImg.style.translate = `${gallery.length > 1 ? dx : rubber(dx)}px 0`;
+};
+vImg.onpointerup = vImg.onpointercancel = e => {
+  if (!drag) return;
+  const dx = drag.x - drag.x0, v = e.timeStamp - drag.t > 80 ? 0 : drag.v; // a finger that stopped has no speed left
+  drag = null;
+  if (gallery.length > 1 && (Math.abs(dx) > 90 || (Math.abs(v) > 600 && Math.abs(dx) > 20))) {
+    vImg.style.translate = '';
+    return slidePhoto(dx < 0 ? 1 : -1);
+  }
+  const from = gallery.length > 1 ? dx : rubber(dx);
+  if (Math.abs(from) < 1 || reduceMotion()) return void (vImg.style.translate = '');
+  spring(vImg, from, v);
+};
 
 // Litter per 100 m on 8 Greek beaches, autumn-winter 2018 (MIO-ECSDE & HELMEPA, "Marine litter on Mediterranean beaches", 2019).
 // Same beaches as the Preset rows in Community.
@@ -977,6 +1063,7 @@ function openShare(o) {
   $('#share-photos-label').textContent = t('sharePhotos', { n: o.photos.length });
   $('#share-note').textContent = '';
   $('#share-send').disabled = false;
+  $('#share-send span').textContent = t('shareSend'); // after a share it read "Shared"
   shareDlg.showModal();
 }
 $('#share-cancel').onclick = () => shareDlg.close();
@@ -1006,6 +1093,8 @@ $('#share-form').onsubmit = async e => {
     o.shared = { id: res.id, key };
     refresh();
     note.textContent = t(res.photos === 'disabled' ? 'shareOkNoPhotos' : 'shareOk');
+    swapText($('#share-send span'), t('shared'));
+    toast(t('sharedToast'));
     $('#share-send').classList.add('ok');
     navigator.vibrate?.(12);
     setTimeout(() => $('#share-send').classList.remove('ok'), 600);
@@ -1013,6 +1102,7 @@ $('#share-form').onsubmit = async e => {
   } catch (err) {
     const key = 'err_' + err.message;
     note.textContent = t(key) === key ? t('err_other') : t(key);
+    shake(note);
     $('#share-send').disabled = false;
   }
 };
@@ -1022,7 +1112,7 @@ async function unshare(o) {
   try {
     await unshareVisit(o.shared.id, o.shared.key);
   } catch (err) {
-    if (err.message !== 'not_yours') return alert(t('err_other')); // not_yours: already gone (hidden or deleted)
+    if (err.message !== 'not_yours') return toast(t('err_other'), true); // not_yours: already gone (hidden or deleted)
   }
   delete o.shared;
   refresh();
@@ -1054,7 +1144,9 @@ async function renderCommunity() {
   const list = $('#com-list');
   comMap ??= newMap('com-map');
   setTimeout(() => comMap.invalidateSize());
-  if (!list.children.length) list.innerHTML = emptyState(t('comLoading'));
+  const skeleton = '<div class="obs card static skel-card" aria-hidden="true"><div class="skel pic"></div><div class="grow"><div class="skel line" style="width:45%"></div><div class="skel line" style="width:30%"></div><div class="skel line" style="width:70%"></div></div></div>';
+  if (!list.children.length) list.innerHTML = `<p class="vh">${t('comLoading')}</p>` + skeleton.repeat(3);
+  const firstLoad = !!list.querySelector('.skel-card');
   let visits;
   try { visits = modKey ? await moderate(modKey, 'list') : await listShared(); }
   catch (err) {
@@ -1105,6 +1197,7 @@ async function renderCommunity() {
         : `<button class="btn quiet" data-report="${v.id}" title="${t('report')}" aria-label="${t('report')}">${icon('flag')}</button>`}
     </div>`).join('') : emptyState(t('comEmpty')));
   wirePhotos(list);
+  if (firstLoad) { list.classList.add('revealed'); setTimeout(() => list.classList.remove('revealed'), 900); }
   // A card shows its pin: the map scrolls into view and flies there.
   list.querySelectorAll('.on-map').forEach(el => el.onclick = e => {
     if (e.target.closest('button, a')) return;
@@ -1115,11 +1208,12 @@ async function renderCommunity() {
     if (!confirm(t('confirmReport'))) return;
     await reportVisit(b.dataset.report).catch(() => {});
     b.outerHTML = `<span class="example">${t('reported')}</span>`;
+    toast(t('reported'));
   });
   document.querySelectorAll('[data-mod]').forEach(b => b.onclick = async () => {
     if (b.dataset.mod === 'delete' && !confirm(t('confirmModDelete'))) return;
     try { await moderate(modKey, b.dataset.mod, b.dataset.id); }
-    catch { return alert(t('err_other')); }
+    catch { return toast(t('err_other'), true); }
     renderCommunity();
   });
 }
@@ -1210,7 +1304,7 @@ const syncTheme = () => {
   themeCharts();
   render();
 };
-$('#theme').onclick = e => revealTheme(e.currentTarget, () => {
+$('#theme').onclick = () => switchTheme(() => {
   localStorage.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   applyTheme();
   syncTheme();

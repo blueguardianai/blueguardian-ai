@@ -1,19 +1,44 @@
-// Landing page: language, theme, live totals. Loaded in <head> so the language is set before first paint.
+// Landing page: language, theme, live totals and the small interactions. Loaded in <head> so the language is set before first paint.
 
 // Same localStorage keys as the app, so the choice carries over when it opens.
 const setLang = () => {
   document.documentElement.lang = localStorage.lang ?? 'el'; // Greek unless the visitor switches
 };
 setLang();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Number pop in: the digits of a number rise one after another once it scrolls into view.
+const popObserver = new IntersectionObserver(entries => entries.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('popped');
+  popObserver.unobserve(e.target);
+}), { threshold: .6 });
+function popNumber(el, text = el.textContent) {
+  el.innerHTML = [...text].map((ch, i) => `<span class="pop-digit" style="--i:${i}">${ch}</span>`).join('');
+  el.classList.remove('popped');
+  popObserver.observe(el);
+}
+
+// Toast: one line at the bottom, gone after a moment.
+let toastTimer;
+function toast(text) {
+  const el = document.querySelector('#toast');
+  el.querySelector('span').textContent = text;
+  el.showPopover?.();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.hidePopover?.(), 2600);
+}
+const say = (el, en) => (document.documentElement.lang === 'el' ? el : en);
 
 addEventListener('DOMContentLoaded', () => {
+  // Language: the page's text swaps with a short cross-fade.
   document.querySelector('#lang').onclick = () => {
     localStorage.lang = document.documentElement.lang === 'el' ? 'en' : 'el';
-    setLang();
+    document.startViewTransition && !reduced.matches ? document.startViewTransition(setLang) : setLang();
   };
   const swap = document.querySelector('#theme .swap');
   const syncTheme = () => swap.classList.toggle('on', document.documentElement.dataset.theme === 'dark');
-  document.querySelector('#theme').onclick = e => revealTheme(e.currentTarget, () => {
+  document.querySelector('#theme').onclick = () => switchTheme(() => {
     localStorage.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     applyTheme();
     syncTheme();
@@ -25,6 +50,53 @@ addEventListener('DOMContentLoaded', () => {
   const menu = document.querySelector('#menu');
   menu.onclick = e => { if (e.target.closest('a') && menu.matches(':popover-open')) menu.hidePopover(); };
 
+  document.querySelectorAll('[data-pop]').forEach(el => popNumber(el));
+
+  // Tooltips: after one has been shown, the next ones skip the delay for a short while.
+  let shownAt = 0, warmTimer;
+  addEventListener('pointerover', e => { if (e.target.closest('[data-tip-el]')) shownAt = performance.now(); });
+  addEventListener('pointerout', e => {
+    if (!e.target.closest('[data-tip-el]') || performance.now() - shownAt < 500) return; // left before it showed
+    document.documentElement.classList.add('tips-warm');
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(() => document.documentElement.classList.remove('tips-warm'), 600);
+  });
+
+  // 3D tilt: up to 7 degrees towards the pointer.
+  document.querySelectorAll('[data-tilt]').forEach(el => {
+    el.addEventListener('pointermove', e => {
+      const r = el.getBoundingClientRect();
+      el.classList.add('tilting');
+      el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - .5) * 14}deg`);
+      el.style.setProperty('--rx', `${(.5 - (e.clientY - r.top) / r.height) * 14}deg`);
+    });
+    el.addEventListener('pointerleave', () => { el.classList.remove('tilting'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); });
+  });
+
+  // Share: the plus melts into three buttons (the goo filter is on only while they move, so focus rings stay sharp).
+  const share = document.querySelector('#share'), toggle = document.querySelector('#share-toggle'), opts = document.querySelector('#share-opts');
+  const url = 'https://blueguardianai.gr/';
+  let moveTimer;
+  if (share) toggle.onclick = () => {
+    const open = share.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open);
+    opts.inert = !open;
+    share.classList.add('moving');
+    clearTimeout(moveTimer);
+    moveTimer = setTimeout(() => share.classList.remove('moving'), 650);
+  };
+  if (share) {
+  document.querySelector('#share-native').hidden = !navigator.share;
+  document.querySelector('#share-native').onclick = () => navigator.share({ title: 'BlueGuardian AI', url }).catch(() => {});
+  document.querySelector('#share-copy').onclick = async e => {
+    const sw = e.currentTarget.querySelector('.swap');
+    try { await navigator.clipboard.writeText(url); } catch { return toast(url); }
+    sw.classList.add('on'); // the link icon blurs into a tick that draws itself
+    toast(say('Ο σύνδεσμος αντιγράφηκε', 'Link copied'));
+    setTimeout(() => sw.classList.remove('on'), 1800);
+  };
+  }
+
   // Total views from GoatCounter's public counter. Shown from 50 views on; hidden if blocked or unavailable.
   const views = document.querySelector('#views');
   if (views) fetch('https://blueguardianai.goatcounter.com/counter/TOTAL.json')
@@ -33,24 +105,30 @@ addEventListener('DOMContentLoaded', () => {
     .catch(() => {});
 
   // Live totals from the community database (same public, read-only key as the app). Only public visits are readable.
+  // Skeletons shimmer until the answer arrives; then each number pops in.
   // ponytail: counts the first 1000 rows (the API's page size); switch to a count query past that.
-  fetch('https://anrguxneshfmtueyhqgb.supabase.co/rest/v1/shared_visits?select=school,site,litter&limit=1000',
+  const stats = document.querySelector('.stats');
+  if (stats) fetch('https://anrguxneshfmtueyhqgb.supabase.co/rest/v1/shared_visits?select=school,site,litter&limit=1000',
     { headers: { apikey: 'sb_publishable_FbjzC1UmCZttwFs2uW6yxQ_sCQb4nRE' } })
     .then(r => (r.ok ? r.json() : Promise.reject()))
     .then(rows => {
       rows = rows.filter(r => r.school !== 'Preset'); // reference beaches from a published survey, not school visits
       const key = s => s.trim().toLowerCase();
-      const stats = {
+      const totals = {
         visits: rows.length,
         schools: new Set(rows.map(r => key(r.school))).size,
         beaches: new Set(rows.map(r => key(r.school) + '|' + key(r.site))).size,
         litter: rows.reduce((n, r) => n + (r.litter ?? 0), 0),
       };
-      for (const [k, v] of Object.entries(stats)) document.querySelector(`[data-stat="${k}"]`).textContent = v.toLocaleString('el-GR');
+      for (const [k, v] of Object.entries(totals)) {
+        const dd = document.querySelector(`[data-stat="${k}"]`);
+        dd.classList.remove('skel');
+        popNumber(dd, v.toLocaleString('el-GR'));
+      }
       // Nothing shared yet: an invitation instead of a row of zeros.
-      document.querySelector('.stats').hidden = !rows.length;
+      stats.hidden = !rows.length;
       document.querySelector('#stats-empty').hidden = rows.length > 0;
+      document.querySelector('#stats-empty').classList.add('revealed');
     })
-    .catch(() => {});
-
+    .catch(() => { stats.hidden = true; });
 });

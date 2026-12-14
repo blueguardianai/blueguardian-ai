@@ -49,10 +49,10 @@ const parts = {
           <details><summary>${t(['Πώς το φτιάχνουμε και το δοκιμάζουμε', 'How we make and test it'])}</summary><p>${t(p.make)}</p><p>${t(p.test)}</p></details></li>`).join('\n        '),
   'game-stats': [[EVENTS.length, ['κάρτες γεγονότων', 'event cards']], [ROLES.length, ['ρόλοι', 'roles']], [METERS.length, ['δείκτες', 'indicators']],
     [`${Math.min(...rounds)}–${Math.max(...rounds)}`, ['γύροι', 'rounds']], [Object.keys(LEVELS).length, ['επίπεδα δυσκολίας', 'difficulty levels']]]
-    .map(([n, label]) => `<li><b>${n}</b>${t(label)}</li>`).join(''),
-  roles: ROLES.map(r => `<li style="--c:var(--${r.c})"><img src="app/img/role-${r.n}.jpg" width="640" height="500" loading="lazy" alt=""><b>${t(r.name)}</b><span>${t(r.why)}</span></li>`).join('\n        '),
+    .map(([n, label]) => `<li><b data-pop>${n}</b>${t(label)}</li>`).join(''),
+  roles: ROLES.map(r => `<li data-tilt style="--c:var(--${r.c})"><img src="app/img/role-${r.n}.jpg" width="640" height="500" loading="lazy" alt=""><b>${t(r.name)}</b><span>${t(r.why)}</span></li>`).join('\n        '),
   inds: METERS.map(([k, name, c]) => `<li style="--c:var(--${c})"><img src="app/img/ind-${k}.svg" width="24" height="24" alt="">${t(name)}</li>`).join(''),
-  deck: EVENTS.map(e => `<li><button type="button" popovertarget="ev-${e.id}"><img src="app/img/ev-${e.id}.jpg" width="480" height="480" loading="lazy" alt="">${t(e.title)}</button>
+  deck: EVENTS.map(e => `<li><button type="button" data-tilt popovertarget="ev-${e.id}"><img src="app/img/ev-${e.id}.jpg" width="480" height="480" loading="lazy" alt="">${t(e.title)}</button>
           <div popover id="ev-${e.id}" class="ev-card"><img src="app/img/ev-${e.id}.jpg" width="480" height="480" loading="lazy" alt="">
             <h3>${t(e.title)}</h3><p>${t(e.text)}</p>${Object.keys(e.hit).length ? `<p class="fx"><small>${t(['Μόλις τραβηχτεί:', 'When drawn:'])}</small>${fx(e.hit)}</p>` : ''}
             <ol>${e.options.map(o => `<li><b>${t(o.text)}</b><p class="fx">${fx(o.fx, o.cost) || t(['Καμία αλλαγή', 'No change'])}</p></li>`).join('')}</ol>
@@ -67,7 +67,7 @@ parts.beaches = beaches.map(b => {
   const photo = b.shared_photos[0]?.path;
   const c = b.litter > 300 ? 'red' : b.litter >= 100 ? 'orange' : 'green'; // the app's map legend
   return `<li style="--c:var(--${c});--v:${(b.litter / beaches[0].litter).toFixed(3)}">${photo ? `<img src="app/${esc(photo)}" width="56" height="56" loading="lazy" alt="">` : '<span class="ph"><svg class="i"><use href="#i-waves"/></svg></span>'}
-          <span><b>${t([el, en])}</b><small>${t([REGION_EL[region] ?? region, region])}</small></span><span class="bar"><i></i>${b.litter}</span></li>`;
+          <span><b>${t([el, en])}</b><small>${t([REGION_EL[region] ?? region, region])}</small></span><span class="bar"><i></i><b data-pop>${b.litter}</b></span></li>`;
 }).join('\n          ');
 const home = path.join(out, 'index.html');
 fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/<!--@([\w-]+)-->/g, (_, k) => {
