@@ -9,4 +9,5 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS -o /dev/null 'https://anrguxneshfmtueyhqgb.supabase.co/rest/v1/shared_visits?select=id&limit=1' -H 'apikey: sb_publishable_FbjzC1UmCZttwFs2uW6yxQ_sCQb4nRE'
+      - run: |
+          curl -fsS -o /dev/null 'https://anrguxneshfmtueyhqgb.supabase.co/rest/v1/shared_visits?select=id&limit=1' -H 'apikey: sb_publishable_FbjzC1UmCZttwFs2uW6yxQ_sCQb4nRE'
