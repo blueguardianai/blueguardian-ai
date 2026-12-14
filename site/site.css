@@ -128,7 +128,7 @@ footer { padding-bottom: max(48px, calc(24px + env(safe-area-inset-bottom))); }
 @keyframes rise { from { opacity: 0; translate: 0 16px; } }
 /* Cards rise into place as they scroll into view. */
 @supports (animation-timeline: view()) {
-  .reveal, .icon-list li, .cats li, .chain li, .trio li, .protos li, .bac > li, .tiles li, .places li, .ring li, .dots li { animation: rise var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
+  .reveal, .icon-list li, .cats li, .chain li, .trio li, .protos li, .bac > li, .tiles li, .places li, .ring li, .dots li, .projects li, .howto li, .roles li, .deck > li { animation: rise var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
 }
 /* Theme switch: the new colours are revealed through a growing circle (theme.js revealTheme). */
 .theme-vt::view-transition-old(root), .theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
@@ -405,7 +405,93 @@ h3 { color: var(--navy); }
 .finale > div { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -40px; position: relative; }
 .finale .thanks { font-family: var(--round); font-size: clamp(40px, 7vw, 84px); font-weight: 800; line-height: 1.05; color: var(--navy); rotate: -2deg; }
 
+/* ---------- Solutions: Lab projects and the game ---------- */
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.sub-h { margin: clamp(36px, 5vw, 56px) 0 16px; font-family: var(--round); font-size: clamp(22px, 2.6vw, 30px); color: var(--navy); }
+.hint { margin: -8px 0 16px; color: var(--muted); }
+.seg-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
+.seg-filter legend { float: left; margin-right: 6px; font-weight: 650; color: var(--muted); }
+.seg-filter label { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 99px; cursor: pointer; font-weight: 650;
+  background: var(--surface); border: 2px solid var(--line); transition: background .2s, border-color .2s, color .2s; }
+.seg-filter label:hover { border-color: color-mix(in oklab, var(--blue) 50%, transparent); }
+.seg-filter label:has(:checked) { background: var(--blue); border-color: var(--blue); color: #fff; }
+.seg-filter label:has(:focus-visible) { outline: 3px solid color-mix(in oklab, var(--blue) 60%, transparent); outline-offset: 2px; }
+.seg-filter input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-filter small { min-width: 24px; padding: 1px 7px; border-radius: 99px; text-align: center; font-size: 12.5px; background: color-mix(in oklab, currentColor 14%, transparent); }
+#lab:has([value=litter]:checked) .projects li:not(.litter),
+#lab:has([value=data]:checked) .projects li:not(.data),
+#lab:has([value=life]:checked) .projects li:not(.life) { display: none; }
+.projects { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.projects b { display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
+.projects b small { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 600; opacity: .9; }
+.protos.projects img { aspect-ratio: 16 / 10; }
+.projects p { margin: 14px 16px 0; font-weight: 650; text-align: center; text-wrap: pretty; }
+.projects details { margin: auto 12px 12px; padding-top: 12px; }
+.projects summary { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; border-radius: 14px; cursor: pointer; list-style: none;
+  font-size: 14px; font-weight: 650; color: var(--c); background: color-mix(in oklab, var(--c) 9%, transparent); }
+.projects summary::-webkit-details-marker { display: none; }
+.projects summary::after { content: "+"; font-size: 18px; line-height: 1; }
+.projects details[open] summary::after { content: "−"; }
+.projects details p { margin: 10px 4px 0; font-weight: 400; font-size: 14.5px; text-align: left; color: var(--muted); }
+.dots li small { font-size: 12.5px; line-height: 1.25; color: var(--muted); }
+
+.game-stats { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 18px 0 22px; padding: 0; }
+.game-stats li { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 18px; font-size: 13px; line-height: 1.2; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--elev); }
+.game-stats b { font-family: var(--round); font-size: 26px; color: var(--blue); }
+.howto { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; padding: 0; counter-reset: step; }
+.howto li { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 24px; counter-increment: step;
+  background: color-mix(in oklab, var(--c) 8%, var(--surface)); border: 2px solid color-mix(in oklab, var(--c) 30%, transparent); }
+.howto li::before { content: counter(step); position: absolute; top: 14px; right: 18px; font-family: var(--round); font-size: 34px; line-height: 1; color: color-mix(in oklab, var(--c) 35%, transparent); }
+.howto .ic { width: 52px; height: 52px; }
+.howto b { font-family: var(--round); font-size: 20px; color: var(--c); }
+.howto li > span:last-child { color: var(--muted); font-size: 15px; }
+.roles { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; padding: 0; }
+.roles li { display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; text-align: center;
+  background: color-mix(in oklab, var(--c) 8%, var(--surface)); border: 2px solid color-mix(in oklab, var(--c) 35%, transparent); }
+.roles img { width: 100%; aspect-ratio: 64 / 50; object-fit: cover; }
+.roles b { margin: 12px 12px 4px; font-family: var(--round); font-size: 17px; color: var(--c); }
+.roles li > span { margin: 0 14px 16px; font-size: 14.5px; color: var(--muted); }
+.inds img { width: 22px; height: 22px; }
+.deck { list-style: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0 0 clamp(36px, 5vw, 56px); }
+.deck > li > button { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 8px 8px 12px; border-radius: 18px; cursor: pointer;
+  font: 650 13.5px/1.2 system-ui, sans-serif; color: var(--text); text-align: center; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--elev);
+  transition: translate .2s var(--ease), box-shadow .2s; }
+.deck > li > button:hover { translate: 0 -4px; box-shadow: 0 16px 30px -18px var(--blue), var(--elev); }
+.deck > li > button img { width: 100%; aspect-ratio: 1; border-radius: 12px; object-fit: cover; }
+.ev-card { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0 0 20px; border: 0; border-radius: 28px; color: var(--text); background: var(--surface);
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / .45); opacity: 0; scale: .94; transition: opacity .2s, scale .2s var(--ease), display .2s allow-discrete, overlay .2s allow-discrete; }
+.ev-card:popover-open { opacity: 1; scale: 1; @starting-style { opacity: 0; scale: .94; } }
+.ev-card::backdrop { background: rgb(8 20 40 / .5); }
+.ev-card > img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.ev-card h3 { margin: 16px 20px 6px; font-family: var(--round); font-size: 24px; color: var(--navy); }
+.ev-card > p { margin: 0 20px 10px; }
+.ev-card ol { list-style: none; display: grid; gap: 10px; margin: 14px 20px 16px; padding: 0; counter-reset: opt; }
+.ev-card ol li { padding: 12px 14px 12px 50px; position: relative; border-radius: 16px; background: var(--raised); border: 1px solid var(--line); counter-increment: opt; }
+.ev-card ol li::before { content: counter(opt, upper-alpha); position: absolute; left: 12px; top: 11px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  font-weight: 800; color: #fff; background: var(--blue); }
+.ev-card ol li b { font-weight: 650; }
+.ev-card .fx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; }
+.ev-card > .fx { margin: 0 20px; }
+.fx small { color: var(--muted); }
+.fx > span { padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 650; color: color-mix(in oklab, var(--c, var(--text)) 75%, var(--text)); background: color-mix(in oklab, var(--c, var(--yellow)) 14%, transparent); }
+.fx .coin { --c: color-mix(in oklab, var(--yellow) 55%, var(--text)); }
+.ev-card > .btn { display: flex; margin: 0 auto; }
+html[lang="el"] .ev-card ol li::before { content: counter(opt, lower-greek); text-transform: uppercase; }
+
+#impact h4 { margin: 26px 0 2px; font-family: var(--round); font-size: 20px; }
+.beaches { list-style: none; display: grid; gap: 8px; margin: 14px 0 0; padding: 0; }
+.beaches li { display: grid; grid-template-columns: 56px minmax(140px, 240px) 1fr; align-items: center; gap: 14px; }
+.beaches img, .beaches .ph { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; }
+.beaches .ph { display: grid; place-items: center; color: var(--blue); background: color-mix(in oklab, var(--blue) 12%, var(--surface)); }
+.beaches b { display: block; font-weight: 700; }
+.beaches small { color: var(--muted); font-size: 13px; }
+.beaches .bar { display: flex; align-items: center; gap: 10px; font-weight: 750; font-variant-numeric: tabular-nums; color: color-mix(in oklab, var(--c) 75%, var(--text)); }
+.beaches .bar i { width: calc(var(--v) * (100% - 48px)); height: 14px; border-radius: 99px; background: var(--c); }
+@media (max-width: 600px) { .beaches li { grid-template-columns: 48px 1fr; gap: 4px 12px; } .beaches img, .beaches .ph { width: 48px; height: 48px; grid-row: span 2; } }
 @media (max-width: 960px) {
+  .deck { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .game-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chain { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
   .chain li::after, .trio li::after, .bac > li::after { display: none; }
   .trio, .bac { grid-template-columns: 1fr; gap: 16px; }

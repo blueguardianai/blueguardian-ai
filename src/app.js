@@ -1,7 +1,7 @@
 import { predict } from './ai/predict.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
-import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl } from './cloud.js';
+import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard.
 // Registered before the first await so an early event is not missed. Safari never sends it.
@@ -1067,37 +1067,43 @@ async function renderCommunity() {
   if (current !== 'community') return;
   $('#mod-bar').hidden = !modKey;
 
+  // Preset beaches hold survey averages, not counts, so only school visits make the school and litter totals.
+  const schoolVisits = visits.filter(v => !isPreset(v));
+  const counted = schoolVisits.reduce((n, v) => n + (v.litter ?? 0), 0);
   $('#com-tiles').innerHTML =
-    tile(new Set(visits.map(v => v.school)).size, t('schools')) +
+    tile(new Set(visits.map(v => v.site)).size, t('beaches')) +
     tile(visits.length, t('sharedVisits')) +
-    tile(visits.reduce((n, v) => n + (v.litter ?? 0), 0), t('litterCounted'));
+    (schoolVisits.length ? tile(new Set(schoolVisits.map(v => v.school)).size, t('schools')) : '') +
+    (counted ? tile(counted, t('litterCounted')) : '');
+  const byline = v => (isPreset(v) ? t('presetBy') : `${esc(v.school)} · ${fmtDate(v.visited_at)}`);
   comMap.pins.clearLayers();
   comPins.clear();
   const photosOf = v => v.shared_photos.map(p => sharedPhotoUrl(p.path));
   const pts = visits.filter(v => v.lat != null).map(v => {
     comPins.set(String(v.id), addPin(comMap, [v.lat, v.lon], v.litter, v.site, popupHtml({ name: v.site, o: v, photos: photosOf(v),
-      sub: `${esc(v.school)} · ${fmtDate(v.visited_at)}`,
+      sub: byline(v),
       action: `<button class="btn" data-card="${v.id}">${t('mapList')}${icon('arrow')}</button>` })));
     return [v.lat, v.lon];
   });
   fitTo(comMap, pts);
 
   const mine = new Set(db.observations.map(o => o.shared?.id));
-  list.innerHTML = visits.length ? visits.map(v => `
+  list.innerHTML = (schoolVisits.length ? '' : `<p class="callout" style="--c:var(--c-blue)"><span class="badge">i</span><span>${t('comPresetHint')}</span></p>`) +
+    (visits.length ? visits.map(v => `
     <div class="obs card static${comPins.has(String(v.id)) ? ' on-map' : ''}" data-vid="${v.id}">
       <div class="thumbs" data-photos="${esc(JSON.stringify(photosOf(v)))}" data-cap="${esc(v.site)}">${photosOf(v).slice(0, 4).map(u => `<img src="${u}" loading="lazy" alt="">`).join('')}</div>
       <div class="grow">
         <h3>${esc(v.site)} <span class="stage ${v.stage}">${stage(v.stage)}</span></h3>
-        <p>${esc(v.school)} · ${fmtDate(v.visited_at)}</p>
+        <p>${byline(v)}</p>
         <p class="metrics">
           ${metrics(v)}
           ${CLASSES.filter(c => v.counts?.[c.id]).map(c => `<span style="--c:${c.color}"><i class="dot"></i>${cname(c)}: ${Number(v.counts[c.id])}</span>`).join('')}
         </p>
         ${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ''}
       </div>
-      ${modKey ? modButtons(v) : mine.has(v.id) ? `<span class="example">${t('shared')}</span>`
+      ${modKey ? modButtons(v) : mine.has(v.id) ? `<span class="example">${t('shared')}</span>` : isPreset(v) ? ''
         : `<button class="btn quiet" data-report="${v.id}" title="${t('report')}" aria-label="${t('report')}">${icon('flag')}</button>`}
-    </div>`).join('') : emptyState(t('comEmpty'));
+    </div>`).join('') : emptyState(t('comEmpty')));
   wirePhotos(list);
   // A card shows its pin: the map scrolls into view and flies there.
   list.querySelectorAll('.on-map').forEach(el => el.onclick = e => {

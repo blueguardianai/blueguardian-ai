@@ -17,6 +17,9 @@ const T = {
   // community + sharing
   communityHint: ['Ό,τι επέλεξαν να μοιραστούν τα σχολεία, σε έναν κοινό χάρτη.', 'What schools chose to share, on one common map.'],
   schools: ['Σχολεία', 'Schools'],
+  beaches: ['Παραλίες', 'Beaches'],
+  presetBy: ['Παραλία αναφοράς · έρευνα MIO-ECSDE και HELMEPA, 2018', 'Reference beach · MIO-ECSDE and HELMEPA survey, 2018'],
+  comPresetHint: ['Ξεκινάμε με παραλίες αναφοράς από δημοσιευμένη έρευνα: ο αριθμός είναι ο μέσος όρος απορριμμάτων ανά 100 m ακτής. Μοιραστείτε μια δική σας καταγραφή από τις «Καταγραφές» για να εμφανιστεί δίπλα τους.', 'We start with reference beaches from a published survey: the number is the average litter per 100 m of shore. Share one of your visits from "Visits" to show it next to them.'],
   sharedVisits: ['Κοινόχρηστες καταγραφές', 'Shared visits'],
   litterCounted: ['Απορρίμματα που μετρήθηκαν', 'Litter items counted'],
   comLoading: ['Φόρτωση…', 'Loading…'],

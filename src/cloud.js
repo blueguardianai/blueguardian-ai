@@ -7,12 +7,19 @@ const KEY = 'sb_publishable_FbjzC1UmCZttwFs2uW6yxQ_sCQb4nRE';
 // Photos of the preset beaches ship with the app (preset/); the rest are in Supabase storage.
 export const sharedPhotoUrl = path => (path.startsWith('preset/') ? path : `${URL_}/storage/v1/object/public/shared/${path}`);
 
+// The preset beaches also ship with the app (preset/beaches.json), so the map is never empty when the
+// database is unreachable or paused. Only when that copy is missing too does this throw.
 export async function listShared() {
   const cols = 'id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,shared_photos(path,class)';
-  const res = await fetch(`${URL_}/rest/v1/shared_visits?select=${cols}&order=visited_at.desc&limit=500`, { headers: { apikey: KEY } });
+  const rows = await fetch(`${URL_}/rest/v1/shared_visits?select=${cols}&order=visited_at.desc&limit=500`, { headers: { apikey: KEY } })
+    .then(r => (r.ok ? r.json() : [])).catch(() => []);
+  if (rows.some(isPreset)) return rows;
+  const res = await fetch('preset/beaches.json');
   if (!res.ok) throw new Error('list failed');
-  return res.json();
+  return [...rows, ...await res.json()];
 }
+// Reference beaches from a published survey, not school visits.
+export const isPreset = v => v.school === 'Preset';
 
 // Resolves to the function's JSON on success; throws an Error whose message is the server's error code.
 async function call(body) {
