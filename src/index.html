@@ -191,7 +191,7 @@
           <option value="recent" data-t="sortRecent"></option><option value="name" data-t="sortName"></option>
         </select>
       </div>
-      <p class="com-links"><a class="link" href="../data.html" data-t="dataStoryLink"></a> · <a class="link" href="../teachers.html" data-t="teachersLink"></a></p>
+      <p class="com-links"><a class="btn" href="../data.html"><svg class="i"><use href="#i-database"/></svg><span data-t="dataStoryLink"></span></a><a class="btn" href="../teachers.html"><svg class="i"><use href="#i-bulb"/></svg><span data-t="teachersLink"></span></a></p>
       <div id="com-list"></div>
     </section>
 
@@ -296,18 +296,8 @@
     </form>
   </dialog>
 
-  <dialog id="welcome">
-    <div class="welcome">
-      <img src="../build/favicon.png" alt="">
-      <h2 data-t="welcomeTitle"></h2>
-      <p data-t="welcomeText"></p>
-      <div class="row">
-        <button class="btn primary" id="welcome-demo" data-t="welcomeDemo"></button>
-        <button class="btn" id="welcome-empty" data-t="welcomeEmpty"></button>
-      </div>
-      <small data-t="welcomePrivacy"></small>
-    </div>
-  </dialog>
+  <dialog id="welcome" aria-labelledby="intro-title"></dialog>
+  <dialog id="tour" data-t-aria-label="guide"><div class="tour-hole"></div><div class="tour-card" id="tour-card" role="document"></div></dialog>
   <dialog id="beach" class="sheet" aria-labelledby="beach-title"><div id="beach-body"></div></dialog>
   <dialog id="viewer">
     <figure>

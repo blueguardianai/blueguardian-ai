@@ -4,16 +4,16 @@ import { renderLab, renderGame } from './ideas.js';
 import { renderQuiz } from './quiz.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
-// Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard.
+// Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
+// once the student has recorded a visit of their own (a first look has enough to read already).
 // Registered before the first await so an early event is not missed. Safari never sends it.
 let installPrompt;
 addEventListener('beforeinstallprompt', e => {
   if (localStorage.installLater) return; // dismissed: leave it to the browser's own menu
   e.preventDefault();
   installPrompt = e;
-  document.querySelector('#install-banner').hidden = false;
 });
-addEventListener('appinstalled', () => { document.querySelector('#install-banner').hidden = true; });
+addEventListener('appinstalled', () => { installPrompt = null; document.querySelector('#install-banner').hidden = true; });
 
 await api.ready; // website: wait for the service worker that serves the photos
 translate();
@@ -308,8 +308,8 @@ const metrics = o => [
 ].filter(Boolean).join('');
 const cleanItems = items => Object.fromEntries(Object.entries(items)
   .filter(([k, n]) => ITEM_KEYS.includes(k) && Number.isFinite(n) && n > 0).map(([k, n]) => [k, Math.round(n)]));
-const emptyState = (text, button, id) =>
-  `<div class="empty"><p>${text}</p>${button ? `<button class="btn primary" id="${id}">${button}</button>` : ''}</div>`;
+const emptyState = (text, button, id, ic) =>
+  `<div class="empty">${ic ? `<span class="empty-ic">${icon(ic)}</span>` : ''}<p>${text}</p>${button ? `<button class="btn primary" id="${id}">${button}</button>` : ''}</div>`;
 
 // ---------- guide ----------
 
@@ -343,7 +343,127 @@ function renderGuide() {
   $('#guide-hide').onclick = () => { localStorage.guide = 'off'; renderGuide(); };
   if (next) $('#guide-go').onclick = next.go;
 }
-$('#guide-open').onclick = () => { localStorage.removeItem('guide'); show('dashboard'); $('main').scrollTo({ top: 0, behavior: 'smooth' }); };
+$('#guide-open').onclick = () => {
+  localStorage.removeItem('guide');
+  show('dashboard');
+  $('main').scrollTo({ top: 0, behavior: 'smooth' });
+  startTour();
+};
+
+// ---------- first-run intro ----------
+
+// Five slides in a scroll-snap row: swiping, the arrow keys and the buttons all move the same scroll.
+// The pictures are small mock-ups of the app's own screens, so a new user meets what they are about to see.
+function renderIntro(dlg) {
+  const p = { plastic: 88, other: 8, clean: 3 };
+  const cls = CLASSES.map(c => ({ ...c, p: p[c.id] ?? 1 })).sort((a, b) => b.p - a.p);
+  const slides = [
+    { c: 'blue', title: t('welcomeTitle'), text: t('introText'),
+      art: `<img class="art-bg" src="img/game-banner.jpg" alt="">
+        <span class="m-brand"><img src="../build/favicon.png" alt=""><span><b>BlueGuardian AI</b><small>${t('tagline')}</small></span></span>` },
+    { c: 'blue', title: t('stepVisit'), text: t('stepVisitText'),
+      art: `<div class="mock m-visit"><img src="img/ev-cleanup.jpg" alt="">
+        <div><b>${icon('pin')}${DEMO_SITE}</b><small>${t('stage_monitor')} · ${new Date().toLocaleDateString(LOCALE, { dateStyle: 'medium' })}</small>
+        <span class="m-metrics"><span>${icon('thermometer')}24 °C</span><span>${icon('droplet')}pH 8.1</span><span>${icon('trash')}54 ${t('items')}</span></span></div></div>` },
+    { c: 'purple', title: 'BlueVision AI', text: t('introAiText'),
+      art: `<div class="mock m-ai"><img src="img/ev-plastic.jpg" alt="">
+        <ul>${cls.map(c => `<li style="--c: ${c.color}; --w: ${c.p}%"><span>${c[lang]}</span><b>${c.p}%</b><i></i></li>`).join('')}</ul>
+        <span class="m-ok">${icon('check')}${t('introCorrect')}</span></div>` },
+    { c: 'green', title: t('stepCompare'), text: t('stepCompareText'),
+      art: `<div class="mock m-cmp">
+        <span class="m-bar" style="--c: var(--c-red); --h: 100%"><b>120</b><i></i><small>${t('stage_before')}</small></span>
+        <span class="m-bar" style="--c: var(--c-green); --h: 15%"><b>18</b><i></i><small>${t('stage_after')}</small></span>
+        <strong>−85%</strong></div>` },
+    { c: 'orange', title: t('introShareTitle'), text: t('introShareText'), last: true,
+      art: `<div class="mock m-com">
+        <span class="m-tile"><small>${t('beaches')}</small><b>65</b></span><span class="m-tile"><small>${t('overLimit')}</small><b>63/65</b></span>
+        <span class="m-row">${icon('pin')}<span><b>${DEMO_SITE}</b><small>${t('introYourSchool')}</small></span><em>18<small>/100 m</small></em></span></div>` },
+  ];
+  dlg.innerHTML = `<div class="intro">
+    <div class="intro-track" id="intro-track">${slides.map((s, i) => `
+      <section class="slide" style="--c: var(--c-${s.c})" aria-label="${i + 1} / ${slides.length}" ${i ? 'inert' : ''}>
+        <figure class="art">${s.art}</figure>
+        ${i ? `<small class="kicker">${t('introStep', { n: i })}</small>` : ''}
+        <h2 ${i ? '' : 'id="intro-title"'}>${s.title}</h2>
+        <p>${s.text}</p>
+        ${s.last ? `<div class="row"><button class="btn primary" id="welcome-demo">${t('welcomeDemo')}</button>
+          <button class="btn" id="welcome-empty">${t('welcomeEmpty')}</button></div><small class="privacy">${t('welcomePrivacy')}</small>` : ''}
+      </section>`).join('')}</div>
+    <footer>
+      <button class="btn ghost" id="intro-skip">${t('introSkip')}</button>
+      <button class="btn" id="intro-back">${icon('back')}${t('introBack')}</button>
+      <span class="intro-dots">${slides.map((_, i) => `<button aria-label="${i + 1} / ${slides.length}"></button>`).join('')}</span>
+      <button class="btn primary" id="intro-next">${t('introNext')}${icon('arrow')}</button>
+    </footer></div>`;
+  const track = $('#intro-track'), all = [...track.children], dots = [...dlg.querySelectorAll('.intro-dots button')];
+  const at = () => Math.round(Math.abs(track.scrollLeft) / (track.clientWidth || 1)); // 0 wide until the dialog opens
+  const go = i => track.scrollTo({ left: Math.max(0, Math.min(i, all.length - 1)) * track.clientWidth, behavior: 'smooth' });
+  const mark = () => {
+    const i = at(), last = i === all.length - 1;
+    all.forEach((s, k) => { s.classList.toggle('on', k === i); s.inert = k !== i; });
+    dots.forEach((d, k) => d.toggleAttribute('aria-current', k === i));
+    dlg.classList.toggle('first', i === 0);
+    dlg.classList.toggle('last', last);
+  };
+  track.onscroll = mark;
+  mark();
+  dots.forEach((d, k) => d.onclick = () => go(k));
+  $('#intro-next').onclick = () => go(at() + 1);
+  $('#intro-back').onclick = () => go(at() - 1);
+  $('#intro-skip').onclick = () => go(all.length - 1);
+  dlg.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); go(at() + (e.key === 'ArrowRight' ? 1 : -1)); } };
+}
+
+// ---------- tour ----------
+
+// A spotlight walks over the menu, one button at a time. The dialog is modal, so the page behind cannot be clicked.
+const TOUR = [
+  ['#new-obs', 'newVisit', 'newVisitTip'],
+  ['.tab[data-tab="dashboard"]', 'tabDashboard', 'dashHint'],
+  ['.tab[data-tab="observations"]', 'tabVisits', 'visitsHint'],
+  ['.tab[data-tab="ai"]', 'tabAi', 'tourAi'],
+  ['.tab[data-tab="compare"]', 'tabCompare', 'compareHint'],
+  ['.tab[data-tab="ideas"]', 'tabIdeas', 'tourIdeas'],
+  ['.tab[data-tab="community"]', 'tabCommunity', 'communityHint'],
+  ['.tab[data-tab="data"]', 'tabData', 'dataHint'],
+  ['#guide-open', 'guide', 'tourGuide'],
+];
+const tour = $('#tour');
+let stop = 0;
+function tourStep(i) {
+  stop = i;
+  const [sel, title, text] = TOUR[i], last = i === TOUR.length - 1;
+  const card = $('#tour-card'), hole = tour.querySelector('.tour-hole');
+  card.innerHTML = `<small class="kicker">${i + 1} / ${TOUR.length}</small><h3>${t(title)}</h3><p>${t(text)}</p>
+    <div class="row"><button class="btn ghost" id="tour-end">${t('close')}</button><span class="grow"></span>
+      ${i ? `<button class="btn icon" id="tour-back" aria-label="${t('introBack')}">${icon('back')}</button>` : ''}
+      <button class="btn primary" id="tour-next">${last ? t('tourDone') : t('introNext') + icon('arrow')}</button></div>`;
+  $('#tour-end').onclick = () => tour.close();
+  $('#tour-next').onclick = () => last ? tour.close() : tourStep(i + 1);
+  if (i) $('#tour-back').onclick = () => tourStep(i - 1);
+  $('#tour-next').focus();
+  const r = $(sel).getBoundingClientRect(), pad = 5;
+  Object.assign(hole.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + 2 * pad + 'px', height: r.height + 2 * pad + 'px' });
+  // The card goes beside the button (sidebar), else above it (bottom bar), else below it (top bar).
+  const cw = card.offsetWidth, ch = card.offsetHeight, gap = 16, m = 12;
+  let x = r.left + r.width / 2 - cw / 2, y;
+  if (innerWidth - r.right > cw + gap + m) { x = r.right + gap; y = r.top + r.height / 2 - ch / 2; }
+  else if (r.top > ch + gap + m) y = r.top - pad - gap - ch;
+  else y = r.bottom + pad + gap;
+  card.style.left = Math.max(m, Math.min(x, innerWidth - cw - m)) + 'px';
+  card.style.top = Math.max(m, Math.min(y, innerHeight - ch - m)) + 'px';
+}
+function startTour() {
+  tour.classList.remove('moving');
+  tour.showModal();
+  tourStep(0);
+  requestAnimationFrame(() => tour.classList.add('moving')); // place the first step without sliding to it
+}
+tour.onkeydown = e => {
+  if (e.key === 'ArrowRight' && stop < TOUR.length - 1) tourStep(stop + 1);
+  if (e.key === 'ArrowLeft' && stop) tourStep(stop - 1);
+};
+addEventListener('resize', () => { if (tour.open) tourStep(stop); });
 
 // ---------- example data ----------
 
@@ -379,9 +499,10 @@ $('#demo-remove').onclick = clearDemo;
 $('#install').onclick = async () => {
   installPrompt.prompt();
   await installPrompt.userChoice;
+  installPrompt = null;
   $('#install-banner').hidden = true;
 };
-$('#install-later').onclick = () => { localStorage.installLater = 1; $('#install-banner').hidden = true; };
+$('#install-later').onclick = () => { localStorage.installLater = 1; installPrompt = null; $('#install-banner').hidden = true; };
 $('#demo-toggle').onclick = () => (hasDemo() ? clearDemo() : loadDemo());
 
 // ---------- dashboard ----------
@@ -673,6 +794,7 @@ function insights(only) {
 
 function renderDashboard() {
   $('#demo-banner').hidden = !hasDemo();
+  $('#install-banner').hidden = !installPrompt || !db.observations.some(o => !o.demo);
   renderGuide();
   const waste = wastePct(db.observations);
   $('#tiles').innerHTML =
@@ -783,7 +905,7 @@ function renderObservations() {
           ? `<button class="btn shared" data-unshare="${o.id}" title="${t('unshare')}">${icon('check')}${t('shared')}</button>`
           : `<button class="btn" data-share="${o.id}">${icon('share')}${t('share')}</button>`}
       </div>`;
-  }).join('') : emptyState(t('visitsEmpty'), icon('plus') + t('newVisit'), 'empty-new');
+  }).join('') : emptyState(`<b>${t('visitsEmpty')}</b>${t('stepVisitText')}`, icon('plus') + t('newVisit'), 'empty-new', 'list');
   $('#empty-new')?.addEventListener('click', () => openObs(null));
   const byId = id => db.observations.find(o => o.id === id);
   document.querySelectorAll('#obs-list .obs').forEach(el => {
@@ -1003,7 +1125,7 @@ function renderAi() {
     return card;
   }));
   if (!photos.length) {
-    grid.innerHTML = emptyState(t('aiEmpty'), icon('plus') + t('newVisit'), 'ai-new');
+    grid.innerHTML = emptyState(t('aiEmpty'), icon('plus') + t('newVisit'), 'ai-new', 'scan');
     $('#ai-new').onclick = () => openObs(null);
   } else if (!shown.length) grid.innerHTML = emptyState(t(filter === 'todo' ? 'allChecked' : 'noneChecked'));
   // Photos added before the model was available get analysed now.
@@ -1039,7 +1161,7 @@ function renderCompare() {
   const site = sel.value;
   $('#cmp-report').hidden = true;
   if (!site) {
-    $('#cmp').innerHTML = emptyState(t('visitsEmpty'), icon('plus') + t('newVisit'), 'cmp-new');
+    $('#cmp').innerHTML = emptyState(`<b>${t('visitsEmpty')}</b>${t('stepCompareText')}`, icon('plus') + t('newVisit'), 'cmp-new', 'compare');
     $('#cmp-new').onclick = () => openObs(null);
     return;
   }
@@ -1679,8 +1801,10 @@ analyzeAll(allPhotos().map(p => p.ref), render);
 if (link && !stored) save();
 else if (!stored) {
   const welcome = $('#welcome');
+  renderIntro(welcome);
   welcome.showModal();
   welcome.addEventListener('close', save);
-  $('#welcome-empty').onclick = () => welcome.close();
-  $('#welcome-demo').onclick = () => { welcome.close(); loadDemo(); };
+  // Either way in, the tour follows, once the intro has faded out.
+  $('#welcome-empty').onclick = () => { welcome.close(); setTimeout(startTour, 250); };
+  $('#welcome-demo').onclick = async () => { welcome.close(); await loadDemo(); setTimeout(startTour, 250); };
 }

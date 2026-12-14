@@ -64,7 +64,12 @@ await check('/', 1440, []);
 await check('/', 390, []);
 await check('/privacy.html', 390, []);
 const app = [
-  [null, "document.querySelector('#welcome-demo')?.click()", 1500],
+  [null, "document.querySelector('#welcome-demo')?.click()", 4000],
+  // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
+  ['the tour did not start after the intro', "!document.querySelector('#welcome-demo') || document.querySelector('#tour').open", 0],
+  [null, "document.querySelector('#welcome-demo') && document.querySelector('#tour-next').click()", 500],
+  ['the tour did not move on', "!document.querySelector('#welcome-demo') || document.querySelector('#tour-card .kicker').textContent.startsWith('2')", 0],
+  [null, "document.querySelector('#tour').open && document.querySelector('#tour-end').click()", 400],
   ['no tabs', "document.querySelectorAll('.tab').length > 0", 0],
   [null, "(async () => { for (const b of document.querySelectorAll('.tab')) { b.click(); await new Promise(r => setTimeout(r, 500)); } })()"],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
