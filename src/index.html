@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://server.arcgisonline.com https://anrguxneshfmtueyhqgb.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://anrguxneshfmtueyhqgb.supabase.co">
+        content="default-src 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://server.arcgisonline.com https://services.arcgisonline.com https://anrguxneshfmtueyhqgb.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://anrguxneshfmtueyhqgb.supabase.co">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e141b" media="(prefers-color-scheme: dark)">
@@ -19,6 +19,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../build/favicon.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <!-- Map tiles: open the connections while the page is still loading. -->
+  <link rel="preconnect" href="https://server.arcgisonline.com">
+  <link rel="preconnect" href="https://services.arcgisonline.com">
   <link rel="apple-touch-icon" href="../build/icon.png">
   <title>BlueGuardian AI</title>
   <script src="theme.js"></script>
@@ -47,6 +50,7 @@
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
     <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/></symbol>
     <symbol id="i-locate" viewBox="0 0 24 24"><path d="M2 12h3M19 12h3M12 2v3M12 19v3"/><circle cx="12" cy="12" r="7"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8Z"/><path d="m22 17.6-9.2 4.2a2 2 0 0 1-1.6 0L2 17.6"/><path d="m22 12.6-9.2 4.2a2 2 0 0 1-1.6 0L2 12.6"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
@@ -123,6 +127,15 @@
 
     <section id="ai" class="page">
       <header class="head"><div><h1>BlueVision AI</h1><p class="hint" data-t="aiHint"></p></div></header>
+      <div class="card quick" id="quick">
+        <div>
+          <h2 data-t="quickTitle"></h2>
+          <p class="hint" data-t="quickHint"></p>
+          <button type="button" class="drop" id="quick-drop"><svg class="i"><use href="#i-scan"/></svg><span data-t="quickDrop"></span></button>
+          <input type="file" id="quick-file" accept="image/*" hidden>
+        </div>
+        <div id="quick-result" aria-live="polite"></div>
+      </div>
       <div class="tiles" id="ai-tiles"></div>
       <div class="legend" id="ai-legend"></div>
       <div class="seg" id="ai-filter">

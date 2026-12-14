@@ -12,6 +12,7 @@
     "test": "node test/predict.test.mjs",
     "prepare-model": "node scripts/prepare-model.mjs",
     "build:web": "node scripts/build-web.mjs",
+    "check": "node scripts/smoke.mjs",
     "web": "node scripts/build-web.mjs && python3 -m http.server 8080 -d dist/web"
   },
   "dependencies": {

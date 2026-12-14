@@ -63,8 +63,7 @@ const save = () => {
 
 // ---------- AI ----------
 
-async function pixelsFor(file) {
-  const blob = await (await fetch(api.photoUrl(file))).blob();
+async function pixelsFor(blob) {
   const full = await createImageBitmap(blob); // applies EXIF rotation
   const s = 224 / Math.min(full.width, full.height);
   const w = Math.round(full.width * s), h = Math.round(full.height * s);
@@ -79,7 +78,7 @@ async function pixelsFor(file) {
 }
 
 async function analyze(photo) {
-  const e = await api.embed(await pixelsFor(photo.file));
+  const e = await api.embed(await pixelsFor(await (await fetch(api.photoUrl(photo.file))).blob()));
   photo.emb = Array.from(e, x => Math.round(x * 1e4) / 1e4);
 }
 
@@ -125,11 +124,11 @@ function photoCard(photo, { onChange, onRemove } = {}) {
       : errors.has(photo) ? `<p class="err">${esc(errors.get(photo))}</p>` : `<p class="busy">${busyText()}</p>`;
     const top = r && CLASSES.find(c => c.id === r.final);
     el.innerHTML = `
-      <img src="${api.photoUrl(photo.file)}" loading="lazy" decoding="async" alt="">
+      <img src="${photo.src ?? api.photoUrl(photo.file)}" loading="lazy" decoding="async" alt="">
       ${onRemove ? `<button type="button" class="x" title="${t('remove')}" aria-label="${t('remove')}">${icon('x')}</button>` : ''}
       ${top ? `<div class="verdict" style="--c:${top.color}"><i class="dot"></i><b>${cname(top)}</b>
                  <small>${t(photo.label ? 'isChecked' : 'isGuess')}</small></div>` : ''}
-      <div class="bars">${rows}</div>`;
+      <div class="bars"${onChange ? '' : ' inert'}>${rows}</div>`; // no onChange: read-only (quick check)
     el.querySelectorAll('.bar').forEach(b => b.onclick = () => {
       photo.label = photo.label === b.dataset.k ? null : b.dataset.k;
       fresh = photo;
@@ -373,17 +372,26 @@ $('#demo-toggle').onclick = () => (hasDemo() ? clearDemo() : loadDemo());
 
 let map, charts = {};
 const OSM = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, keepBuffer: 6, className: 'osm', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, className: 'osm', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 });
 const ESRI = () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 19, keepBuffer: 6, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+  maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
 });
-// Satellite photo by default. A two-part switch on the map shows which view is on (highlighted) and which one
-// a click picks. The choice is remembered.
+// Esri's transparent label and road layers, drawn over the satellite photo for SMap. Esri serves tiles over
+// HTTP/1.1 (6 connections per host), so these come from its second host and do not queue behind the photo tiles.
+const ESRI_REF = name => L.tileLayer(`https://services.arcgisonline.com/ArcGIS/rest/services/Reference/${name}/MapServer/tile/{z}/{y}/{x}`, {
+  maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, zIndex: 2,
+});
+// SMap (satellite photo with roads and place names) by default. A three-part switch on the map shows which view
+// is on (highlighted) and which one a click picks. The choice is remembered.
 function baseMap(m) {
-  const layers = { sat: ESRI(), street: OSM() };
-  let mode = 'sat';
-  try { if (localStorage.mapMode === 'street') mode = 'street'; } catch {}
+  const layers = {
+    smap: L.layerGroup([ESRI(), ESRI_REF('World_Transportation'), ESRI_REF('World_Boundaries_and_Places')]),
+    sat: ESRI(),
+    street: OSM(),
+  };
+  let mode = 'smap';
+  try { if (localStorage.mapMode in layers) mode = localStorage.mapMode; } catch {}
   layers[mode].addTo(m);
   // Rubber band: the map can be dragged a little past the edge of the world, then springs back.
   m.setMaxBounds([[-85, -180], [85, 180]]);
@@ -391,7 +399,7 @@ function baseMap(m) {
   const Switch = L.Control.extend({
     onAdd() {
       const b = L.DomUtil.create('div', 'seg map-switch');
-      b.innerHTML = `<button data-mode="sat">${icon('image')}${t('mapSat')}</button><button data-mode="street">${icon('pin')}${t('mapStreet')}</button>`;
+      b.innerHTML = `<button data-mode="smap">${icon('layers')}<span>SMap</span></button><button data-mode="sat">${icon('image')}<span>${t('mapSat')}</span></button><button data-mode="street">${icon('pin')}<span>${t('mapStreet')}</span></button>`;
       const mark = () => b.querySelectorAll('button').forEach(x => {
         x.classList.toggle('active', x.dataset.mode === mode);
         x.setAttribute('aria-pressed', x.dataset.mode === mode);
@@ -414,12 +422,15 @@ function baseMap(m) {
   new Switch({ position: 'topright' }).addTo(m);
 }
 const DEFAULT_VIEW = [[37.9, 23.73], 10];
+const GREECE_VIEW = [[37.2, 23.9], 7]; // the community map waits for its data here: the tiles it ends up on, not Athens'
 const PIN = { radius: 8, className: 'pin' }; // colors come from CSS
 
 // Smooth maps: quarter-step zoom on the wheel and trackpad, a long soft glide after a drag.
 const MAP_OPTS = { zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, wheelDebounceTime: 20, inertiaDeceleration: 2400, easeLinearity: 0.15 };
-function newMap(id, tools = true) {
-  const m = L.map(id, MAP_OPTS).setView(...DEFAULT_VIEW);
+// view null: no view until the first fitTo, so no tiles load for a place the map is about to leave.
+function newMap(id, tools = true, view = DEFAULT_VIEW) {
+  const m = L.map(id, MAP_OPTS);
+  if (view) m.setView(...view);
   baseMap(m);
   if (!tools) return m;
   m.pins = L.layerGroup().addTo(m);
@@ -485,15 +496,15 @@ const LITTER = [[100, 'good'], [300, 'warm'], [Infinity, 'bad']];
 const pinStyle = litter => litter == null ? PIN
   : { className: 'pin ' + LITTER.find(([max]) => litter < max)[1], radius: Math.min(7 + Math.sqrt(litter) / 3, 16) };
 
-// The first fit flies in from the default view; later ones glide.
+// The first fit jumps straight to the pins, so only that view's tiles load (a fly-in from the default view
+// fetched every zoom level on the way: 200 tiles instead of 30). Later fits glide.
 function fitTo(m, pts) {
   m.pts = pts;
-  if (!pts.length) return;
+  if (!pts.length) return void (m.getZoom() === undefined && m.setView(...DEFAULT_VIEW)); // no pins: the default view
   m.invalidateSize();
   const opts = { maxZoom: 13, padding: [40, 40] };
-  if (!m.getSize().x) return m.fitBounds(pts, opts); // hidden page: no size to animate in
-  m.flyToBounds(pts, { ...opts, duration: m.fitted ? 0.6 : 1.2 });
-  m.fitted = true;
+  if (!m.getSize().x || !m.fitted) { m.fitted = !!m.getSize().x; return m.fitBounds(pts, { ...opts, animate: false }); } // hidden page: no size yet
+  m.flyToBounds(pts, { ...opts, duration: 0.6 });
 }
 
 // A beach pin: name on hover; a click flies in, then opens the popup with its photos.
@@ -650,7 +661,7 @@ function renderDashboard() {
       ${f.go ? `<button data-go="${f.go}">${t('tab' + { ai: 'Ai', compare: 'Compare' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
   document.querySelectorAll('#insights button').forEach(b => b.onclick = () => show(b.dataset.go));
 
-  map ??= newMap('map');
+  map ??= newMap('map', true, null); // its first view comes from fitTo below
   map.pins.clearLayers();
   const pts = [];
   for (const [name, o] of sites()) {
@@ -885,6 +896,26 @@ document.querySelectorAll('#ai-filter button').forEach(b => b.onclick = () => {
   filter = b.dataset.filter;
   renderAi();
 });
+
+// Quick check: one photo in, the AI's answer out. Runs on the device; nothing is stored in the visits.
+let quickUrl;
+async function quickCheck(file) {
+  if (!file?.type.startsWith('image/')) return toast(t('quickDrop'), true);
+  URL.revokeObjectURL(quickUrl);
+  const photo = { src: (quickUrl = URL.createObjectURL(file)) };
+  const card = photoCard(photo);
+  $('#quick-result').replaceChildren(card);
+  try { photo.emb = Array.from(await api.embed(await pixelsFor(file))); }
+  catch (e) { errors.set(photo, t('aiError', { msg: e.message })); }
+  card.render();
+}
+const quickFile = $('#quick-file');
+$('#quick-drop').onclick = () => quickFile.click();
+quickFile.onchange = () => { quickCheck(quickFile.files[0]); quickFile.value = ''; };
+const quick = $('#quick');
+quick.ondragover = e => { e.preventDefault(); quick.classList.add('dragging'); };
+quick.ondragleave = () => quick.classList.remove('dragging');
+quick.ondrop = e => { e.preventDefault(); quick.classList.remove('dragging'); quickCheck(e.dataTransfer.files[0]); };
 
 function renderAi() {
   const photos = allPhotos();
@@ -1142,7 +1173,7 @@ let comMap;
 const comPins = new Map(); // shared visit id -> its pin
 async function renderCommunity() {
   const list = $('#com-list');
-  comMap ??= newMap('com-map');
+  comMap ??= newMap('com-map', true, GREECE_VIEW);
   setTimeout(() => comMap.invalidateSize());
   const skeleton = '<div class="obs card static skel-card" aria-hidden="true"><div class="skel pic"></div><div class="grow"><div class="skel line" style="width:45%"></div><div class="skel line" style="width:30%"></div><div class="skel line" style="width:70%"></div></div></div>';
   if (!list.children.length) list.innerHTML = `<p class="vh">${t('comLoading')}</p>` + skeleton.repeat(3);

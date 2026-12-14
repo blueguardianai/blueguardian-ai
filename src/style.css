@@ -419,6 +419,8 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .map-switch { margin: 0; background: var(--overlay); box-shadow: 0 1px 4px oklch(0 0 0 / .3); }
 .map-switch button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; font-size: 13px; }
 .map-switch button.active { color: var(--accent); --iw: 2.4; }
+/* Phones: only the chosen view shows its name, so the switch clears the zoom buttons (the others keep it for screen readers). */
+@media (max-width: 560px) { .map-switch button:not(.active) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 /* Success: a soft ring pulses once around the button that just finished its job. */
 .btn.ok { animation: ok .5s var(--ease); }
@@ -774,3 +776,12 @@ input:user-invalid, textarea:user-invalid { border-color: var(--bad); animation:
 /* Photo viewer: the photo follows the finger; app.js springs it back or on to the next one. */
 #viewer-img { touch-action: pan-y; cursor: grab; }
 #viewer-img:active { cursor: grabbing; }
+
+/* BlueVision quick check: drop zone beside the result card; stacked on phones. */
+.quick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 16px; align-items: start; margin-bottom: 16px; }
+.quick h2 { margin-top: 0; }
+.quick .drop { margin-top: 12px; }
+#quick-result:empty { display: none; }
+.quick:has(#quick-result:empty) { grid-template-columns: 1fr; }
+#quick-result .photo { animation: unblur .4s var(--ease) both; }
+@media (max-width: 760px) { .quick { grid-template-columns: 1fr; } }

@@ -24,6 +24,7 @@ jobs:
       - run: npm test
       - run: npm run prepare-model
       - run: npm run build:web
+      - run: npm run check # headless Chrome: no errors, no sideways scroll, app tabs and community list render
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist/web }
       - id: deploy
