@@ -1,5 +1,5 @@
 // Pre-deploy check: serves dist/web, opens the website and the app in headless Chrome (desktop and phone width)
-// and fails if a page throws, scrolls sideways, or the app's tabs or community list come up empty.
+// and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, or a beach sheet does not open.
 // Run after `npm run build:web`: npm run check
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -68,7 +68,10 @@ const app = [
   ['no tabs', "document.querySelectorAll('.tab').length > 0", 0],
   [null, "(async () => { for (const b of document.querySelectorAll('.tab')) { b.click(); await new Promise(r => setTimeout(r, 500)); } })()"],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
-  ['the community list is empty', "document.querySelectorAll('#com-list .obs:not(.skel-card)').length > 0", 0],
+  ['the community list is empty', "document.querySelectorAll('#com-list .beach-card').length > 0", 0],
+  [null, "document.querySelector('#com-list .beach-card').click()", 800],
+  ['the beach sheet did not open', "document.querySelector('#beach').open && !!document.querySelector('#beach-body .b-hero')", 0],
+  [null, "document.querySelector('#beach').close()", 300],
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
 ];
 await check('/app/', 1440, app);

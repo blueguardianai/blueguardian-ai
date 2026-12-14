@@ -1,4 +1,4 @@
-import { predict } from './ai/predict.js';
+import { predict, dot } from './ai/predict.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
@@ -93,6 +93,17 @@ function classify(photo) {
   if (!photo.emb) return null;
   const { k, probs } = predict(photo.emb, TEXT.classes, examples(photo));
   return { ai: CLASSES[k].id, probs, final: photo.label ?? CLASSES[k].id };
+}
+
+// Person check before sharing: the share of the person prompts in a softmax over person and scene prompts
+// (scripts/prepare-model.mjs). Beach photos without people scored under 0.3, photos with people 0.3 and up.
+const PEOPLE_AT = 0.3;
+function personScore(emb) {
+  const P = TEXT.people;
+  if (!P) return 0;
+  const logits = [...P.person, ...P.scene].map(e => 100 * dot(emb, e));
+  const m = Math.max(...logits), ex = logits.map(l => Math.exp(l - m));
+  return ex.slice(0, P.person.length).reduce((a, b) => a + b, 0) / ex.reduce((a, b) => a + b, 0);
 }
 
 // Website only: the model downloads on first use, so say how far along it is.
@@ -391,7 +402,7 @@ function baseMap(m) {
     street: OSM(),
   };
   let mode = 'smap';
-  try { if (localStorage.mapMode in layers) mode = localStorage.mapMode; } catch {}
+  try { if (localStorage.mapView in layers) mode = localStorage.mapView; } catch {} // new key: older choices are dropped, so everyone starts on SMap
   layers[mode].addTo(m);
   // Rubber band: the map can be dragged a little past the edge of the world, then springs back.
   m.setMaxBounds([[-85, -180], [85, 180]]);
@@ -412,7 +423,7 @@ function baseMap(m) {
         m.removeLayer(layers[mode]);
         mode = next;
         layers[mode].addTo(m);
-        try { localStorage.mapMode = mode; } catch {}
+        try { localStorage.mapView = mode; } catch {}
         mark();
         placeKnob(b, true);
       };
@@ -467,15 +478,8 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
   m.on('popupopen', e => {
     const el = e.popup.getElement();
     wirePhotos(el);
-    const cmp = el.querySelector('[data-cmp]'), card = el.querySelector('[data-card]');
+    const cmp = el.querySelector('[data-cmp]');
     if (cmp) cmp.onclick = () => { fillSiteSelect($('#cmp-site')); $('#cmp-site').value = cmp.dataset.cmp; show('compare'); };
-    if (card) card.onclick = () => {
-      const c = $(`#com-list [data-vid="${CSS.escape(card.dataset.card)}"]`);
-      if (!c) return;
-      c.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      c.classList.remove('flash');
-      requestAnimationFrame(() => c.classList.add('flash'));
-    };
   });
 
   // Pin colour and size follow the litter count. Legend in the corner.
@@ -1095,7 +1099,23 @@ function openShare(o) {
   $('#share-note').textContent = '';
   $('#share-send').disabled = false;
   $('#share-send span').textContent = t('shareSend'); // after a share it read "Shared"
+  shareForm.people.checked = false;
+  peopleCheck = checkPeople(o);
   shareDlg.showModal();
+}
+// Photos that may show people stay out of a public share unless the students tick that they checked them.
+// A photo the AI could not read counts as unchecked.
+let flagged = new Set(), peopleCheck;
+async function checkPeople(o) {
+  const box = $('#share-people');
+  box.hidden = true;
+  flagged = new Set();
+  for (const p of o.photos.filter(p => !p.emb)) await analyze(p).catch(() => {}); // normally done when the photo was added
+  flagged = new Set(o.photos.filter(p => !p.emb || personScore(p.emb) >= PEOPLE_AT));
+  if (sharing !== o || !flagged.size) return;
+  $('#share-people-text').textContent = t('peopleWarn', { n: flagged.size });
+  $('#share-people-thumbs').innerHTML = [...flagged].map(p => `<img src="${api.photoUrl(p.file)}" alt="">`).join('');
+  box.hidden = false;
 }
 $('#share-cancel').onclick = () => shareDlg.close();
 
@@ -1117,7 +1137,9 @@ $('#share-form').onsubmit = async e => {
   $('#share-send').disabled = true;
   note.textContent = t('sharing');
   try {
-    const photos = shareForm.photos.checked ? await Promise.all(o.photos.slice(0, 8).map(photoForSharing)) : [];
+    await peopleCheck;
+    const allowed = o.photos.filter(p => shareForm.people.checked || !flagged.has(p));
+    const photos = shareForm.photos.checked ? await Promise.all(allowed.slice(0, 8).map(photoForSharing)) : [];
     const key = crypto.randomUUID() + crypto.randomUUID(); // proves later that this device shared it
     const visit = { site: o.site, lat: o.lat, lon: o.lon, date: new Date(o.date).toISOString(), stage: o.stage, temp: o.temp, ph: o.ph, litter: o.litter, notes: o.notes };
     const res = await shareVisit(school, visit, photos, key);
@@ -1170,7 +1192,7 @@ const modButtons = v => `<div class="row">
 </div>`;
 
 let comMap;
-const comPins = new Map(); // shared visit id -> its pin
+const comPins = new Map(); // beach (site) -> its pin
 async function renderCommunity() {
   const list = $('#com-list');
   comMap ??= newMap('com-map', true, GREECE_VIEW);
@@ -1190,63 +1212,175 @@ async function renderCommunity() {
   if (current !== 'community') return;
   $('#mod-bar').hidden = !modKey;
 
-  // Preset beaches hold survey averages, not counts, so only school visits make the school and litter totals.
+  // One entry per beach. Reference surveys hold items per 100 m; only school visits make the school and litter totals.
+  comBeaches = groupBeaches(visits);
   const schoolVisits = visits.filter(v => !isPreset(v));
   const counted = schoolVisits.reduce((n, v) => n + (v.litter ?? 0), 0);
+  const measured = comBeaches.filter(b => b.latest);
   $('#com-tiles').innerHTML =
-    tile(new Set(visits.map(v => v.site)).size, t('beaches')) +
-    tile(visits.length, t('sharedVisits')) +
+    tile(comBeaches.length, t('beaches')) +
+    tile(visits.length, t('comRecords')) +
     (schoolVisits.length ? tile(new Set(schoolVisits.map(v => v.school)).size, t('schools')) : '') +
+    (measured.length ? tile(`${measured.filter(b => b.latest.litter > EU_LIMIT).length}/${measured.length}`, t('overLimit')) : '') +
     (counted ? tile(counted, t('litterCounted')) : '');
-  const byline = v => (isPreset(v) ? t('presetBy') : `${esc(v.school)} · ${fmtDate(v.visited_at)}`);
   comMap.pins.clearLayers();
   comPins.clear();
-  const photosOf = v => v.shared_photos.map(p => sharedPhotoUrl(p.path));
-  const pts = visits.filter(v => v.lat != null).map(v => {
-    comPins.set(String(v.id), addPin(comMap, [v.lat, v.lon], v.litter, v.site, popupHtml({ name: v.site, o: v, photos: photosOf(v),
-      sub: byline(v),
-      action: `<button class="btn" data-card="${v.id}">${t('mapList')}${icon('arrow')}</button>` })));
-    return [v.lat, v.lon];
+  const pts = comBeaches.filter(b => b.lat != null).map(b => {
+    const pin = L.circleMarker([b.lat, b.lon], pinStyle(b.latest?.litter)).addTo(comMap.pins)
+      .bindTooltip(esc(b.name), { direction: 'top', offset: [0, -10], className: 'map-tip' });
+    pin.on('click', () => openBeach(b.site));
+    comPins.set(b.site, pin);
+    return [b.lat, b.lon];
   });
   fitTo(comMap, pts);
 
-  const mine = new Set(db.observations.map(o => o.shared?.id));
   list.innerHTML = (schoolVisits.length ? '' : `<p class="callout" style="--c:var(--c-blue)"><span class="badge">i</span><span>${t('comPresetHint')}</span></p>`) +
-    (visits.length ? visits.map(v => `
-    <div class="obs card static${comPins.has(String(v.id)) ? ' on-map' : ''}" data-vid="${v.id}">
-      <div class="thumbs" data-photos="${esc(JSON.stringify(photosOf(v)))}" data-cap="${esc(v.site)}">${photosOf(v).slice(0, 4).map(u => `<img src="${u}" loading="lazy" alt="">`).join('')}</div>
-      <div class="grow">
-        <h3>${esc(v.site)} <span class="stage ${v.stage}">${stage(v.stage)}</span></h3>
-        <p>${byline(v)}</p>
-        <p class="metrics">
-          ${metrics(v)}
-          ${CLASSES.filter(c => v.counts?.[c.id]).map(c => `<span style="--c:${c.color}"><i class="dot"></i>${cname(c)}: ${Number(v.counts[c.id])}</span>`).join('')}
-        </p>
-        ${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ''}
-      </div>
-      ${modKey ? modButtons(v) : mine.has(v.id) ? `<span class="example">${t('shared')}</span>` : isPreset(v) ? ''
-        : `<button class="btn quiet" data-report="${v.id}" title="${t('report')}" aria-label="${t('report')}">${icon('flag')}</button>`}
-    </div>`).join('') : emptyState(t('comEmpty')));
-  wirePhotos(list);
+    '<div class="beach-grid" id="com-grid"></div>' +
+    (modKey ? schoolVisits.map(v => `
+    <div class="obs card static">
+      <div class="grow"><h3>${esc(v.site)} <span class="stage ${v.stage}">${stage(v.stage)}</span></h3>
+        <p>${esc(v.school)} · ${fmtDate(v.visited_at)}</p><p class="metrics">${metrics(v)}</p>${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ''}</div>
+      ${modButtons(v)}
+    </div>`).join('') : '');
+  renderBeachList();
   if (firstLoad) { list.classList.add('revealed'); setTimeout(() => list.classList.remove('revealed'), 900); }
-  // A card shows its pin: the map scrolls into view and flies there.
-  list.querySelectorAll('.on-map').forEach(el => el.onclick = e => {
-    if (e.target.closest('button, a')) return;
-    $('#com-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    comPins.get(el.dataset.vid).fire('click');
-  });
-  document.querySelectorAll('[data-report]').forEach(b => b.onclick = async () => {
-    if (!confirm(t('confirmReport'))) return;
-    await reportVisit(b.dataset.report).catch(() => {});
-    b.outerHTML = `<span class="example">${t('reported')}</span>`;
-    toast(t('reported'));
-  });
   document.querySelectorAll('[data-mod]').forEach(b => b.onclick = async () => {
     if (b.dataset.mod === 'delete' && !confirm(t('confirmModDelete'))) return;
     try { await moderate(modKey, b.dataset.mod, b.dataset.id); }
     catch { return toast(t('err_other'), true); }
     renderCommunity();
   });
+}
+
+// Beaches: every record of one place (reference surveys and school visits), newest first.
+const EU_LIMIT = 20; // EU threshold for a clean beach (MSFD, 2020): 20 items per 100 m of coastline
+const pick = pair => (Array.isArray(pair) ? pair[lang === 'el' ? 0 : 1] : pair);
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // search ignores accents and case
+const fmtDay = d => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
+const fmtNum = (x, digits) => x.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const tone = n => (n == null ? '' : LITTER.find(([max]) => n < max)[1]);
+let comBeaches = [];
+function groupBeaches(visits) {
+  const m = new Map();
+  for (const v of visits) {
+    if (!m.has(v.site)) m.set(v.site, { site: v.site, name: pick(v.name) ?? v.site, area: pick(v.area) ?? (isPreset(v) ? '' : v.school), visits: [] });
+    const b = m.get(v.site);
+    b.visits.push(v);
+    if (b.lat == null && v.lat != null) [b.lat, b.lon] = [v.lat, v.lon];
+  }
+  for (const b of m.values()) {
+    b.visits.sort((x, y) => y.visited_at.localeCompare(x.visited_at));
+    b.latest = b.visits.find(v => v.litter != null);
+    b.school = b.visits.some(v => !isPreset(v));
+    b.text = fold([b.site, ...b.visits.flatMap(v => [v.name, v.area, isPreset(v) ? '' : v.school].flat())].filter(Boolean).join(' '));
+  }
+  return [...m.values()];
+}
+
+function beachCard(b) {
+  const n = b.latest?.litter;
+  const hist = b.visits.filter(v => v.litter != null).slice(0, 12).reverse(); // oldest first, like a chart
+  const top = Math.max(...hist.map(v => v.litter), 1);
+  const photo = b.visits.flatMap(v => v.shared_photos ?? [])[0];
+  return `<button type="button" class="beach-card ${tone(n)}" data-site="${esc(b.site)}">
+    ${photo ? `<img src="${sharedPhotoUrl(photo.path)}" alt="" loading="lazy">` : `<span class="b-ph">${icon('pin')}</span>`}
+    <span class="b-text"><b>${esc(b.name)}</b><span>${esc(b.area)}</span></span>
+    <span class="b-num"><b>${n ?? '–'}</b><small>/100 m</small></span>
+    <span class="b-meta">${t(b.visits.length === 1 ? 'oneRecord' : 'nRecords', { n: b.visits.length })} · ${new Date(b.visits[0].visited_at).getFullYear()}${b.school ? ` <i class="chip">${t('schoolChip')}</i>` : ''}</span>
+    ${hist.length > 1 ? `<span class="spark" aria-hidden="true">${hist.map(v => `<i class="${tone(v.litter)}" style="--v:${(v.litter / top).toFixed(3)}"></i>`).join('')}</span>` : ''}
+  </button>`;
+}
+
+function renderBeachList() {
+  const grid = $('#com-grid');
+  if (!grid) return;
+  const q = fold($('#com-search').value.trim());
+  const last = b => b.latest?.litter;
+  const order = {
+    litter: (a, b) => (last(b) ?? -1) - (last(a) ?? -1),
+    clean: (a, b) => (last(a) ?? Infinity) - (last(b) ?? Infinity),
+    recent: (a, b) => b.visits[0].visited_at.localeCompare(a.visits[0].visited_at),
+    name: (a, b) => a.name.localeCompare(b.name, LOCALE),
+  }[$('#com-sort').value];
+  const shown = comBeaches.filter(b => !q || b.text.includes(q)).sort(order);
+  grid.innerHTML = shown.length ? shown.map(beachCard).join('') : `<p class="hint">${t('noMatch')}</p>`;
+}
+$('#com-search').oninput = renderBeachList;
+$('#com-sort').onchange = renderBeachList;
+$('#com-list').addEventListener('click', e => { const c = e.target.closest('.beach-card'); if (c) openBeach(c.dataset.site); });
+
+// The beach sheet: latest number against the EU limit, history, materials, top items, sea values, school visits.
+const beachDlg = $('#beach');
+beachDlg.onclick = e => e.target === beachDlg && beachDlg.close(); // backdrop
+function openBeach(site) {
+  const b = comBeaches.find(x => x.site === site);
+  if (!b) return;
+  const surveys = b.visits.filter(v => v.litter != null);
+  const n = b.latest?.litter;
+  const mean = key => { const xs = b.visits.map(v => v[key]).filter(x => x != null); return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null; };
+  const avgLitter = mean('litter'), temp = mean('temp'), ph = mean('ph');
+  const avgOf = key => { // item groups or materials per 100 m, averaged over the records that list them
+    const rs = b.visits.filter(v => v[key]), sum = {};
+    for (const v of rs) for (const [k, x] of Object.entries(v[key])) sum[k] = (sum[k] ?? 0) + x;
+    return Object.entries(sum).map(([k, x]) => [k, x / rs.length]).sort((p, q) => q[1] - p[1]);
+  };
+  const items = avgOf('items').filter(([k]) => k !== 'other').slice(0, 6);
+  const mats = avgOf('materials'), matSum = mats.reduce((s, [, x]) => s + x, 0);
+  const pct = x => `${Math.round((x / matSum) * 100)}%`;
+  const top = Math.max(...surveys.map(v => v.litter), 1);
+  const photos = b.visits.flatMap(v => (v.shared_photos ?? []).map(p => sharedPhotoUrl(p.path)));
+  const schools = b.visits.filter(v => !isPreset(v));
+  const mine = new Set(db.observations.map(o => o.shared?.id));
+  const body = $('#beach-body');
+  body.innerHTML = `
+    <header class="sheet-head"><div><h2 id="beach-title">${esc(b.name)}</h2><p class="hint">${esc(b.area)}</p></div>
+      <button type="button" class="btn icon" data-close aria-label="${t('close')}">${icon('x')}</button></header>
+    ${photos.length ? `<div class="b-photos" data-photos="${esc(JSON.stringify(photos))}" data-cap="${esc(b.name)}">${photos.slice(0, 6).map(u => `<img src="${u}" alt="" loading="lazy">`).join('')}</div>` : ''}
+    ${n != null ? `<div class="b-hero ${tone(n)}"><b>${n}</b><p>${t('latestRecord', { date: fmtDay(b.latest.visited_at) })}<br>
+      <strong>${n > EU_LIMIT ? t('timesOver', { x: fmtNum(n / EU_LIMIT, n / EU_LIMIT < 10 ? 1 : 0) }) : t('underLimit')}</strong></p></div>` : ''}
+    <div class="tiles b-tiles">
+      ${avgLitter != null ? tile(Math.round(avgLitter), t('avgLitter')) : ''}
+      ${tile(b.visits.length, t('comRecords'))}
+      ${temp != null ? tile(`${fmtNum(temp, 1)} °C`, t('seaTemp')) : ''}
+      ${ph != null ? tile(fmtNum(ph, 2), t('seaPh')) : ''}
+    </div>
+    ${surveys.length > 1 || surveys[0]?.temp != null ? `<h3>${t('historyTitle')}</h3><ol class="b-history">${surveys.map(v => `
+      <li class="${tone(v.litter)}" style="--v:${(v.litter / top).toFixed(3)}">
+        <span>${fmtDay(v.visited_at)}<small>${isPreset(v) ? t('kind_' + (v.kind ?? 'study')) + (v.sections ? ` · ${t('nSections', { n: v.sections })}` : '') : esc(v.school)}</small></span>
+        <i></i><b>${v.litter}</b>
+        <small class="env">${[v.temp != null && `${fmtNum(v.temp, 1)} °C`, v.ph != null && `pH ${fmtNum(v.ph, 2)}`].filter(Boolean).join(' · ')}</small>
+      </li>`).join('')}</ol>` : ''}
+    ${mats.length ? `<h3>${t('materialsTitle')}</h3>
+      <div class="b-mats" role="img" aria-label="${mats.map(([k, x]) => `${t('mat_' + k)} ${pct(x)}`).join(', ')}">${mats.map(([k, x]) => `<i class="m-${k}" style="flex:${x.toFixed(2)}"></i>`).join('')}</div>
+      <ul class="b-legend">${mats.filter(([, x]) => x / matSum >= 0.01).map(([k, x]) => `<li><i class="m-${k}"></i>${t('mat_' + k)} <b>${pct(x)}</b></li>`).join('')}</ul>` : ''}
+    ${items.length ? `<h3>${t('topItems')}</h3><ul class="b-items">${items.map(([k, x]) => `
+      <li style="--v:${(x / items[0][1]).toFixed(3)}"><span>${t('it_' + k)}</span><i></i><b>${Math.round(x)}</b></li>`).join('')}</ul>` : ''}
+    ${schools.length ? `<h3>${t('schoolRecords')}</h3>${schools.map(v => `
+      <div class="b-school">
+        <p><b>${esc(v.school)}</b> · ${fmtDay(v.visited_at)} <span class="stage ${v.stage}">${stage(v.stage)}</span></p>
+        <p class="metrics">${metrics(v)}${CLASSES.filter(c => v.counts?.[c.id]).map(c => `<span style="--c:${c.color}"><i class="dot"></i>${cname(c)}: ${Number(v.counts[c.id])}</span>`).join('')}</p>
+        ${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ''}
+        ${mine.has(v.id) ? `<span class="example">${t('shared')}</span>` : `<button type="button" class="btn quiet" data-report="${v.id}">${icon('flag')}${t('report')}</button>`}
+      </div>`).join('')}` : ''}
+    ${schools.length < b.visits.length ? `<p class="b-src"><b>${t('sourcesTitle')}:</b> ${t('srcNote')}</p>` : ''}
+    ${b.lat != null ? `<div class="row"><button type="button" class="btn" data-fly>${icon('pin')}${t('showOnMap')}</button></div>` : ''}`;
+  wirePhotos(body);
+  body.querySelector('[data-close]').onclick = () => beachDlg.close();
+  const fly = body.querySelector('[data-fly]');
+  if (fly) fly.onclick = () => {
+    beachDlg.close();
+    $('#com-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    comMap.flyTo([b.lat, b.lon], Math.max(comMap.getZoom(), 12), { duration: 0.8 });
+    comMap.once('moveend', () => comPins.get(b.site)?.openTooltip());
+  };
+  body.querySelectorAll('[data-report]').forEach(btn => btn.onclick = async () => {
+    if (!confirm(t('confirmReport'))) return;
+    await reportVisit(btn.dataset.report).catch(() => {});
+    btn.outerHTML = `<span class="example">${t('reported')}</span>`;
+    toast(t('reported'));
+  });
+  beachDlg.showModal();
+  body.scrollTop = 0;
 }
 
 // ---------- data: export, backup, restore ----------

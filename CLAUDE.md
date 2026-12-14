@@ -1,0 +1,38 @@
+# BlueGuardian AI
+
+A school project against beach litter. Website only: no desktop apps.
+
+- `site/` is the landing page at blueguardianai.gr. `site/poster.html` is the printable A4 poster.
+- `src/` is the web app, served at `/app/`. The AI (CLIP, onnxruntime-web) runs in the browser.
+- `supabase/` holds the shared community map: the `share` edge function and the `shared_visits` table.
+- `scripts/build-web.mjs` builds everything into `dist/web`. It also:
+  - fills the `<!--@name-->` spots in `site/index.html`,
+  - writes `/en/`, the English copy of the landing page,
+  - draws the poster's QR code.
+- `scripts/build-presets.py` rebuilds `src/preset/beaches.json`, the community map's reference beaches. Sources: EMODnet litter, NOAA OISST sea temperature, Copernicus pH.
+
+## Rules
+
+- **No person names.** Name the school and the team only: 3ο Γυμνάσιο Αργυρούπολης / 3rd Junior High School of Argyroupoli. No student, teacher or event names.
+- **Never mention "Sea Symphony".** It was an old project. The game is called "Save Symphonia Bay".
+- **Greek and English everywhere.** The app's text goes in `src/i18n.js`. The site's text goes in `<span lang="el">` / `<span lang="en">` pairs.
+- **The landing page follows the team's idea deck** (BlueGuardianIDEA.pptx, not in the repo): one section per slide.
+- **Colours:**
+  - Use OKLCH for palettes, for colour-to-colour gradients and for mixes with `transparent`.
+  - Use OKLab for mixes with white, black or the neutral `--bg` / `--surface` / `--text`: an OKLCH mix there turns pink.
+  - Every neutral has hue 255.
+- Do not add a like button, avatar hover effects or confetti. The team turned them down.
+
+## Check, then deploy
+
+Run all three before every commit, and fix any failure:
+
+```sh
+npm test            # the AI's prediction maths
+npm run build:web   # build dist/web
+npm run check       # headless Chrome smoke test of the built site and app
+```
+
+`npm run web` builds the site and serves it at http://localhost:8080.
+
+A push to `main` deploys. The GitHub Actions `release` workflow tests, builds, runs the check, then publishes to blueguardianai.gr. So push only when the team asks.

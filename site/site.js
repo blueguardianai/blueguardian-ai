@@ -1,6 +1,8 @@
 // Landing page: language, theme, live totals and the small interactions. Loaded in <head> so the language is set before first paint.
 
 // Same localStorage keys as the app, so the choice carries over when it opens.
+// The English address /en/ chooses English, for this page and the app.
+if (location.pathname.startsWith('/en/')) localStorage.lang = 'en';
 const setLang = () => {
   document.documentElement.lang = localStorage.lang ?? 'el'; // Greek unless the visitor switches
 };

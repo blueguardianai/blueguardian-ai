@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The print button's onclick is the only script: allowed by its hash. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'unsafe-hashes' 'sha256-Ul1RMxNBbPGH9E+ofhdT7m0RVSwiCXU33cMrTtNPpo8='">
+  <title>Αφίσα · BlueGuardian AI</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="build/favicon.png">
+  <!-- Printable A4 poster for noticeboards and beaches, Greek and English together. scripts/build-web.mjs draws the QR code. -->
+  <style>
+    @font-face { font-family: "Rounded"; font-weight: 800; src: url(fonts/rounded-greek.woff2) format("woff2"); unicode-range: U+0370-03FF; }
+    @font-face { font-family: "Rounded"; font-weight: 800; src: url(fonts/rounded-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+    @page { size: A4; margin: 0; }
+    :root {
+      color-scheme: light;
+      --text: oklch(0.24 0.03 255); --muted: oklch(0.48 0.025 255); --accent: oklch(0.52 0.2 258);
+      --tint: color-mix(in oklab, var(--accent) 8%, white); --round: "Rounded", system-ui, sans-serif;
+      font: 450 12pt/1.4 "Inter Variable", Inter, "Segoe UI", "Noto Sans", system-ui, sans-serif; color: var(--text);
+      print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    }
+    body { margin: 0; background: oklch(0.93 0.01 255); }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 16px; font-size: 15px; }
+    .bar button { font: 700 15px/1 var(--round); color: white; background: var(--accent); border: 0; border-radius: 99px; padding: 12px 22px; cursor: pointer; }
+    .bar a { color: var(--accent); }
+    .sheet { width: 210mm; height: 297mm; margin: 0 auto 24px; background: white; box-shadow: 0 8px 40px oklch(0.3 0.06 255 / .18);
+      display: flex; flex-direction: column; overflow: hidden; }
+    /* The banner image ends in white arcs: its bottom tenth stays hidden. */
+    .banner { height: 50mm; overflow: hidden; }
+    .banner img { display: block; width: 100%; height: 56mm; object-fit: cover; object-position: top; }
+    .body { flex: 1; display: flex; flex-direction: column; padding: 12mm 16mm 10mm; }
+    .brand { display: flex; align-items: center; gap: 4mm; font: 800 17pt/1 var(--round); color: var(--accent); }
+    .brand img { width: 13mm; height: 13mm; }
+    h1 { font: 800 33pt/1.12 var(--round); margin: 8mm 0 2mm; text-wrap: balance; }
+    .en { color: var(--muted); }
+    h1 + .en { font: 800 15pt/1.25 var(--round); margin: 0 0 9mm; }
+    ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6mm; }
+    li { display: grid; grid-template-columns: 15mm 1fr; align-items: center; gap: 5mm; }
+    li svg { width: 15mm; height: 15mm; padding: 3mm; box-sizing: border-box; border-radius: 50%; background: var(--tint);
+      fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    li b { display: block; font-size: 16.5pt; line-height: 1.25; text-wrap: balance; }
+    li .en { font-size: 12.5pt; }
+    .scan { margin-top: auto; display: grid; grid-template-columns: 64mm 1fr; align-items: center; gap: 8mm; padding: 6mm; border-radius: 6mm; background: var(--tint); }
+    .scan svg { display: block; width: 64mm; height: 64mm; background: white; border-radius: 3mm; }
+    .scan b { display: block; font: 800 21pt/1.15 var(--round); }
+    .scan .en { font: 800 13pt/1.3 var(--round); }
+    .url { margin-top: 4mm; font: 800 16pt/1 var(--round); color: var(--accent); }
+    footer { margin-top: 6mm; font-size: 9.5pt; color: var(--muted); text-align: center; }
+    @media print { body { background: none; } .bar { display: none; } .sheet { margin: 0; box-shadow: none; } }
+    @media screen and (max-width: 840px) { .sheet { zoom: .45; } }
+  </style>
+</head>
+<body>
+  <div class="bar"><button type="button" onclick="print()">Εκτύπωση / Print</button>
+    <span>A4, χωρίς περιθώρια · A4, no margins</span> <a href="./">blueguardianai.gr</a></div>
+  <main class="sheet">
+    <div class="banner"><img src="img/idea/hero.webp" alt=""></div>
+    <div class="body">
+      <div class="brand"><img src="build/icon.png" alt="">BlueGuardian AI</div>
+      <h1>Από τη γνώση στη δράση για πιο καθαρές θάλασσες</h1>
+      <p class="en">From knowledge to action for cleaner seas</p>
+      <ol>
+        <li><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span><b>Φωτογραφίστε την παραλία</b><span class="en">Take a photo of the beach</span></span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0 0 6 3 3 0 0 0 3 5 3 3 0 0 0 5-1Zm0 0a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 0 6 3 3 0 0 1-3 5 3 3 0 0 1-5-1M8 9h1.5M14.5 9H16M8 14h2M14 14h2"/></svg>
+          <span><b>Η AI βρίσκει τα απορρίμματα, στο κινητό σας</b><span class="en">The AI recognizes the litter, right on your phone</span></span></li>
+        <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></svg>
+          <span><b>Μοιραστείτε το στον κοινό χάρτη των σχολείων</b><span class="en">Share it on the schools' common map</span></span></li>
+      </ol>
+      <div class="scan">
+        <!--@qr-->
+        <div><b>Σκανάρετε για να ξεκινήσετε</b><span class="en">Scan to start</span><div class="url">blueguardianai.gr</div></div>
+      </div>
+      <footer>Μαθητικό έργο του 3ου Γυμνασίου Αργυρούπολης · A student project of the 3rd Junior High School of Argyroupoli</footer>
+    </div>
+  </main>
+</body>
+</html>

@@ -173,6 +173,13 @@
       <div class="card row" id="mod-bar" hidden><p class="grow" data-t="modOn"></p><button class="btn" id="mod-exit" data-t="modExit"></button></div>
       <div class="tiles" id="com-tiles"></div>
       <div class="card com-map"><div id="com-map" class="map"></div></div>
+      <div class="com-tools">
+        <span class="clear-wrap grow"><input id="com-search" autocomplete="off" enterkeyhint="search" data-t-placeholder="comSearch" data-t-aria-label="comSearch"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span>
+        <select id="com-sort" data-t-aria-label="comSort">
+          <option value="litter" data-t="sortLitter"></option><option value="clean" data-t="sortClean"></option>
+          <option value="recent" data-t="sortRecent"></option><option value="name" data-t="sortName"></option>
+        </select>
+      </div>
       <div id="com-list"></div>
     </section>
 
@@ -252,6 +259,10 @@
             <small data-t="schoolHelp"></small></label>
         </div>
         <label class="check"><input type="checkbox" name="photos" checked><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span id="share-photos-label"></span></label>
+        <div class="callout people-warn" id="share-people" style="--c:var(--warm)" hidden><span class="badge">!</span>
+          <div><p id="share-people-text"></p><div class="people-thumbs" id="share-people-thumbs"></div>
+            <label class="check"><input type="checkbox" name="people"><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span data-t="peopleOverride"></span></label></div>
+        </div>
         <ul class="rules">
           <li data-t="rulePublic"></li>
           <li data-t="rulePeople"></li>
@@ -281,6 +292,7 @@
       <small data-t="welcomePrivacy"></small>
     </div>
   </dialog>
+  <dialog id="beach" class="sheet" aria-labelledby="beach-title"><div id="beach-body"></div></dialog>
   <dialog id="viewer">
     <figure>
       <img id="viewer-img" alt="">

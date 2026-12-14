@@ -61,7 +61,13 @@ const parts = {
 // Reference beaches: the preset rows of the community map, longest bar first.
 const REGION_EL = { 'Corinthian Gulf': 'Κορινθιακός Κόλπος', 'Evoikos Gulf': 'Ευβοϊκός Κόλπος', 'Saronic Gulf': 'Σαρωνικός Κόλπος',
   'Hersonissos, Crete': 'Χερσόνησος, Κρήτη', 'Heraklion, Crete': 'Ηράκλειο, Κρήτη', 'Agios Nikolaos, Crete': 'Άγιος Νικόλαος, Κρήτη' };
-const beaches = JSON.parse(fs.readFileSync('src/preset/beaches.json', 'utf8')).sort((a, b) => b.litter - a.litter);
+// The landing chart shows the 2018 study (kind "study"); the rest of the reference surveys are counted below it.
+const presets = JSON.parse(fs.readFileSync('src/preset/beaches.json', 'utf8'));
+const beaches = presets.filter(b => b.kind === 'study').sort((a, b) => b.litter - a.litter);
+const years = presets.map(b => +b.visited_at.slice(0, 4));
+const raw = ([el, en]) => `<span lang="el">${el}</span><span lang="en">${en}</span>`; // trusted text with a link
+parts['beaches-more'] = raw([`Στην εφαρμογή θα βρείτε ${new Set(presets.map(b => b.site)).size} παραλίες με ${presets.length} καταγραφές από το ${Math.min(...years)} έως το ${Math.max(...years)} (EMODnet, MIO-ECSDE και HELMEPA), με θερμοκρασία θάλασσας και pH. <a class="link" href="app/#community">Δείτε τον κοινό χάρτη</a>.`,
+  `In the app you will find ${new Set(presets.map(b => b.site)).size} beaches with ${presets.length} records from ${Math.min(...years)} to ${Math.max(...years)} (EMODnet, MIO-ECSDE and HELMEPA), with sea temperature and pH. <a class="link" href="app/#community">See the common map</a>.`]);
 parts.beaches = beaches.map(b => {
   const [, en, el, region] = b.site.match(/^(.+?) \((.+?)\), (.+)$/);
   const photo = b.shared_photos[0]?.path;
@@ -89,9 +95,38 @@ fs.writeFileSync(path.join(out, '404.html'), privacy
   </main>`)
   .replace(/(href|src)="(?!https?:|#|mailto:|\/)(\.\/)?/g, '$1="/'));
 
+// Printable A4 poster (poster.html): its QR code, to the home page, drawn here as one SVG path.
+const { default: qrcode } = await import('qrcode-generator');
+const qr = qrcode(0, 'M');
+qr.addData('https://blueguardianai.gr/');
+qr.make();
+const n = qr.getModuleCount();
+const cells = Array.from({ length: n * n }, (_, i) => qr.isDark(Math.floor(i / n), i % n) ? `M${i % n} ${Math.floor(i / n)}h1v1h-1z` : '').join('');
+const poster = path.join(out, 'poster.html');
+fs.writeFileSync(poster, fs.readFileSync(poster, 'utf8').replace('<!--@qr-->',
+  `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="QR: blueguardianai.gr"><path fill="oklch(0.24 0.03 255)" d="${cells}"/></svg>`));
+
+// English address /en/: the same page with English first and English titles, so search engines and
+// link previews show it in English. Every local link is made absolute, as on the not-found page.
+const must = (s, re, to) => {
+  if (!re.test(s)) throw new Error(`en/index.html: ${re} not found`);
+  return s.replace(re, to);
+};
+const enText = 'From knowledge to action for cleaner seas. A student ecosystem of the 3rd Junior High School of Argyroupoli.';
+const enAlt = 'BlueGuardian AI: students, a beach and the app that recognizes litter';
+let en = must(fs.readFileSync(home, 'utf8'), /<html lang="el">/, '<html lang="en">');
+en = must(en, /(<link rel="canonical" href=")[^"]*"/, '$1https://blueguardianai.gr/en/"');
+for (const [k, v] of Object.entries({
+  description: 'BlueGuardian AI: a student ecosystem from observation to action. Photos, sensors, AI and Copernicus for cleaner seas.',
+  'og:description': enText, 'twitter:description': enText, 'og:image:alt': enAlt, 'twitter:image:alt': enAlt,
+  'og:url': 'https://blueguardianai.gr/en/', 'og:locale': 'en_US', 'og:locale:alternate': 'el_GR',
+})) en = must(en, new RegExp(`(<meta (?:name|property)="${k}" content=")[^"]*"`), `$1${v}"`);
+fs.mkdirSync(path.join(out, 'en'));
+fs.writeFileSync(path.join(out, 'en/index.html'), en.replace(/(href|src|poster)="(?!https?:|#|mailto:|data:|\/)(\.\/)?/g, '$1="/'));
+
 // Browsers keep site files for up to 10 minutes; a build stamp in the URL makes every deploy load fresh.
 const version = Date.now().toString(36);
-for (const f of ['index.html', 'privacy.html', '404.html']) {
+for (const f of ['index.html', 'en/index.html', 'privacy.html', '404.html', 'poster.html']) {
   const file = path.join(out, f);
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/(site\.css|site\.js|app\/theme\.js)"/g, `$1?v=${version}"`));
 }
