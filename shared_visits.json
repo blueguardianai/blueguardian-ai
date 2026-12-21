@@ -1,0 +1,168 @@
+[
+  {
+    "id": "0a4d3f48-ec92-4c25-9792-5f9b107fc611",
+    "school": "Preset",
+    "site": "Lagonisi (Λαγονήσι), Saronic Gulf",
+    "lat": 37.7845,
+    "lon": 23.8913,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 539,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": [
+      {
+        "path": "preset/lagonisi.jpg",
+        "class": "clean"
+      }
+    ]
+  },
+  {
+    "id": "0f76e794-55b6-418c-a194-cc840be6298f",
+    "school": "Preset",
+    "site": "Navarchou Nearchou (Ναυάρχου Νεάρχου), Hersonissos, Crete",
+    "lat": 35.317,
+    "lon": 25.388,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 267,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": [
+      {
+        "path": "preset/navarchou_1.jpg",
+        "class": "clean"
+      },
+      {
+        "path": "preset/navarchou_2.jpg",
+        "class": "clean"
+      }
+    ]
+  },
+  {
+    "id": "7878183a-c005-4bef-8f21-4437f4c020da",
+    "school": "Preset",
+    "site": "Ammoudara (Αμμουδάρα), Heraklion, Crete",
+    "lat": 35.338,
+    "lon": 25.078,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 151,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": [
+      {
+        "path": "preset/ammoudara.jpg",
+        "class": "clean"
+      }
+    ]
+  },
+  {
+    "id": "a5f32c22-f00d-4de5-9508-e3793d054190",
+    "school": "Preset",
+    "site": "Varnavas (Βαρνάβας), Evoikos Gulf",
+    "lat": 38.268,
+    "lon": 23.912,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 840,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": []
+  },
+  {
+    "id": "af88a9be-6992-42fc-8248-892a01d13243",
+    "school": "Preset",
+    "site": "Galazia Akti (Γαλάζια Ακτή), Saronic Gulf",
+    "lat": 37.8008,
+    "lon": 23.8682,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 230,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": []
+  },
+  {
+    "id": "b8206666-7165-4d00-b7d8-299ad232fc73",
+    "school": "Preset",
+    "site": "Almyros (Αλμυρός), Agios Nikolaos, Crete",
+    "lat": 35.175,
+    "lon": 25.705,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 108,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": [
+      {
+        "path": "preset/almyros_1.jpg",
+        "class": "clean"
+      },
+      {
+        "path": "preset/almyros_2.jpg",
+        "class": "clean"
+      }
+    ]
+  },
+  {
+    "id": "d0ea40f4-7720-43c0-b215-c3b5ed03d83e",
+    "school": "Preset",
+    "site": "Psatha (Ψάθα), Corinthian Gulf",
+    "lat": 38.1092,
+    "lon": 23.2062,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 989,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": [
+      {
+        "path": "preset/psatha.jpg",
+        "class": "clean"
+      }
+    ]
+  },
+  {
+    "id": "de72fa35-bed9-4136-859a-fbaaa7ddec54",
+    "school": "Preset",
+    "site": "Legrena (Λεγρενά), Saronic Gulf",
+    "lat": 37.6618,
+    "lon": 23.9985,
+    "visited_at": "2018-11-15T12:00:00+00:00",
+    "stage": "monitor",
+    "temp": null,
+    "ph": null,
+    "litter": 210,
+    "notes": "Πηγή / Source: MIO-ECSDE & HELMEPA, Marine litter on Mediterranean beaches (2019). Μέσος όρος αντικειμένων ανά 100 m ακτής, φθινόπωρο–χειμώνας 2018 / Average items per 100 m of shore, autumn–winter 2018.",
+    "counts": {},
+    "items": {},
+    "shared_photos": [
+      {
+        "path": "preset/legrena.jpg",
+        "class": "clean"
+      }
+    ]
+  }
+]
