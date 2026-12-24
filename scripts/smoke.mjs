@@ -1,6 +1,7 @@
 // Pre-deploy check: serves dist/web, opens the website and the app in headless Chrome (desktop and phone width)
 // and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, a beach sheet does not open,
-// or the AI does not answer on the example photos. Then it tries to lose a student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs.
+// or the AI does not answer on the example photos. Then it tries to lose a student's work: Esc in a half-filled form,
+// a closed photo picker, a reload, two open tabs. Last, it switches the server off: the app and the AI must still work.
 // Run after `npm run build:web`: npm run check
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -112,6 +113,20 @@ async function checkSaving() {
   for (const tab of [one, two]) tab.close();
 }
 
+// After the others: the profile has visited the app before and read photos with the AI, so everything must be stored.
+async function checkOffline() {
+  const tab = await openTab('without internet', 390);
+  await tab.send('Page.navigate', { url: ORIGIN + '/app/' });
+  await tab.js(`new Promise(async done => { for (let i = 0; i < 60; i++) { const o = await window.api?.offline().catch(() => null); if (o?.app && !o.ai) break; await new Promise(r => setTimeout(r, 500)); } done(); })`);
+  server.close();
+  server.closeAllConnections();
+  await tab.send('Page.reload');
+  await sleep(4000);
+  await tab.expect('the app does not open', "document.querySelectorAll('#tiles .tile').length === 4");
+  await tab.expect('the AI does not answer', "fetch('demo/plastic_1.jpg').then(r => r.blob()).catch(() => new Promise(r => { const c = document.createElement('canvas'); c.width = c.height = 300; c.toBlob(r); })).then(api.embed).then(e => e.length === 512, () => false)");
+  tab.close();
+}
+
 await check('/', 1440, []);
 await check('/', 390, []);
 await check('/privacy.html', 390, []);
@@ -142,6 +157,7 @@ const app = [
 await check('/app/', 1440, app);
 await check('/app/', 390, app);
 await checkSaving();
+await checkOffline();
 
 if (failures.length) { console.error(`check: ${failures.length} problem(s)\n` + failures.join('\n')); await done(1); }
 console.log('check: ok');

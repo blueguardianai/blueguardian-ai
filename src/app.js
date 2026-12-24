@@ -20,14 +20,11 @@ addEventListener('appinstalled', () => { installPrompt = null; document.querySel
 await api.ready; // website: wait for the service worker that serves the photos
 translate();
 
-const CLASSES = await (await fetch('ai/classes.json')).json();
+const CLASSES = await (await fetch('./ai/classes.json')).json();
 const TEXT = await (await fetch(api.textEmbeds)).json();
 const scorer = Object.assign(new Scorer(TEXT.classes), { stale: true });
 const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB';
 const DAY = 864e5;
-// CLIP image preprocessing (openai/clip-vit-*): 224x224, these mean/std per channel.
-const MEAN = [0.48145466, 0.4578275, 0.40821073];
-const STD = [0.26862954, 0.26130258, 0.27577711];
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -112,22 +109,8 @@ addEventListener('visibilitychange', () => document.visibilityState === 'visible
 
 // ---------- AI ----------
 
-async function pixelsFor(blob) {
-  const full = await createImageBitmap(blob); // applies EXIF rotation
-  const s = 224 / Math.min(full.width, full.height);
-  const w = Math.round(full.width * s), h = Math.round(full.height * s);
-  const bmp = await createImageBitmap(full, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
-  const g = new OffscreenCanvas(224, 224).getContext('2d');
-  g.drawImage(bmp, Math.round((224 - w) / 2), Math.round((224 - h) / 2)); // center crop
-  const d = g.getImageData(0, 0, 224, 224).data;
-  const out = new Float32Array(3 * 224 * 224);
-  for (let i = 0; i < 224 * 224; i++)
-    for (let c = 0; c < 3; c++) out[c * 224 * 224 + i] = (d[i * 4 + c] / 255 - MEAN[c]) / STD[c];
-  return out;
-}
-
 async function analyze(photo) {
-  const e = await api.embed(await pixelsFor(await (await fetch(api.photoUrl(photo.file))).blob()));
+  const e = await api.embed(photo.src ? await (await fetch(photo.src)).blob() : await (await fetch(api.photoUrl(photo.file))).blob());
   photo.emb = Array.from(e, x => Math.round(x * 1e4) / 1e4);
 }
 
@@ -187,13 +170,14 @@ function photoCard(photo, { onChange, onRemove } = {}) {
             <i class="track"><i></i></i><b>${pctOf(r.probs[i])}%</b></button>`;
         }).join('')
       : errors.has(photo) ? `<p class="err">${esc(errors.get(photo))}</p>` : `<p class="busy">${busyText()}</p>`;
+    const retry = errors.has(photo) && !r ? `<button type="button" class="btn retry">${icon('refresh')}${t('again')}</button>` : '';
     const top = r && CLASSES.find(c => c.id === r.final);
     el.innerHTML = `
       <img src="${photo.src ?? api.photoUrl(photo.file)}" loading="lazy" decoding="async" alt="">
       ${onRemove ? `<button type="button" class="x" title="${t('remove')}" aria-label="${t('remove')}">${icon('x')}</button>` : ''}
       ${top ? `<div class="verdict" style="--c:${top.color}"><i class="dot"></i><b>${cname(top)}</b>
                  <small>${t(photo.label ? 'isChecked' : 'isGuess')}</small></div>` : ''}
-      <div class="bars"${onChange ? '' : ' inert'}>${rows}</div>`; // no onChange: read-only (quick check)
+      <div class="bars"${onChange ? '' : ' inert'}>${rows}</div>${retry}`; // no onChange: read-only (quick check)
     el.querySelectorAll('.bar').forEach(b => b.onclick = () => {
       photo.label = photo.label === b.dataset.k ? null : b.dataset.k;
       fresh = photo;
@@ -201,6 +185,7 @@ function photoCard(photo, { onChange, onRemove } = {}) {
       fresh = null;
     });
     el.querySelector('.x')?.addEventListener('click', () => onRemove(photo));
+    el.querySelector('.retry')?.addEventListener('click', async () => { errors.delete(photo); render(); await analyzeAll([photo], () => render()); });
   };
   render();
   el.render = render;
@@ -208,11 +193,12 @@ function photoCard(photo, { onChange, onRemove } = {}) {
 }
 
 const busy = new WeakSet(), errors = new WeakMap();
+const aiProblem = e => t(/fetch|download/i.test(e.message) ? 'aiNoNet' : 'aiError', { msg: e.message });
 async function analyzeAll(photos, rerender) {
   for (const p of photos.filter(p => !p.emb && !busy.has(p) && !errors.has(p))) {
     busy.add(p);
     try { await analyze(p); save(); }
-    catch (e) { errors.set(p, t('aiError', { msg: e.message.replace(/^Error invoking remote method '[^']+': /, '') })); }
+    catch (e) { errors.set(p, aiProblem(e)); }
     busy.delete(p);
     rerender();
   }
@@ -421,9 +407,11 @@ function renderGuide() {
       <li class="step ${s.done ? 'done' : s === next ? 'next' : ''}">
         <b>${t('step' + s.key)}</b><p>${t('step' + s.key + 'Text')}</p>
         ${s === next ? `<button class="btn primary" id="guide-go">${t('start')}${icon('arrow')}</button>` : ''}
-      </li>`).join('')}</ol>` : `<p class="hint">${t('guideDone')}</p>`}`;
+      </li>`).join('')}</ol>` : `<p class="hint">${t('guideDone')}</p>`}
+    ${offline?.ai ? `<p class="guide-offline">${icon('offline')}${t('offGuide')} <button class="link" id="guide-offline">${t('offGet')}${icon('arrow')}</button></p>` : ''}`;
   $('#guide-hide').onclick = () => { localStorage.guide = 'off'; renderGuide(); };
   if (next) $('#guide-go').onclick = next.go;
+  $('#guide-offline')?.addEventListener('click', () => show('data'));
 }
 $('#guide-open').onclick = () => {
   localStorage.removeItem('guide');
@@ -649,6 +637,7 @@ const MAP_OPTS = { zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, whe
 // view null: no view until the first fitTo, so no tiles load for a place the map is about to leave.
 function newMap(id, tools = true, view = DEFAULT_VIEW) {
   const m = L.map(id, MAP_OPTS);
+  m.getContainer().dataset.offline = t('offMap'); // shown by style.css when the connection is gone
   if (view) m.setView(...view);
   baseMap(m);
   if (!tools) return m;
@@ -822,7 +811,7 @@ vImg.onpointerup = vImg.onpointercancel = e => {
 // Reference beaches (src/preset/beaches.json, the Community map's published surveys): each one's latest record,
 // to compare a school's count with. Loaded once; the dashboard redraws when they arrive.
 let refBeaches = null;
-const refReady = fetch('preset/beaches.json').then(r => r.json())
+const refReady = fetch('./preset/beaches.json').then(r => r.json())
   .then(rows => { refBeaches = groupBeaches(rows).filter(b => b.latest); })
   .catch(() => { refBeaches = []; });
 refReady.then(() => current === 'dashboard' && renderDashboard());
@@ -1240,9 +1229,7 @@ async function quickCheck(file) {
   const photo = { src: (quickUrl = URL.createObjectURL(file)) };
   const card = photoCard(photo);
   $('#quick-result').replaceChildren(card);
-  try { photo.emb = Array.from(await api.embed(await pixelsFor(file))); }
-  catch (e) { errors.set(photo, t('aiError', { msg: e.message })); }
-  card.render();
+  await analyzeAll([photo], card.render);
 }
 const quickFile = $('#quick-file');
 $('#quick-drop').onclick = () => quickFile.click();
@@ -1869,9 +1856,52 @@ async function shareCard(b) {
 // ---------- data: export, backup, restore ----------
 
 function renderData() {
+  checkOffline();
   $('#storage-text').textContent = t('storage_' + api.platform);
   $('#demo-toggle').textContent = t(hasDemo() ? 'demoRemove' : 'demoLoad');
 }
+
+// What is already on this device, and one button for the rest. Bytes still to download; null where the browser cannot keep the app.
+let offline = null;
+async function checkOffline() {
+  offline = await api.offline().catch(() => null);
+  const ready = offline && !offline.ai && !offline.media && offline.app;
+  const mb = n => (n / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 0 }) + ' MB';
+  $('#offline-text').textContent = t(offline ? 'offText' : 'offCannot');
+  $('#offline-list').innerHTML = !offline ? '' : [[t('offApp'), offline.app ? 0 : 1e6], ['BlueVision AI', offline.ai], [t('offMedia'), offline.media]]
+    .map(([name, left]) => `<li class="${left ? '' : 'ok'}">${left ? '<i></i>' : icon('check')}<span>${name}</span>${left ? `<small>${mb(left)}</small>` : ''}</li>`).join('');
+  $('#offline-get').hidden = !offline || ready;
+  $('#offline-get span').textContent = t('offGet');
+  $('#offline-card').classList.toggle('ok', !!ready);
+}
+$('#offline-get').onclick = async () => {
+  const b = $('#offline-get');
+  b.disabled = true;
+  try {
+    await api.getReady(f => {
+      b.querySelector('span').textContent = t('offGetting', { pct: Math.floor(f * 100) });
+      b.style.setProperty('--done', f);
+    });
+    toast(t('offReady'));
+  } catch (e) { toast(t(e.name === 'QuotaExceededError' ? 'saveFull' : 'offFailed'), true); }
+  b.disabled = false;
+  b.style.removeProperty('--done');
+  checkOffline();
+};
+
+// The connection comes and goes: say so calmly, and let the AI finish what it could not download.
+function network() {
+  document.documentElement.classList.toggle('offline', !navigator.onLine);
+  $('#net span').textContent = navigator.onLine ? '' : t('offNow');
+}
+addEventListener('offline', network);
+addEventListener('online', () => {
+  network();
+  const failed = allPhotos().map(p => p.ref).filter(p => errors.has(p));
+  failed.forEach(p => errors.delete(p));
+  analyzeAll(failed, render);
+});
+network();
 
 const today = () => new Date().toISOString().slice(0, 10);
 const flashDone = btn => { // download icon blurs into a check for a moment
@@ -1984,6 +2014,8 @@ if (link) {
 } else if (hash === 'lab' || hash === 'game') { setSub(hash); show('ideas'); } // links from the website
 else if (hash in pages) show(hash); // e.g. app/#community from the website
 else render();
+document.documentElement.classList.add('started'); // the page is up: see .no-start
+checkOffline().then(() => current === 'dashboard' && renderGuide());
 // Photos whose analysis never finished (app closed, model error) get analysed now.
 analyzeAll(allPhotos().map(p => p.ref), render);
 if (keptDraft && !link && sessionStorage.drafting) { // this very tab was reloaded with the form open: carry on

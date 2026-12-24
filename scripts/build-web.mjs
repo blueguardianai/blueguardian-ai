@@ -2,6 +2,7 @@
 //   /        the landing page (site/)
 //   /app/    the app (src/), with its libraries and the browser AI model
 // Upload the folder to any static host. It needs no server code and holds no secrets.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -17,15 +18,21 @@ cp('build/favicon.png', 'build/favicon.png'); // transparent, cropped tab icon
 for (const f of ['leaflet.js', 'leaflet.css', 'images']) cp(`node_modules/leaflet/dist/${f}`, `app/vendor/leaflet/${f}`);
 cp('node_modules/chart.js/dist/chart.umd.min.js', 'app/vendor/chart.umd.min.js');
 cp('node_modules/qrcode-generator/qrcode.js', 'app/vendor/qrcode.js');
-for (const f of ['ort.wasm.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'])
-  cp(`node_modules/onnxruntime-web/dist/${f}`, `app/vendor/ort/${f}`);
-cp('models/vision-web.onnx', 'app/models/vision-web.onnx');
 
-// The app must know how big the model really is (see fetchModel).
-const platform = path.join(out, 'app/platform-web.js'), sizeLine = 'const MODEL_BYTES = 0;';
-const platformJs = fs.readFileSync(platform, 'utf8');
-if (!platformJs.includes(sizeLine)) throw new Error('platform-web.js: no place for the model size');
-fs.writeFileSync(platform, platformJs.replace(sizeLine, `const MODEL_BYTES = ${fs.statSync(path.join(out, 'app/models/vision-web.onnx')).size};`));
+// The AI. The addresses carry the runtime's version and the model's fingerprint, so a stored file is never out of date,
+// and the model is cut into parts, so a download that stops halfway goes on from there. The app reads the list from offline.json.
+const sizeOf = f => fs.statSync(path.join(out, 'app', f)).size;
+const runtime = `vendor/ort-${JSON.parse(fs.readFileSync(path.join(root, 'node_modules/onnxruntime-web/package.json'), 'utf8')).version}/`;
+const runtimeFiles = ['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.wasm'].map(f => runtime + f);
+for (const f of runtimeFiles) cp(`node_modules/onnxruntime-web/dist/${path.basename(f)}`, `app/${f}`);
+const onnx = fs.readFileSync(path.join(root, 'models/vision-web.onnx')), PART = 8 << 20;
+const modelDir = `models/${createHash('sha256').update(onnx).digest('hex').slice(0, 12)}/`;
+fs.mkdirSync(path.join(out, 'app', modelDir), { recursive: true });
+const model = Array.from({ length: Math.ceil(onnx.length / PART) }, (_, i) => {
+  const file = `${modelDir}${String(i).padStart(2, '0')}.bin`;
+  fs.writeFileSync(path.join(out, 'app', file), onnx.subarray(i * PART, (i + 1) * PART));
+  return [file, sizeOf(file)];
+});
 
 // src/index.html points at node_modules for local dev; the website loads the copies above.
 const page = path.join(out, 'app/index.html');
@@ -205,7 +212,7 @@ fs.writeFileSync(poster, fs.readFileSync(poster, 'utf8').replace('<!--@qr-->',
 // English address /en/: the same page with English first and English titles, so search engines and
 // link previews show it in English. Every local link is made absolute, as on the not-found page.
 const must = (s, re, to) => {
-  if (!re.test(s)) throw new Error(`en/index.html: ${re} not found`);
+  if (!re.test(s)) throw new Error(`${re} not found`);
   return s.replace(re, to);
 };
 const enText = 'From knowledge to action for cleaner seas. A student ecosystem of the 3rd Junior High School of Argyroupoli.';
@@ -226,12 +233,29 @@ for (const f of ['index.html', 'en/index.html', 'privacy.html', '404.html', 'pos
   const file = path.join(out, f);
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/(site\.css|site\.js|app\/theme\.js)"/g, `$1?v=${version}"`));
 }
-// The app's files too: Cloudflare tells browsers to keep scripts and styles for 4 hours.
-fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/"(style\.css|app\.js|theme\.js|platform-web\.js)"/g, `"$1?v=${version}"`));
-for (const f of fs.readdirSync(path.join(out, 'app'), { recursive: true }).filter(f => f.endsWith('.js') && !f.startsWith('vendor'))) {
-  const file = path.join(out, 'app', f);
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/(['"])(\.\.?\/[\w/.-]+\.js)\1/g, `$1$2?v=${version}$1`));
-}
+// The app's files too: Cloudflare tells browsers to keep scripts and styles for 4 hours. In the page every local script
+// and style, in the scripts every './name.js' or './name.json' (all addresses there are relative to the page).
+const code = new Set();
+const stamp = (file, re) => fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(re, (_, start, name, end) => {
+  code.add(name);
+  return `${start}${name}?v=${version}${end}`;
+}));
+stamp(page, /((?:src|href)=")([\w/.-]+\.(?:js|css))(")/g);
+const scripts = fs.readdirSync(path.join(out, 'app')).filter(f => f.endsWith('.js') && f !== 'sw.js');
+for (const f of scripts) stamp(path.join(out, 'app', f), /(['"]\.\/)([\w/.-]+\.(?:js|json))(['"])/g);
+code.delete('sw.js');
+// The browser finds the modules one inside the other; naming them in the page loads them all at once.
+const modules = new Set(scripts.flatMap(f => [...fs.readFileSync(path.join(out, 'app', f), 'utf8').matchAll(/ from '\.\/([^']+)'/g)].map(m => m[1])));
+fs.writeFileSync(page, must(fs.readFileSync(page, 'utf8'), /<\/head>/, `${[...modules].map(f => `  <link rel="modulepreload" href="${f}">\n`).join('')}</head>`));
+
+// What the app needs without internet: read by the app (offline.json) and by its service worker (sw.js).
+const list = (dir, keep = () => true) => fs.readdirSync(path.join(out, 'app', dir)).filter(keep).map(f => [`${dir}/${f}`, sizeOf(`${dir}/${f}`)]);
+const ai = [...model, ...runtimeFiles.map(f => [f, sizeOf(f)])];
+const media = [...list('img'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg'))];
+fs.writeFileSync(path.join(out, 'app/offline.json'), JSON.stringify({ runtime, model, ai, media }));
+const sw = path.join(out, 'app/sw.js');
+fs.writeFileSync(sw, must(fs.readFileSync(sw, 'utf8'), /const BUILD = .*/, `const BUILD = ${JSON.stringify({ version,
+  app: [...[...code].map(f => `${f}?v=${version}`), 'manifest.webmanifest', '../build/favicon.png', '../build/icon.png'], ai, media })};`));
 
 const size = dir => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
   .reduce((n, e) => n + (e.isFile() ? fs.statSync(path.join(e.parentPath, e.name)).size : 0), 0);

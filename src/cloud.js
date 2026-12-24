@@ -11,13 +11,22 @@ export const sharedPhotoUrl = path => (path.startsWith('preset/') ? path : `${UR
 // when the database is unreachable or paused, and the data is versioned in git. The database adds the school
 // visits (its own old copies of the presets are skipped). Only when the bundled file is missing does this throw.
 export async function listShared() {
-  const cols = 'id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,items,shared_photos(path,class)';
   const [rows, presets] = await Promise.all([
-    fetch(`${URL_}/rest/v1/shared_visits?select=${cols}&order=visited_at.desc&limit=500`, { headers: { apikey: KEY } })
-      .then(r => (r.ok ? r.json() : [])).catch(() => []),
-    fetch('preset/beaches.json').then(r => { if (!r.ok) throw new Error('list failed'); return r.json(); }),
+    schoolVisits().catch(() => JSON.parse(localStorage.schoolVisits ?? '[]')), // no connection: as they were last time
+    fetch('./preset/beaches.json').then(r => { if (!r.ok) throw new Error('list failed'); return r.json(); }),
   ]);
   return [...rows.filter(v => !isPreset(v)), ...presets];
+}
+async function schoolVisits() {
+  const cols = 'id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,items,shared_photos(path,class)', PAGE = 1000, rows = [];
+  for (let page; page?.length !== 0;) { // the server sends up to 1000 at a time
+    const res = await fetch(`${URL_}/rest/v1/shared_visits?select=${cols}&order=visited_at.desc,id&limit=${PAGE}&offset=${rows.length}`, { headers: { apikey: KEY } });
+    if (!res.ok) throw new Error('list failed');
+    rows.push(...(page = await res.json()));
+    if (page.length < PAGE) break;
+  }
+  try { localStorage.schoolVisits = JSON.stringify(rows); } catch {}
+  return rows;
 }
 // Reference beaches from a published survey, not school visits.
 export const isPreset = v => v.school === 'Preset';

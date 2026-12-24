@@ -244,6 +244,31 @@ dialog .photo { background: var(--raised); }
 
 .more { grid-column: 1 / -1; justify-self: center; display: flex; margin: 8px auto 0; }
 
+/* The connection is gone: a quiet line at the top of the page, and a note on every map. */
+.net { display: none; align-items: center; gap: 8px; width: fit-content; margin: -8px auto 14px; padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 550;
+  color: color-mix(in oklab, var(--warm) 55%, var(--text)); background: color-mix(in oklch, var(--warm) 12%, transparent); border: 1px solid color-mix(in oklch, var(--warm) 28%, transparent); }
+.offline .net { display: flex; }
+.offline .map { --strip: 44px; }
+.offline .map::after { content: attr(data-offline); position: absolute; z-index: 1000; inset: auto 0 0; height: var(--strip); display: grid; place-content: center; padding-inline: 12px;
+  font-size: 13px; font-weight: 550; line-height: 1.3; text-align: center; text-wrap: balance; color: var(--text); background: var(--surface); border-top: 1px solid var(--line); }
+.offline .map .leaflet-bottom { bottom: var(--strip); }
+.no-start { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--bg); visibility: hidden; animation: no-start 0s 15s forwards; }
+.no-start p { max-width: 46ch; }
+@keyframes no-start { to { visibility: visible; } }
+.started .no-start { display: none; }
+
+/* Ready for use without internet */
+.ready-list { list-style: none; display: grid; gap: 8px; margin: 14px 0 0; padding: 0; }
+.ready-list li { display: flex; align-items: center; gap: 10px; font-weight: 550; }
+.ready-list li > i { width: 1.2em; height: 1.2em; flex: none; border-radius: 50%; border: 2px dashed var(--line-strong); }
+.ready-list .ok .i { color: var(--good); --iw: 3; }
+.ready-list small { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+#offline-get { position: relative; overflow: hidden; }
+#offline-get::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: oklch(1 0 0 / .85); transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform .2s linear; }
+.guide-offline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 14px; color: var(--muted); }
+.link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; --iw: 2.4; }
+.photo .retry { margin: 0 8px 8px; }
+
 /* segmented filter: a knob slides behind the active button and stretches 12% while it travels (app.js placeKnob) */
 .seg { position: relative; --r: 12px; --p: 3px; display: inline-flex; gap: 2px; padding: var(--p); margin-bottom: 14px; border-radius: var(--r); background: color-mix(in oklab, var(--text) 7%, transparent); border: 1px solid var(--line); }
 .seg button { position: relative; padding: 6px 14px; border-radius: calc(var(--r) - var(--p)); color: var(--muted); font-weight: 550; border: 1px solid transparent; transition: color .15s, background .15s; }

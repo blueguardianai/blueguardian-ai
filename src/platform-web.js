@@ -1,6 +1,6 @@
 // The app's storage and AI `api`, implemented in the browser.
 // Everything stays on the device: data in IndexedDB, photos in Cache Storage (served back by sw.js),
-// and the AI model runs in the page through onnxruntime-web.
+// and the AI runs in a thread of the page (ai/worker.js).
 // A cloud backend would be a third implementation of this same object.
 if (!window.api) {
   const idb = new Promise((resolve, reject) => {
@@ -18,56 +18,101 @@ if (!window.api) {
       req.onerror = () => reject(req.error);
     });
   };
-  const photoUrl = name => new URL('userdata/' + encodeURIComponent(name), location.href).href;
-  const photos = () => caches.open('photos');
-  const progress = fraction => dispatchEvent(new CustomEvent('ai-progress', { detail: fraction }));
 
-  // The model is ~90 MB: download once with progress, then sw.js keeps it for offline use.
-  // A server may send it compressed: content-length is then not the size of what arrives, so the build writes the real size here.
-  const MODEL_BYTES = 0;
-  async function fetchModel() {
-    const res = await fetch('models/vision-web.onnx');
-    if (!res.ok) throw new Error('model download failed: ' + res.status);
-    const buf = new Uint8Array(MODEL_BYTES);
-    let got = 0;
-    for (const reader = res.body.getReader(); ;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf.set(value, got);
-      progress((got += value.length) / MODEL_BYTES);
-    }
-    if (got !== MODEL_BYTES) throw new Error('model download incomplete');
-    return buf;
+  // Browsers inside chat apps, and some private windows, have no service worker to serve the photos.
+  // There the photos live in IndexedDB too, and are shown through blob: addresses made when the app starts.
+  let sw = navigator.serviceWorker;
+  const blobs = new Map();
+  const showBlob = (name, bytes) => blobs.set(name, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+  const photoUrl = name => blobs.get(name) ?? new URL('userdata/' + encodeURIComponent(name), location.href).href;
+  const photos = () => caches.open('photos');
+
+  // The AI's thread starts with the first photo. Answers come back by number.
+  const waiting = new Map();
+  let worker, asked = 0, started;
+  function startWorker() {
+    started = false;
+    worker = new Worker('./ai/worker.js', { type: 'module', name: localStorage.aiThreads ?? '' });
+    worker.onerror = () => stopWorker('the AI did not start');
+    worker.onmessage = ({ data }) => {
+      if ('progress' in data) {
+        started ||= data.progress === null;
+        return dispatchEvent(new CustomEvent('ai-progress', { detail: data.progress }));
+      }
+      if (data.error && !started) { // with several cores something can go wrong that one core does not mind: the next try uses one
+        if (crossOriginIsolated && !/fetch|download/i.test(data.error)) localStorage.aiThreads = 1;
+        return stopWorker(data.error);
+      }
+      const { resolve, reject } = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.error) reject(new Error(data.error)); else resolve(data.emb);
+    };
+  }
+  function stopWorker(why) { // the next photo starts it again
+    for (const { reject } of waiting.values()) reject(new Error(why));
+    waiting.clear();
+    worker.terminate();
+    worker = null;
   }
 
-  let session;
-  const loadSession = async () => {
-    await new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'vendor/ort/ort.wasm.min.js';
-      s.onload = resolve;
-      s.onerror = () => reject(new Error('could not load the AI runtime'));
-      document.head.append(s);
-    });
-    ort.env.wasm.wasmPaths = new URL('vendor/ort/', location.href).href;
-    ort.env.wasm.numThreads = 1; // threads need cross-origin isolation headers, which static hosts don't send
-    const s = await ort.InferenceSession.create(await fetchModel());
-    progress(null);
-    return s;
+  // What the AI and the pictures consist of: { runtime, model, ai, media }, files as [address, bytes]. Written by build-web.mjs.
+  const lists = async () => (await fetch('./offline.json')).json();
+  const missing = async files => {
+    const kept = await Promise.all(files.map(([url]) => caches.match(url)));
+    return files.filter((_, i) => !kept[i]);
   };
 
   window.api = {
     platform: 'web',
-    textEmbeds: 'ai/text-embeds-web.json',
+    textEmbeds: './ai/text-embeds-web.json',
     photoUrl,
     // Photos are served by the service worker, so the page must wait until it is in control.
     ready: (async () => {
-      await navigator.serviceWorker.register('sw.js');
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller)
-        await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+      // Registering fails without internet (the one already here goes on) and where the browser forbids it.
+      await sw?.register('./sw.js').catch(async () => { if (!(await sw.getRegistration())?.active) sw = null; });
+      if (!sw) {
+        const keys = await kv('readonly', s => s.getAllKeys());
+        for (const key of keys.filter(k => k.startsWith('photo:'))) showBlob(key.slice(6), await kv('readonly', s => s.get(key)));
+        return;
+      }
+      const { active } = await sw.ready;
+      if (!sw.controller) { // the first visit, or a reload with Shift
+        const control = new Promise(r => sw.addEventListener('controllerchange', r, { once: true }));
+        active.postMessage('claim');
+        await control;
+      }
       navigator.storage?.persist?.(); // ask the browser not to evict our data
+      // Keep the app for use without internet, once the page has had time to load. Again when an update takes over.
+      const keep = () => sw.controller?.postMessage('keep');
+      setTimeout(keep, 2000);
+      sw.addEventListener('controllerchange', keep);
     })(),
+    // Without internet: how many bytes are still missing here, or null where the app cannot work offline at all.
+    offline: async () => {
+      if (!sw) return null;
+      const { ai, media } = await lists(), left = async files => (await missing(files)).reduce((n, [, bytes]) => n + bytes, 0);
+      return { app: !!(await caches.match('./')), ai: await left(ai), media: await left(media) };
+    },
+    // Downloads what is missing; sw.js keeps each file as it passes. Parts that are here already are skipped.
+    getReady: async onProgress => {
+      sw.controller?.postMessage('keep');
+      const { ai, media } = await lists(), all = [...ai, ...media], todo = await missing(all);
+      const total = todo.reduce((n, [, bytes]) => n + bytes, 0);
+      let got = 0, next = 0;
+      const line = async () => {
+        while (next < todo.length) {
+          const [url, bytes] = todo[next++], res = await fetch(url);
+          if (!res.ok) throw new Error('download failed: ' + res.status);
+          await res.arrayBuffer();
+          onProgress((got += bytes) / total);
+        }
+      };
+      await Promise.all([line(), line(), line()]);
+      for (let i = 0; (await missing(all)).length; i++) { // the last ones may still be on their way to the disk
+        if (i > 100) throw new DOMException('not stored', 'QuotaExceededError');
+        await new Promise(r => setTimeout(r, 100));
+      }
+    },
     loadDb: async () => (await kv('readonly', s => s.get('db'))) ?? null,
     // Hands `next` what is stored and writes what it returns, in one transaction: no other tab can write in between.
     // Resolves once it is really saved, rejects if it is not (a full disk).
@@ -78,7 +123,7 @@ if (!window.api) {
         tx.onabort = () => reject(tx.error ?? new Error('not saved'));
         store.get('db').onsuccess = e => {
           try { store.put(next(e.target.result ?? null), 'db'); tx.commit?.(); }
-          catch (err) { reject(err); tx.abort(); }
+          catch (err) { reject(err); try { tx.abort(); } catch {} } // already over
         };
       });
     },
@@ -87,21 +132,20 @@ if (!window.api) {
     saveDraft: draft => kv('readwrite', s => (draft ? s.put(draft, 'draft') : s.delete('draft'))),
     savePhoto: async (bytes, ext) => {
       const name = crypto.randomUUID() + ext;
-      await (await photos()).put(photoUrl(name), new Response(bytes, { headers: { 'content-type': 'image/jpeg' } }));
+      if (sw) await (await photos()).put(photoUrl(name), new Response(bytes, { headers: { 'content-type': 'image/jpeg' } }));
+      else { await kv('readwrite', s => s.put(bytes, 'photo:' + name)); showBlob(name, bytes); }
       return name;
     },
     removePhotos: async names => {
-      const cache = await photos();
-      await Promise.all(names.map(n => cache.delete(photoUrl(n))));
+      const cache = sw && await photos();
+      await Promise.all(names.map(n => (sw ? cache.delete(photoUrl(n)) : kv('readwrite', s => s.delete('photo:' + n)))));
     },
-    embed: async pixels => {
-      session ??= loadSession();
-      const s = await session.catch(e => { session = null; throw e; }); // allow a retry after a failed download
-      const out = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', pixels, [1, 3, 224, 224]) });
-      const e = out.image_embeds.data;
-      const n = Math.hypot(...e);
-      return Float32Array.from(e, x => x / n);
-    },
+    // A photo (Blob) or a camera frame (ImageBitmap, handed over) in, its embedding out.
+    embed: image => new Promise((resolve, reject) => {
+      if (!worker) startWorker();
+      waiting.set(++asked, { resolve, reject });
+      worker.postMessage({ id: asked, image }, image instanceof ImageBitmap ? [image] : []);
+    }),
     saveFile: async (name, text) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text]));

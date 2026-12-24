@@ -3,12 +3,14 @@
 A school project against beach litter. Website only: no desktop apps.
 
 - `site/` is the landing page at blueguardianai.gr. `site/poster.html` is the printable A4 poster.
-- `src/` is the web app, served at `/app/`. The AI (CLIP, onnxruntime-web) runs in the browser.
+- `src/` is the web app, served at `/app/`. The AI (CLIP, onnxruntime-web) runs in the browser, in a thread of its own (`src/ai/worker.js`).
+- `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists.
 - `supabase/` holds the shared community map: the `share` edge function and the `shared_visits` table.
 - `scripts/build-web.mjs` builds everything into `dist/web`. It also:
   - fills the `<!--@name-->` spots in `site/index.html`,
   - writes `/en/`, the English copy of the landing page,
-  - draws the poster's QR code.
+  - draws the poster's QR code,
+  - cuts the AI model into parts, so an interrupted download can go on.
 - `lab3d/` holds the 3D Innovation Lab models as Sculta scripts. `node lab3d/build.mjs` renders each into `src/img/lab-<id>.jpg` (Blender) and exports `src/lab/<id>.stl`. Run it by hand after changing a model; it is not part of the website build.
 - `scripts/build-presets.py` rebuilds `src/preset/beaches.json`, the community map's reference beaches. Sources: EMODnet litter, NOAA OISST sea temperature, Copernicus pH.
 

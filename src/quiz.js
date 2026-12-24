@@ -9,7 +9,7 @@ const ROUND = 10;
 
 // Facts from the reference surveys, for the questions that use them. Null until loaded.
 let facts = null;
-const factsReady = fetch('preset/beaches.json').then(r => r.json()).then(rows => {
+const factsReady = fetch('./preset/beaches.json').then(r => r.json()).then(rows => {
   const latest = [...Map.groupBy(rows, r => r.site).values()].map(rs => rs.reduce((a, b) => (b.visited_at > a.visited_at ? b : a)));
   const sum = key => rows.reduce((acc, r) => { for (const [k, x] of Object.entries(r[key] ?? {})) acc[k] = (acc[k] ?? 0) + x; return acc; }, {});
   const items = sum('items'), mats = sum('materials');
