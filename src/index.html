@@ -65,6 +65,7 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
     <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/></symbol>
     <symbol id="i-offline" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2.01-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.77M2 2l20 20"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.2"/></symbol>
     <symbol id="i-screen" viewBox="0 0 24 24"><path d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -76,14 +77,18 @@
       <img src="../build/favicon.png" alt="">
       <div><b>BlueGuardian AI</b><small data-t="tagline"></small></div>
     </div>
-    <button class="btn primary" id="new-obs" data-t-tip="newVisitTip" data-t-aria-label="newVisit"><svg class="i"><use href="#i-plus"/></svg><span data-t="newVisit"></span></button>
-    <button class="tab active" data-tab="dashboard" data-t-tip="dashHint" data-t-aria-label="tabDashboard"><svg class="i"><use href="#i-grid"/></svg><span data-t="tabDashboard"></span></button>
-    <button class="tab" data-tab="observations" data-t-tip="visitsHint" data-t-aria-label="tabVisits"><svg class="i"><use href="#i-list"/></svg><span data-t="tabVisits"></span></button>
-    <button class="tab" data-tab="ai" data-t-tip="aiHint" data-t-aria-label="tabAi"><svg class="i"><use href="#i-scan"/></svg><span data-t="tabAi"></span><b class="count" id="todo-count" hidden></b></button>
-    <button class="tab" data-tab="compare" data-t-tip="compareHint" data-t-aria-label="tabCompare"><svg class="i"><use href="#i-compare"/></svg><span data-t="tabCompare"></span></button>
-    <button class="tab" data-tab="ideas" data-t-tip="ideasHint" data-t-aria-label="tabIdeas"><svg class="i"><use href="#i-bulb"/></svg><span data-t="tabIdeas"></span></button>
-    <button class="tab" data-tab="community" data-t-tip="communityHint" data-t-aria-label="tabCommunity"><svg class="i"><use href="#i-users"/></svg><span data-t="tabCommunity"></span></button>
-    <button class="tab" data-tab="data" data-t-tip="dataHint" data-t-aria-label="tabData"><svg class="i"><use href="#i-database"/></svg><span data-t="tabData"></span></button>
+    <button class="btn primary" id="new-obs" data-t-tip="newVisitTip" data-t-aria-label="newVisit"><svg class="i"><use href="#i-plus"/></svg><span data-t="newVisit"></span><small data-t="shNew"></small></button>
+    <button class="tab active" data-tab="dashboard" data-t-tip="dashHint" data-t-aria-label="tabDashboard"><svg class="i"><use href="#i-grid"/></svg><span data-t="tabDashboard"></span><small data-t="shDashboard"></small></button>
+    <button class="tab" data-tab="observations" data-t-tip="visitsHint" data-t-aria-label="tabVisits"><svg class="i"><use href="#i-list"/></svg><span data-t="tabVisits"></span><small data-t="tabVisits"></small></button>
+    <button class="tab" data-tab="ai" data-t-tip="aiHint" data-t-aria-label="tabAi"><svg class="i"><use href="#i-scan"/></svg><span data-t="tabAi"></span><small data-t="shAi"></small><b class="count" id="todo-count" hidden></b></button>
+    <button class="tab" data-tab="compare" data-t-tip="compareHint" data-t-aria-label="tabCompare"><svg class="i"><use href="#i-compare"/></svg><span data-t="tabCompare"></span><small data-t="shCompare"></small></button>
+    <!-- On a phone these three open from "More" (style.css). -->
+    <div id="more" popover>
+      <button class="tab" data-tab="ideas" data-t-tip="ideasHint" data-t-aria-label="tabIdeas"><svg class="i"><use href="#i-bulb"/></svg><span data-t="tabIdeas"></span><small data-t="tabIdeas"></small></button>
+      <button class="tab" data-tab="community" data-t-tip="communityHint" data-t-aria-label="tabCommunity"><svg class="i"><use href="#i-users"/></svg><span data-t="tabCommunity"></span><small data-t="tabCommunity"></small></button>
+      <button class="tab" data-tab="data" data-t-tip="dataHint" data-t-aria-label="tabData"><svg class="i"><use href="#i-database"/></svg><span data-t="tabData"></span><small data-t="tabData"></small></button>
+    </div>
+    <button class="tab" id="more-open" popovertarget="more"><svg class="i"><use href="#i-more"/></svg><small data-t="shMore"></small></button>
     <div class="grow"></div>
     <div class="side-foot">
       <button class="btn" id="guide-open" data-t-tip="guide"><svg class="i"><use href="#i-help"/></svg><span data-t="guide"></span></button>

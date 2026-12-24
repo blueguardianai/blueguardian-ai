@@ -39,9 +39,12 @@ const done = async code => {
   process.exit(code);
 };
 
-for (let i = 0; ; i++) { // wait for both to answer
+for (let i = 0; ; i++) { // wait for both to answer: up to a minute and a half, a computer that just started is slow
   try { await fetch(`http://127.0.0.1:${DEBUG}/json/version`); await fetch(ORIGIN); break; }
-  catch { if (i > 50) { console.error('Chrome or the web server did not start'); await done(1); } await sleep(200); }
+  catch {
+    if (i > 450 || browser.exitCode !== null) { console.error(`Chrome ${browser.exitCode === null ? 'or the web server did not start' : `stopped with code ${browser.exitCode}`}`); await done(1); }
+    await sleep(200);
+  }
 }
 
 const failures = [];
@@ -220,8 +223,19 @@ const app = [
     document.querySelector('#cmp-report').click();
     setTimeout(() => done('nothing to print'), 9000);
   })`, 0],
-  ['no tabs', "document.querySelectorAll('.tab').length > 0", 0],
-  [null, "(async () => { for (const b of document.querySelectorAll('.tab')) { b.click(); await new Promise(r => setTimeout(r, 500)); } })()"],
+  // Every page opens and shows something. On a phone every button of the bar has its name, and the last pages are behind "More".
+  ['a page is missing', `(async () => {
+    const wrong = [];
+    for (const b of document.querySelectorAll('.tab[data-tab]')) {
+      if (!b.getClientRects().length) document.querySelector('#more-open').click();
+      if (!b.getClientRects().length || !b.innerText.trim()) wrong.push(b.dataset.tab + ': no way there');
+      b.click();
+      await new Promise(r => setTimeout(r, 500));
+      if (document.querySelector('.page.active')?.id !== b.dataset.tab || !document.querySelector('.page.active h1').innerText) wrong.push(b.dataset.tab);
+      if (document.querySelector('#more').matches(':popover-open')) wrong.push(b.dataset.tab + ': the menu stays open');
+    }
+    return wrong.join(', ') || true;
+  })()`, 0],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
   ['the community list is empty', "document.querySelectorAll('#com-list .beach-card').length > 0", 0],
   [null, "document.querySelector('#com-list .beach-card').click()", 800],

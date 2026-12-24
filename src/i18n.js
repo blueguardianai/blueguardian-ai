@@ -12,6 +12,8 @@ const T = {
   tabData: ['Δεδομένα', 'Data'],
   tabCommunity: ['Κοινότητα', 'Community'],
   tabIdeas: ['Λύσεις', 'Solutions'],
+  // under the icons, on phones and tablets
+  shNew: ['Νέα', 'New'], shDashboard: ['Πίνακας', 'Dashboard'], shAi: ['AI', 'AI'], shCompare: ['Πριν/Μετά', 'Compare'], shMore: ['Άλλα', 'More'],
   ideasHint: ['Σχεδιάζουμε λύσεις στο 3D Innovation Lab και αποφασίζουμε μαζί στο παιχνίδι Save Symphonia Bay.', 'Design solutions in the 3D Innovation Lab and decide together in the Save Symphonia Bay game.'],
 
   // community + sharing
@@ -213,9 +215,9 @@ const T = {
   item: ['τεμάχιο', 'item'],
   items: ['τεμάχια', 'items'],
   insights: ['Τι δείχνουν τα δεδομένα', 'What the data shows'],
-  insLitterDown: ['{site}: τα απορρίμματα μειώθηκαν κατά {pct}% μετά τη δράση ({a} → {b}).', '{site}: litter fell by {pct}% after the action ({a} → {b}).'],
-  insLitterUp: ['{site}: τα απορρίμματα αυξήθηκαν κατά {pct}% μετά τη δράση ({a} → {b}).', '{site}: litter rose by {pct}% after the action ({a} → {b}).'],
-  insLitterNew: ['{site}: τα απορρίμματα αυξήθηκαν μετά τη δράση ({a} → {b}).', '{site}: litter rose after the action ({a} → {b}).'],
+  insLitterDown: ['{site}: τα απορρίμματα μειώθηκαν κατά {pct}% μετά τη δράση ({a} → {b}).', '{site}: litter fell by {pct}% after the action ({a} → {b}).'],
+  insLitterUp: ['{site}: τα απορρίμματα αυξήθηκαν κατά {pct}% μετά τη δράση ({a} → {b}).', '{site}: litter rose by {pct}% after the action ({a} → {b}).'],
+  insLitterNew: ['{site}: τα απορρίμματα αυξήθηκαν μετά τη δράση ({a} → {b}).', '{site}: litter rose after the action ({a} → {b}).'],
   insLitterSame: ['{site}: τα απορρίμματα έμειναν ίδια μετά τη δράση ({a}).', '{site}: litter was unchanged after the action ({a}).'],
   insBack: ['{site}: τα απορρίμματα γύρισαν. Από {a} μετά τη δράση, {b} σε {n} ημέρες: ώρα για νέο καθαρισμό.', '{site}: the litter is coming back. From {a} after the action to {b} in {n} days: time for another clean-up.'],
   insTodo: ['{n} φωτογραφίες περιμένουν έλεγχο από μαθητή.', '{n} photos are waiting for a student to check them.'],
@@ -417,6 +419,7 @@ const T = {
   outSay: ['απορρίμματα μετά τη δράση', 'litter after the action'],
   outUnder: ['{n} ανά 100 m: μέσα στο όριο της ΕΕ για καθαρή παραλία ({limit}).', '{n} per 100 m: within the EU limit for a clean beach ({limit}).'],
   outOver: ['{n} ανά 100 m: ακόμα πάνω από το όριο της ΕΕ για καθαρή παραλία ({limit}).', '{n} per 100 m: still above the EU limit for a clean beach ({limit}).'],
+  euShort: ['όριο ΕΕ', 'EU limit'],
   euLimit: ['όριο ΕΕ: {limit}', 'EU limit: {limit}'],
   seasonal: ['Η θερμοκρασία και το pH αλλάζουν με την εποχή: δείχνουν πώς ήταν η θάλασσα, όχι αν πέτυχε ο καθαρισμός.',
     'Temperature and pH change with the season: they show what the sea was like, not whether the clean-up worked.'],

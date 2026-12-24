@@ -35,6 +35,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const fmtDate = d => new Date(d).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 const localIso = ms => new Date(ms - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const num = v => (v === '' || v == null ? null : Number(v));
+const EU_LIMIT = 20; // EU threshold for a clean beach (MSFD, 2020): 20 items per 100 m of coastline
 const show2 = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 2 }); // 8.05, in Greek 8,05
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 // Shares as whole percentages that add up to exactly 100.
@@ -147,7 +148,6 @@ addEventListener('ai-progress', e => {
 // What the live camera (live.js) and "What the AI sees" (why.js) need from here.
 const ai = {
   CLASSES, TEXT, NOTHING, icon, esc, cname, percents, classify, isOther, analyze, busyText, barsHtml, wireBars,
-  toast: (...args) => toast(...args),
   aiProblem: e => aiProblem(e),
   url: photo => photo.src ?? api.photoUrl(photo.file),
   checkedPhoto: file => db.observations.flatMap(o => o.photos).find(p => p.file === file),
@@ -232,12 +232,16 @@ async function storePhoto(blob) {
 
 const pages = { dashboard: renderDashboard, observations: renderObservations, ai: renderAi, compare: renderCompare, ideas: renderIdeas, community: renderCommunity, data: renderData };
 let current = 'dashboard';
+const TABS = [...document.querySelectorAll('.tab[data-tab]')];
 function show(tab) {
-  const tabs = [...document.querySelectorAll('.tab')].map(b => b.dataset.tab);
+  const tabs = TABS.map(b => b.dataset.tab);
   document.documentElement.dataset.dir = tabs.indexOf(tab) < tabs.indexOf(current) ? 'up' : 'down'; // directional slide (style.css)
   const swap = () => {
     document.querySelectorAll('.tab, .page').forEach(x => x.classList.remove('active', 'entering'));
-    $(`.tab[data-tab="${tab}"]`).classList.add('active');
+    const button = $(`.tab[data-tab="${tab}"]`);
+    button.classList.add('active');
+    $('#more-open').classList.toggle('active', $('#more').contains(button));
+    $('#more').hidePopover();
     $('#' + tab).classList.add('active', 'entering'); // rows stagger in only while the page is opening, not on every re-render
     setTimeout(() => $('#' + tab).classList.remove('entering'), 700);
     current = tab;
@@ -246,7 +250,7 @@ function show(tab) {
   if (document.startViewTransition && !document.hidden) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
   else swap();
 }
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => show(b.dataset.tab));
+TABS.forEach(b => b.onclick = () => show(b.dataset.tab));
 function render() {
   const todo = allPhotos().filter(p => !p.label).length;
   $('#todo-count').textContent = todo;
@@ -383,12 +387,12 @@ const metrics = o => [
 const cleanItems = items => Object.fromEntries(Object.entries(items)
   .filter(([k, n]) => ITEM_KEYS.includes(k) && Number.isFinite(n) && n > 0).map(([k, n]) => [k, Math.round(n)]));
 // Long lists start with one or two screens of cards; a button adds the next ones. Hundreds of cards at once stall a phone.
-const PER_PAGE = { visits: 20, ai: 24 }, pageSize = { ...PER_PAGE };
-function moreButton(box, list, total) {
+const PER_PAGE = { visits: 20, ai: 24, beaches: innerWidth < 600 ? 12 : 24 }, pageSize = { ...PER_PAGE };
+function moreButton(box, list, total, redraw = render) {
   const left = total - pageSize[list];
   if (left <= 0) return;
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn more', textContent: t('showMore', { n: left }) });
-  b.onclick = () => { pageSize[list] += PER_PAGE[list]; render(); };
+  b.onclick = () => { pageSize[list] += PER_PAGE[list]; redraw(); };
   box.append(b);
 }
 const emptyState = (text, button, id, ic) =>
@@ -448,7 +452,7 @@ function renderIntro(dlg) {
     { c: 'blue', title: t('stepVisit'), text: t('stepVisitText'),
       art: `<div class="mock m-visit"><img src="img/ev-cleanup.jpg" alt="">
         <div><b>${icon('pin')}${DEMO_SITE}</b><small>${t('stage_monitor')} · ${new Date().toLocaleDateString(LOCALE, { dateStyle: 'medium' })}</small>
-        <span class="m-metrics"><span>${icon('thermometer')}24 °C</span><span>${icon('droplet')}pH 8.1</span><span>${icon('trash')}54 ${t('items')}</span></span></div></div>` },
+        <span class="m-metrics"><span>${icon('thermometer')}24 °C</span><span>${icon('droplet')}pH ${show2(8.1)}</span><span>${icon('trash')}54 ${t('items')}</span></span></div></div>` },
     { c: 'purple', title: 'BlueVision AI', text: t('introAiText'),
       art: `<div class="mock m-ai"><img src="img/ev-plastic.jpg" alt="">
         <ul>${cls.map(c => `<li style="--c: ${c.color}; --w: ${c.p}%"><span>${c[lang]}</span><b>${c.p}%</b><i></i></li>`).join('')}</ul>
@@ -526,7 +530,8 @@ function tourStep(i) {
   $('#tour-next').onclick = () => last ? tour.close() : tourStep(i + 1);
   if (i) $('#tour-back').onclick = () => tourStep(i - 1);
   $('#tour-next').focus();
-  const r = $(sel).getBoundingClientRect(), pad = 5;
+  const target = $(sel).getClientRects().length ? $(sel) : $('#more-open'); // on a phone some pages are behind "More"
+  const r = target.getBoundingClientRect(), pad = 5;
   Object.assign(hole.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + 2 * pad + 'px', height: r.height + 2 * pad + 'px' });
   // The card goes beside the button (sidebar), else above it (bottom bar), else below it (top bar).
   const cw = card.offsetWidth, ch = card.offsetHeight, gap = 16, m = 12;
@@ -689,6 +694,7 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
     m.flyTo(e.latlng, 12, { duration: 1.2 });
   });
   m.on('locationerror', () => toast(t('locateFail'), true));
+  m.on('zoomend', () => m.pins.eachLayer(p => p.size && p.setRadius(p.size * pinScale(m))));
   m.on('popupopen', e => {
     const el = e.popup.getElement();
     wirePhotos(el);
@@ -701,7 +707,7 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
     onAdd() {
       const d = L.DomUtil.create('div', 'map-legend');
       d.innerHTML = `<b>${t('litterItems')}</b>` +
-        ['< 100', '100–300', '> 300'].map((r, i) => `<span><i class="dot" style="--c:var(--${LITTER[i][1]})"></i>${r}</span>`).join('') +
+        [`≤ ${EU_LIMIT} (${t('euShort')})`, `${EU_LIMIT + 1}–300`, '> 300'].map((r, i) => `<span><i class="dot" style="--c:var(--${LITTER[i][1]})"></i>${r}</span>`).join('') +
         `<span><i class="dot" style="--c:var(--accent)"></i>${t('mapNoCount')}</span>`;
       return d;
     },
@@ -710,9 +716,9 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
   return m;
 }
 
-const LITTER = [[100, 'good'], [300, 'warm'], [Infinity, 'bad']];
+const LITTER = [[EU_LIMIT, 'good'], [300, 'warm'], [Infinity, 'bad']]; // green is what the EU calls a clean beach
 const pinStyle = litter => litter == null ? PIN
-  : { className: 'pin ' + LITTER.find(([max]) => litter < max)[1], radius: Math.min(7 + Math.sqrt(litter) / 3, 16) };
+  : { className: 'pin ' + LITTER.find(([max]) => litter <= max)[1], radius: Math.min(7 + Math.sqrt(litter) / 3, 16) };
 
 // The first fit jumps straight to the pins, so only that view's tiles load (a fly-in from the default view
 // fetched every zoom level on the way: 200 tiles instead of 30). Later fits glide.
@@ -725,9 +731,17 @@ function fitTo(m, pts) {
   m.flyToBounds(pts, { ...opts, duration: 0.6 });
 }
 
+// Smaller while the map shows the whole country, so that neighbouring beaches stay apart.
+const pinScale = m => Math.min(1, Math.max(.6, 1 - (9 - (m.getZoom() ?? 9)) * .13));
+function pinAt(m, ll, litter) {
+  const pin = L.circleMarker(ll, pinStyle(litter)).addTo(m.pins);
+  pin.size = pin.getRadius();
+  return pin.setRadius(pin.size * pinScale(m));
+}
+
 // A beach pin: name on hover; a click flies in, then opens the popup with its photos.
 function addPin(m, ll, litter, name, html) {
-  const pin = L.circleMarker(ll, pinStyle(litter)).addTo(m.pins)
+  const pin = pinAt(m, ll, litter)
     .bindTooltip(esc(name), { direction: 'top', offset: [0, -10], className: 'map-tip' });
   pin.on('click', () => {
     m.closePopup();
@@ -909,7 +923,7 @@ function renderDashboard() {
   map ??= newMap('map', true, null); // its first view comes from fitTo below
   map.pins.clearLayers();
   const pts = [];
-  for (const [name, o] of sites()) {
+  for (const [name, o] of [...sites()].sort((a, b) => b[1].litter - a[1].litter)) { // the small pins last, on top
     if (o.lat == null) continue;
     pts.push([o.lat, o.lon]);
     const photos = visitsAt(name).flatMap(v => v.photos.map(p => api.photoUrl(p.file)));
@@ -1672,12 +1686,12 @@ function drawPins() {
   comMap.pins.clearLayers();
   comPins.clear();
   let shown = 0;
-  for (const b of comBeaches.filter(b => b.lat != null)) {
+  for (const b of comBeaches.filter(b => b.lat != null).sort((x, y) => (y.latest?.litter ?? 0) - (x.latest?.litter ?? 0))) { // the small pins last, on top
     const of = year ? b.visits.filter(v => v.litter != null && +v.visited_at.slice(0, 4) === year) : null;
     if (of && !of.length) continue;
     const litter = of ? Math.round(of.reduce((s, v) => s + v.litter, 0) / of.length) : b.latest?.litter;
-    const pin = L.circleMarker([b.lat, b.lon], pinStyle(litter)).addTo(comMap.pins)
-      .bindTooltip(`${esc(b.name)}${litter != null ? ` · ${litter}/100 m` : ''}`, { direction: 'top', offset: [0, -10], className: 'map-tip' });
+    const pin = pinAt(comMap, [b.lat, b.lon], litter)
+      .bindTooltip(`${esc(b.name)}${litter != null ? ` · ${show2(litter)}/100 m` : ''}`, { direction: 'top', offset: [0, -10], className: 'map-tip' });
     pin.on('click', () => openBeach(b.site));
     comPins.set(b.site, pin);
     shown++;
@@ -1707,12 +1721,11 @@ $('#years-play').onclick = () => {
 };
 
 // Beaches: every record of one place (reference surveys and school visits), newest first.
-const EU_LIMIT = 20; // EU threshold for a clean beach (MSFD, 2020): 20 items per 100 m of coastline
 const pick = pair => (Array.isArray(pair) ? pair[lang === 'el' ? 0 : 1] : pair);
 const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // search ignores accents and case
 const fmtDay = d => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
 const fmtNum = (x, digits) => x.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const tone = n => (n == null ? '' : LITTER.find(([max]) => n < max)[1]);
+const tone = n => (n == null ? '' : LITTER.find(([max]) => n <= max)[1]);
 let comBeaches = [];
 function groupBeaches(visits) {
   const m = new Map();
@@ -1739,7 +1752,7 @@ function beachCard(b) {
   return `<button type="button" class="beach-card ${tone(n)}" data-site="${esc(b.site)}">
     ${photo ? `<img src="${sharedPhotoUrl(photo.path)}" alt="" loading="lazy">` : `<span class="b-ph">${icon('pin')}</span>`}
     <span class="b-text"><b>${esc(b.name)}</b><span>${esc(b.area)}</span></span>
-    <span class="b-num"><b>${n ?? '–'}</b><small>/100 m</small></span>
+    <span class="b-num"><b>${n == null ? '–' : show2(n)}</b><small>/100 m</small></span>
     <span class="b-meta">${t(b.visits.length === 1 ? 'oneRecord' : 'nRecords', { n: b.visits.length })} · ${new Date(b.visits[0].visited_at).getFullYear()}${b.school ? ` <i class="chip">${t('schoolChip')}</i>` : ''}</span>
     ${hist.length > 1 ? `<span class="spark" aria-hidden="true">${hist.map(v => `<i class="${tone(v.litter)}" style="--v:${(v.litter / top).toFixed(3)}"></i>`).join('')}</span>` : ''}
   </button>`;
@@ -1757,10 +1770,10 @@ function renderBeachList() {
     name: (a, b) => a.name.localeCompare(b.name, LOCALE),
   }[$('#com-sort').value];
   const shown = comBeaches.filter(b => !q || b.text.includes(q)).sort(order);
-  grid.innerHTML = shown.length ? shown.map(beachCard).join('') : `<p class="hint">${t('noMatch')}</p>`;
+  grid.innerHTML = shown.length ? shown.slice(0, pageSize.beaches).map(beachCard).join('') : `<p class="hint">${t('noMatch')}</p>`;
+  moreButton(grid, 'beaches', shown.length, renderBeachList);
 }
-$('#com-search').oninput = renderBeachList;
-$('#com-sort').onchange = renderBeachList;
+$('#com-search').oninput = $('#com-sort').onchange = () => { pageSize.beaches = PER_PAGE.beaches; renderBeachList(); };
 $('#com-list').addEventListener('click', e => { const c = e.target.closest('.beach-card'); if (c) openBeach(c.dataset.site); });
 
 // The beach sheet: latest number against the EU limit, history, materials, top items, sea values, school visits.
@@ -1795,21 +1808,21 @@ function openBeach(site) {
     <header class="sheet-head"><div><h2 id="beach-title">${esc(b.name)}</h2><p class="hint">${esc(b.area)}</p></div>
       <button type="button" class="btn icon" data-close aria-label="${t('close')}">${icon('x')}</button></header>
     ${photos.length ? `<div class="b-photos" data-photos="${esc(JSON.stringify(photos))}" data-cap="${esc(b.name)}">${photos.slice(0, 6).map(u => `<img src="${u}" alt="" loading="lazy">`).join('')}</div>` : ''}
-    ${n != null ? `<div class="b-hero ${tone(n)}"><b>${n}</b><p>${t('latestRecord', { date: fmtDay(b.latest.visited_at) })}<br>
+    ${n != null ? `<div class="b-hero ${tone(n)}"><b>${show2(n)}</b><p>${t('latestRecord', { date: fmtDay(b.latest.visited_at) })}<br>
       <strong>${n > EU_LIMIT ? t('timesOver', { x: fmtNum(n / EU_LIMIT, n / EU_LIMIT < 10 ? 1 : 0) }) : t('underLimit')}</strong></p></div>` : ''}
     <div class="tiles b-tiles">
-      ${avgLitter != null ? tile(Math.round(avgLitter), t('avgLitter')) : ''}
+      ${avgLitter != null ? tile(show2(Math.round(avgLitter)), t('avgLitter')) : ''}
       ${tile(b.visits.length, t('comRecords'))}
       ${temp != null ? tile(`${fmtNum(temp, 1)} °C`, t('seaTemp')) : ''}
       ${ph != null ? tile(fmtNum(ph, 2), t('seaPh')) : ''}
     </div>
     ${cmp ? `<h3>${t('compareTitle')}</h3><ul class="b-items b-cmp">${bars.map(([label, x], i) => `
-      <li class="${tone(x)}${i ? '' : ' me'}" style="--v:${(x / barTop).toFixed(3)}"><span>${label}</span><i></i><b>${x}</b></li>`).join('')}</ul>
+      <li class="${tone(x)}${i ? '' : ' me'}" style="--v:${(x / barTop).toFixed(3)}"><span>${label}</span><i></i><b>${show2(x)}</b></li>`).join('')}</ul>
       <p class="hint">${t('cmpRank', { k: cmp.dirtier, of: cmp.of })}</p>` : ''}
     ${surveys.length > 1 || surveys[0]?.temp != null ? `<h3>${t('historyTitle')}</h3><ol class="b-history">${surveys.map(v => `
       <li class="${tone(v.litter)}" style="--v:${(v.litter / top).toFixed(3)}">
         <span>${fmtDay(v.visited_at)}<small>${isPreset(v) ? t('kind_' + (v.kind ?? 'study')) + (v.sections ? ` · ${t('nSections', { n: v.sections })}` : '') : esc(v.school)}</small></span>
-        <i></i><b>${v.litter}</b>
+        <i></i><b>${show2(v.litter)}</b>
         <small class="env">${[v.temp != null && `${fmtNum(v.temp, 1)} °C`, v.ph != null && `pH ${fmtNum(v.ph, 2)}`].filter(Boolean).join(' · ')}</small>
       </li>`).join('')}</ol>` : ''}
     ${mats.length ? `<h3>${t('materialsTitle')}</h3>

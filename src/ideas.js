@@ -13,10 +13,11 @@ const both = pair => lang === 'el' ? `<b>${pair[1]}</b><span>${pair[0]}</span>` 
 // Progress per prototype: how many cycle steps are done, and which version this is. Kept in this browser only.
 let lab = {};
 try { lab = JSON.parse(localStorage.lab ?? '{}'); } catch {}
+const opened = new Set(); // on a phone each project's details are folded: the ones a visitor unfolded
 const saveLab = () => { try { localStorage.lab = JSON.stringify(lab); } catch {} };
 
 export function renderLab() {
-  const box = $('#lab-view');
+  const box = $('#lab-view'), roomy = innerWidth > 560;
   box.innerHTML = `
     <div class="card lab-hero">
       <img src="img/lab-team.jpg" alt="">
@@ -34,12 +35,14 @@ export function renderLab() {
         <header>${both(p.name)}${s.version > 1 ? `<small>v${s.version}</small>` : ''}</header>
         <img src="img/lab-${p.id}.jpg" alt="" loading="lazy">
         <p class="does">${L(p.does)}</p>
+        <details data-id="${p.id}"${roomy || opened.has(p.id) ? ' open' : ''}><summary>${L(['Πώς το φτιάχνουμε και το δοκιμάζουμε', 'How we build and test it'])}</summary>
         <p class="hint">${L(p.make)}</p>
         <p class="hint">${L(p.test)}</p>
         <a class="btn stl" href="lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${icon('download')}${L(['Το μοντέλο 3D (STL) για Tinkercad', 'The 3D model (STL) for Tinkercad'])}</a>
         <div class="progress" role="group" aria-label="${L(['Πρόοδος', 'Progress'])}">${CYCLE.map((c, i) =>
           `<button class="${i < s.done ? 'done' : i === s.done ? 'next' : ''}" style="--c:var(--c-${c.c})" data-proto="${p.id}" data-step="${i}" aria-pressed="${i < s.done}" title="${L(c.name)}" aria-label="${L(c.name)}"><img src="img/cy-${c.id}.svg" alt=""></button>`).join('')}</div>
         ${s.done === CYCLE.length ? `<button class="btn" data-again="${p.id}">${L(['Νέα έκδοση, νέος κύκλος', 'New version, new cycle'])}</button>` : ''}
+        </details>
       </article>`;
     }).join('')}</div>
     <div class="card cycle-card">
@@ -50,6 +53,7 @@ export function renderLab() {
         <figure class="kid"><img src="img/lab-kid.jpg" alt=""><figcaption>${L(['Νέες ιδέες για πιο καθαρές θάλασσες!', 'New ideas for cleaner seas!'])}</figcaption></figure>
       </div>
     </div>`;
+  box.querySelectorAll('.proto details').forEach(d => d.ontoggle = () => opened[d.open ? 'add' : 'delete'](d.dataset.id));
   // Clicking a step marks everything up to it done; clicking the last done step undoes it.
   box.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
     const s = lab[b.dataset.proto] ??= { done: 0, version: 1 };
