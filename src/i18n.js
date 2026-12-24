@@ -135,9 +135,6 @@ const T = {
 
   // welcome + guide
   welcomeTitle: ['Καλώς ήρθατε στο BlueGuardian AI', 'Welcome to BlueGuardian AI'],
-  welcomeText: [
-    'Καταγράψτε την κατάσταση μιας παραλίας με φωτογραφίες και μετρήσεις, αφήστε την AI να αναγνωρίσει τα απορρίμματα και δείτε αν η δράση σας είχε αποτέλεσμα.',
-    'Record the state of a beach with photos and measurements, let the AI recognise the litter, and see whether your action made a difference.'],
   welcomeDemo: ['Δείτε ένα παράδειγμα', 'Show me an example'],
   welcomeEmpty: ['Ξεκινήστε με τη δική σας παραλία', 'Start with your own beach'],
   welcomePrivacy: ['Τα δεδομένα και οι φωτογραφίες σας μένουν σε αυτή τη συσκευή, εκτός αν τα κοινοποιήσετε.', 'Your data and photos stay on this device unless you share them.'],
@@ -195,7 +192,6 @@ const T = {
   mapFit: ['Όλες οι παραλίες', 'All beaches'],
   mapFull: ['Πλήρης οθόνη', 'Full screen'],
   mapMe: ['Η θέση μου', 'My location'],
-  mapLegend: ['Απορρίμματα', 'Litter'],
   mapNoCount: ['χωρίς μέτρηση', 'not counted'],
   mapPhotos: ['{n} φωτογραφίες', '{n} photos'],
   mapPhotos1: ['1 φωτογραφία', '1 photo'],
@@ -406,7 +402,6 @@ const T = {
   isChecked: ['ελεγμένη', 'checked'],
   isGuess: ['πρόβλεψη AI', 'AI prediction'],
   correct: ['Σωστή κατηγορία: {cls}', 'Correct category: {cls}'],
-  noPhotos: ['Καμία φωτογραφία.', 'No photos.'],
 
   // compare
   compareHint: ['Είχε η δράση μας μετρήσιμο αποτέλεσμα; Ορίστε τη φάση «Πριν» και «Μετά» στις καταγραφές.', 'Did our action have a measurable result? Set the stage of your visits to "Before" and "After".'],
@@ -431,7 +426,6 @@ const T = {
   beachReport: ['Αναφορά παραλίας', 'Beach report'],
   reportMade: ['Δημιουργήθηκε στις {date}', 'Made on {date}'],
   reportQr: ['Σκανάρετε για νέα καταγραφή σε αυτή την παραλία', 'Scan to record a new visit at this beach'],
-  reportPhotos: ['Φωτογραφίες πριν και μετά', 'Photos before and after'],
   reportVisits: ['Όλες οι καταγραφές', 'Every visit'],
   reportSource: ['Παραλίες αναφοράς: έρευνες απορριμμάτων EMODnet Chemistry και MIO-ECSDE & HELMEPA (2019)', 'Reference beaches: EMODnet Chemistry beach litter surveys and MIO-ECSDE & HELMEPA (2019)'],
 
@@ -467,7 +461,6 @@ const T = {
   restoreBad: ['Το αρχείο δεν είναι αντίγραφο ασφαλείας του BlueGuardian AI.', 'That file is not a BlueGuardian AI backup.'],
   demoTitle: ['Παράδειγμα', 'Example'],
   demoText: ['Μια φανταστική παραλία με πέντε καταγραφές, για να δείτε πώς λειτουργεί η εφαρμογή.', 'A fictional beach with five visits, to see how the app works.'],
-  langTitle: ['Γλώσσα', 'Language'],
   aboutTitle: ['Σχετικά', 'About'],
   aboutText: ['Το BlueGuardian AI είναι έργο της μαθητικής ομάδας BlueGuardian AI του 3ου Γυμνασίου Αργυρούπολης. Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics.',
     'BlueGuardian AI is a project by the BlueGuardian AI student team of the 3rd Junior High School of Argyroupoli. Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics.'],

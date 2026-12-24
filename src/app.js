@@ -1692,7 +1692,7 @@ function drawPins() {
     const litter = of ? Math.round(of.reduce((s, v) => s + v.litter, 0) / of.length) : b.latest?.litter;
     const pin = pinAt(comMap, [b.lat, b.lon], litter)
       .bindTooltip(`${esc(b.name)}${litter != null ? ` · ${show2(litter)}/100 m` : ''}`, { direction: 'top', offset: [0, -10], className: 'map-tip' });
-    pin.on('click', () => openBeach(b.site));
+    pin.on('click', () => { pin.getElement().blur(); openBeach(b.site); }); // else the focus comes back with the window's end, and with it the name tag
     comPins.set(b.site, pin);
     shown++;
   }

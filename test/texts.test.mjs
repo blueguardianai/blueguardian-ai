@@ -1,0 +1,35 @@
+// node test/texts.test.mjs
+// The app's texts (src/i18n.js) and the website's: nothing missing, nothing forgotten in one language.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const list = (dir, ends) => fs.readdirSync(new URL('../' + dir, import.meta.url)).filter(f => f.endsWith(ends)).map(f => dir + f);
+const source = read('src/i18n.js'), table = source.slice(source.indexOf('const T = {'), source.indexOf('\n};') + 3);
+const T = new Function(table + 'return T')();
+const pages = ['src/index.html', ...list('site/', '.html')], code = list('src/', '.js').filter(f => f !== 'src/i18n.js');
+
+// Both languages are there and fill in the same things.
+const holes = s => [...new Set(s.match(/\{\w+\}/g))].sort().join();
+for (const [key, row] of Object.entries(T)) {
+  assert.ok(row.length === 2 && row.every(s => typeof s === 'string' && s.trim()), `${key}: needs [Greek, English]`);
+  assert.equal(holes(row[0]), holes(row[1]), `${key}: the two languages fill in different things`);
+}
+
+// Every text that is asked for exists. t('stage_' + x): at least one starts like that.
+const known = key => assert.ok(key in T, `src/i18n.js has no "${key}"`);
+for (const [, key] of read('src/index.html').matchAll(/ data-t(?:-[a-z-]+)?="([^"]+)"/g)) known(key);
+const all = code.map(read).join('\n');
+for (const [, key, plus] of all.matchAll(/\bt\('(\w+)'( \+)?/g)) plus ? assert.ok(Object.keys(T).some(k => k.startsWith(key)), `src/i18n.js has nothing like "${key}…"`) : known(key);
+
+// A Latin letter inside a Greek word looks right, but a screen reader and a search stumble over it.
+const mixed = s => s.match(/[\p{Script=Greek}]+[A-Za-z]+|[A-Za-z]+[\p{Script=Greek}]+/u)?.[0];
+for (const path of ['src/i18n.js', 'src/ideas-data.js', 'src/ai/classes.json', 'src/ai/nothing.json', 'README.md', ...pages]) assert.equal(mixed(read(path)), undefined, `${path}: a word with letters of both alphabets`);
+
+// On the website every Greek text has its English one next to it.
+for (const path of pages.slice(1)) {
+  const html = read(path), n = lang => html.match(new RegExp(`<(?!html)[^>]* lang="${lang}"`, 'g'))?.length ?? 0;
+  assert.equal(n('el'), n('en'), `${path}: as many texts in Greek as in English`);
+}
+
+console.log('texts: ok');

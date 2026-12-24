@@ -17,6 +17,7 @@ A school project against beach litter. Website only: no desktop apps.
   - draws the poster's QR code,
   - cuts the AI model into parts, so an interrupted download can go on.
 - `lab3d/` holds the 3D Innovation Lab models as Sculta scripts. `node lab3d/build.mjs` renders each into `src/img/lab-<id>.jpg` (Blender) and exports `src/lab/<id>.stl`. Run it by hand after changing a model; it is not part of the website build.
+- `scripts/record.mjs` (`npm run record`) films the website's demo video from the real app, in both languages. Run it by hand after changing how the app looks. `scripts/chrome.mjs` is the headless Chrome that it and the check share.
 - `scripts/build-presets.py` rebuilds `src/preset/beaches.json`, the community map's reference beaches. Sources: EMODnet litter, NOAA OISST sea temperature, Copernicus pH.
 
 ## Rules
@@ -36,7 +37,7 @@ A school project against beach litter. Website only: no desktop apps.
 Run all three before every commit, and fix any failure:
 
 ```sh
-npm test            # the AI's prediction maths
+npm test            # the maths (AI, charts, saving) and the texts in both languages
 npm run build:web   # build dist/web
 npm run check       # headless Chrome smoke test of the built site and app
 ```

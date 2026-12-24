@@ -116,7 +116,7 @@ export async function openPresent(a, data) {
 dlg.onclose = () => {
   leave?.();
   leave = null;
-  stage.innerHTML = '';
+  setTimeout(() => dlg.open || (stage.innerHTML = ''), 300); // it fades out first
   stayAwake(false);
   navigator.keyboard?.unlock?.();
   if (document.fullscreenElement) document.exitFullscreen();

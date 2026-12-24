@@ -1,0 +1,81 @@
+// Serves dist/web and drives it in headless Chrome, without any library: for the check (smoke.mjs) and for the
+// video and the pictures (record.mjs). Set CHROME to the path of a Chrome or Chromium that is not found by itself.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import zlib from 'node:zlib';
+
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
+
+// port: the website's, debug: Chrome's. pages: { '/path': html } served next to dist/web.
+export async function start({ port, debug, flags = [], pages = {} }) {
+  const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(fs.existsSync);
+  if (!chrome) throw new Error('No Chrome or Chromium found: set CHROME to its path');
+  const origin = `http://127.0.0.1:${port}`;
+
+  // Answers like the live server: compressed, so content-length is not the size a page receives.
+  const gzipped = new Map(), gzip = file => gzipped.get(file) ?? gzipped.set(file, promisify(zlib.gzip)(fs.readFileSync(file), { level: 1 })).get(file);
+  const server = http.createServer(async (req, res) => {
+    const { pathname } = new URL(req.url, origin);
+    if (pages[pathname]) return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(pages[pathname]);
+    let file = path.join('dist/web', decodeURIComponent(pathname));
+    if (file.endsWith(path.sep)) file += 'index.html';
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return res.writeHead(404).end();
+    const type = TYPES[path.extname(file)], body = type ? await gzip(file) : fs.readFileSync(file);
+    res.writeHead(200, { 'content-type': type ?? 'application/octet-stream', 'content-length': body.length, ...(type && { 'content-encoding': 'gzip' }) }).end(body);
+  }).listen(port, '127.0.0.1');
+
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'blueguardian-'));
+  const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`,
+    ...flags, ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it
+  const stop = async () => {
+    server.close();
+    server.closeAllConnections();
+    if (browser.exitCode === null) { process.kill(-browser.pid); await new Promise(r => browser.once('exit', r)); } // Chrome writes its profile until it is gone
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {} // a leftover temp folder must not fail anything
+  };
+  for (let i = 0; ; i++) { // wait for both to answer: up to a minute and a half, a computer that just started is slow
+    try { await fetch(`http://127.0.0.1:${debug}/json/version`); await fetch(origin); break; }
+    catch {
+      if (i > 450 || browser.exitCode !== null) {
+        console.error(`Chrome ${browser.exitCode === null ? 'or the web server did not start' : `stopped with code ${browser.exitCode}`}`);
+        await stop();
+        process.exit(1);
+      }
+      await sleep(200);
+    }
+  }
+
+  // on: gets every event of the tab (method, params, send).
+  async function openTab({ width, height = 900, scale = 1, mobile = false, on }) {
+    const tab = await (await fetch(`http://127.0.0.1:${debug}/json/new?about:blank`, { method: 'PUT' })).json();
+    const ws = new WebSocket(tab.webSocketDebuggerUrl);
+    await new Promise(r => ws.addEventListener('open', r, { once: true }));
+    let id = 0;
+    const pending = new Map();
+    const send = (method, params = {}) => new Promise(r => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+    ws.addEventListener('message', e => {
+      const m = JSON.parse(e.data);
+      if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
+      else on?.(m.method, m.params, send);
+    });
+    // Runs code in the page and gives back its answer; an error in there is an error here.
+    // As if a person had pressed something: without that, Chrome lets Esc close a dialog before the page can ask.
+    const js = async expression => {
+      const { result, error } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }), wrong = result?.exceptionDetails;
+      if (error || wrong) throw new Error(error?.message ?? wrong.exception?.description ?? wrong.text);
+      return result.result?.value;
+    };
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile });
+    return { send, js, close: () => ws.close() };
+  }
+  return { origin, server, openTab, stop };
+}

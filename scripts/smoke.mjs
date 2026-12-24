@@ -5,74 +5,22 @@
 // student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs. Last, it switches the
 // server off: the app and the AI must still work. In between, every page is tried at ten widths: nothing may stick out.
 // Run after `npm run build:web`: npm run check
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
-import { promisify } from 'node:util';
-import zlib from 'node:zlib';
+import { sleep, start } from './chrome.mjs';
 
-const PORT = 8799, DEBUG = 9339, ORIGIN = `http://127.0.0.1:${PORT}`;
-const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(fs.existsSync);
-if (!chrome) throw new Error('No Chrome or Chromium found: set CHROME to its path');
-
-// Answers like the live server: compressed, so content-length is not the size a page receives.
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
-const gzipped = new Map(), gzip = file => gzipped.get(file) ?? gzipped.set(file, promisify(zlib.gzip)(fs.readFileSync(file), { level: 1 })).get(file);
-const server = http.createServer(async (req, res) => {
-  let file = path.join('dist/web', decodeURIComponent(new URL(req.url, ORIGIN).pathname));
-  if (file.endsWith('/')) file += 'index.html';
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return res.writeHead(404).end();
-  const type = TYPES[path.extname(file)], body = type ? await gzip(file) : fs.readFileSync(file);
-  res.writeHead(200, { 'content-type': type ?? 'application/octet-stream', 'content-length': body.length, ...(type && { 'content-encoding': 'gzip' }) }).end(body);
-}).listen(PORT, '127.0.0.1');
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'));
-const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${profile}`,
-  `--remote-debugging-port=${DEBUG}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const done = async code => {
-  server.close();
-  if (browser.exitCode === null) { process.kill(-browser.pid); await new Promise(r => browser.once('exit', r)); } // Chrome writes its profile until it is gone
-  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {} // a leftover temp folder must not fail the check
-  process.exit(code);
-};
-
-for (let i = 0; ; i++) { // wait for both to answer: up to a minute and a half, a computer that just started is slow
-  try { await fetch(`http://127.0.0.1:${DEBUG}/json/version`); await fetch(ORIGIN); break; }
-  catch {
-    if (i > 450 || browser.exitCode !== null) { console.error(`Chrome ${browser.exitCode === null ? 'or the web server did not start' : `stopped with code ${browser.exitCode}`}`); await done(1); }
-    await sleep(200);
-  }
-}
-
+const { origin: ORIGIN, server, openTab: newTab, stop } = await start({ port: 8799, debug: 9339, flags: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const failures = [];
 async function openTab(label, width) {
-  const tab = await (await fetch(`http://127.0.0.1:${DEBUG}/json/new?about:blank`, { method: 'PUT' })).json();
-  const ws = new WebSocket(tab.webSocketDebuggerUrl);
-  await new Promise(r => ws.addEventListener('open', r, { once: true }));
-  let id = 0;
-  const pending = new Map();
-  ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
-    if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
-    if (m.method === 'Runtime.exceptionThrown') {
-      const d = m.params.exceptionDetails, url = d.url || d.stackTrace?.callFrames?.[0]?.url || '';
-      if (!url || url.startsWith(ORIGIN)) failures.push(`${label}: ${d.exception?.description ?? d.text}`); // not third-party scripts
-    }
-  });
-  const send = (method, params = {}) => new Promise(r => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
-  // As if a person had pressed something: without that, Chrome lets Esc close a dialog before the page can ask.
-  const js = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })).result.result?.value;
+  const tab = await newTab({ width, mobile: width < 600, on: (method, { exceptionDetails: d }) => {
+    if (method !== 'Runtime.exceptionThrown') return;
+    const url = d.url || d.stackTrace?.callFrames?.[0]?.url || '';
+    if (!url || url.startsWith(ORIGIN)) failures.push(`${label}: ${d.exception?.description ?? d.text}`); // not third-party scripts
+  } });
+  const js = expression => tab.js(expression).catch(e => { failures.push(`${label}: ${e.message}, at ${expression.slice(0, 100)}`); });
   const expect = async (what, expression) => { // false is a failure; so is a text, which says more about it
-    const v = await js(expression);
+    const v = await tab.js(expression).catch(e => e.message);
     if (!v || typeof v === 'string') failures.push(`${label}: ${what}${v ? ` (${v})` : ''}`);
   };
-
-  await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
-  return { send, js, expect, close: () => ws.close() };
+  return { ...tab, js, expect };
 }
 
 async function check(page, width, steps) {
@@ -117,7 +65,6 @@ const sticksOut = `(() => {
 async function checkWidths() {
   for (const [page, lang] of [['/', 'el'], ['/en/', 'en'], ['/teachers.html', 'el'], ['/privacy.html', 'el'], ['/data.html', 'el'], ['/poster.html', 'el'], ['/app/', 'en'], ['/app/', 'el']]) {
     const { send, js, close } = await openTab(page, 1280);
-    await send('Page.enable');
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.lang = '${lang}'` });
     await send('Page.navigate', { url: ORIGIN + page });
     await sleep(1500);
@@ -304,6 +251,7 @@ await checkWidths();
 await checkSaving();
 await checkOffline();
 
-if (failures.length) { console.error(`check: ${failures.length} problem(s)\n` + failures.join('\n')); await done(1); }
+await stop();
+if (failures.length) { console.error(`check: ${failures.length} problem(s)\n` + failures.join('\n')); process.exit(1); }
 console.log('check: ok');
-await done(0);
+process.exit(0);

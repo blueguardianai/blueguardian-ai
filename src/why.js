@@ -28,7 +28,7 @@ export async function openWhy(photo, app, { onChange, onClose } = {}) {
       <div class="why-text"><p class="busy">${app.busyText()}</p></div>
     </div>`;
   body.querySelector('[data-close]').onclick = () => dlg.close();
-  dlg.onclose = () => { turn++; body.innerHTML = ''; onClose?.(); };
+  dlg.onclose = () => { turn++; setTimeout(() => dlg.open || (body.innerHTML = ''), 300); onClose?.(); }; // it fades out first
   if (!dlg.open) dlg.showModal();
   try {
     if (!photo.emb) await app.analyze(photo);
