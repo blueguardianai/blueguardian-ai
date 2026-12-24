@@ -21,6 +21,12 @@ for (const f of ['ort.wasm.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd
   cp(`node_modules/onnxruntime-web/dist/${f}`, `app/vendor/ort/${f}`);
 cp('models/vision-web.onnx', 'app/models/vision-web.onnx');
 
+// The app must know how big the model really is (see fetchModel).
+const platform = path.join(out, 'app/platform-web.js'), sizeLine = 'const MODEL_BYTES = 0;';
+const platformJs = fs.readFileSync(platform, 'utf8');
+if (!platformJs.includes(sizeLine)) throw new Error('platform-web.js: no place for the model size');
+fs.writeFileSync(platform, platformJs.replace(sizeLine, `const MODEL_BYTES = ${fs.statSync(path.join(out, 'app/models/vision-web.onnx')).size};`));
+
 // src/index.html points at node_modules for local dev; the website loads the copies above.
 const page = path.join(out, 'app/index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8')

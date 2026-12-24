@@ -23,19 +23,20 @@ if (!window.api) {
   const progress = fraction => dispatchEvent(new CustomEvent('ai-progress', { detail: fraction }));
 
   // The model is ~90 MB: download once with progress, then sw.js keeps it for offline use.
+  // A server may send it compressed: content-length is then not the size of what arrives, so the build writes the real size here.
+  const MODEL_BYTES = 0;
   async function fetchModel() {
     const res = await fetch('models/vision-web.onnx');
     if (!res.ok) throw new Error('model download failed: ' + res.status);
-    const total = +res.headers.get('content-length');
-    if (!total || !res.body) return res.arrayBuffer();
-    const buf = new Uint8Array(total);
+    const buf = new Uint8Array(MODEL_BYTES);
     let got = 0;
     for (const reader = res.body.getReader(); ;) {
       const { done, value } = await reader.read();
       if (done) break;
       buf.set(value, got);
-      progress((got += value.length) / total);
+      progress((got += value.length) / MODEL_BYTES);
     }
+    if (got !== MODEL_BYTES) throw new Error('model download incomplete');
     return buf;
   }
 

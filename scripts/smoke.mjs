@@ -1,23 +1,36 @@
 // Pre-deploy check: serves dist/web, opens the website and the app in headless Chrome (desktop and phone width)
-// and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, or a beach sheet does not open.
-// Then it tries to lose a student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs.
+// and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, a beach sheet does not open,
+// or the AI does not answer on the example photos. Then it tries to lose a student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs.
 // Run after `npm run build:web`: npm run check
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import zlib from 'node:zlib';
 
 const PORT = 8799, DEBUG = 9339, ORIGIN = `http://127.0.0.1:${PORT}`;
 const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(fs.existsSync);
 if (!chrome) throw new Error('No Chrome or Chromium found: set CHROME to its path');
 
-const server = spawn('python3', ['-m', 'http.server', PORT, '-b', '127.0.0.1', '-d', 'dist/web'], { stdio: 'ignore' });
+// Answers like the live server: compressed, so content-length is not the size a page receives.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
+const gzipped = new Map(), gzip = file => gzipped.get(file) ?? gzipped.set(file, promisify(zlib.gzip)(fs.readFileSync(file), { level: 1 })).get(file);
+const server = http.createServer(async (req, res) => {
+  let file = path.join('dist/web', decodeURIComponent(new URL(req.url, ORIGIN).pathname));
+  if (file.endsWith('/')) file += 'index.html';
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return res.writeHead(404).end();
+  const type = TYPES[path.extname(file)], body = type ? await gzip(file) : fs.readFileSync(file);
+  res.writeHead(200, { 'content-type': type ?? 'application/octet-stream', 'content-length': body.length, ...(type && { 'content-encoding': 'gzip' }) }).end(body);
+}).listen(PORT, '127.0.0.1');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'));
 const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${profile}`,
   `--remote-debugging-port=${DEBUG}`, ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const done = async code => {
-  server.kill();
+  server.close();
   if (browser.exitCode === null) { process.kill(-browser.pid); await new Promise(r => browser.once('exit', r)); } // Chrome writes its profile until it is gone
   try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {} // a leftover temp folder must not fail the check
   process.exit(code);
@@ -105,6 +118,14 @@ await check('/privacy.html', 390, []);
 const app = [
   [null, "document.querySelector('#welcome-demo')?.click()", 4000],
   // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
+  [null, "document.querySelector('.tab[data-tab=ai]').click()", 500],
+  ['the AI did not read the example photos', `new Promise(async done => {
+    for (let i = 0; i < 240 && !document.querySelector('.err'); i++) { // up to 2 minutes, or until it reports an error
+      if (document.querySelectorAll('#ai-grid .verdict').length >= 8) return done(true);
+      await new Promise(r => setTimeout(r, 500));
+    }
+    done(false);
+  })`, 0],
   ['the tour did not start after the intro', "!document.querySelector('#welcome-demo') || document.querySelector('#tour').open", 0],
   [null, "document.querySelector('#welcome-demo') && document.querySelector('#tour-next').click()", 500],
   ['the tour did not move on', "!document.querySelector('#welcome-demo') || document.querySelector('#tour-card .kicker').textContent.startsWith('2')", 0],
