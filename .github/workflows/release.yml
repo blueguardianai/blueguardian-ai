@@ -27,5 +27,6 @@ jobs:
       - run: npm run check # headless Chrome: no errors, no sideways scroll, app tabs and community list render
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist/web }
+      - run: sleep 15 # GitHub needs a moment to list what was just uploaded; a release once failed without it
       - id: deploy
         uses: actions/deploy-pages@v4
