@@ -6,8 +6,22 @@
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const n1 = n => Math.round(n * 10) / 10;
 const text = (x, y, s, cls = '', anchor = 'middle') => `<text x="${n1(x)}" y="${n1(y)}" text-anchor="${anchor}"${cls && ` class="${cls}"`}>${esc(s)}</text>`;
-const wide = (s, px = 7.6) => String(s).length * px; // about how wide a text is at 12px, rather too much than too little
-const cut = (s, px) => (wide(s) <= px ? s : `${String(s).slice(0, Math.max(1, Math.floor(px / 7.6) - 1)).trimEnd()}…`);
+// How wide a text is in the page's own font: a phone, a Mac and a PC each have theirs. `strong`: the larger numbers (.value).
+// Digits count as zeros, because style.css gives them all the same width. Without a page (the tests): about.
+const pen = globalThis.document?.createElement('canvas').getContext('2d');
+let family;
+const wide = (s, strong) => {
+  if (!pen) return String(s).length * (strong ? 8.4 : 7.6);
+  pen.font = `${strong ? '700 13px' : '600 12px'} ${family ??= getComputedStyle(document.body).fontFamily}`;
+  return pen.measureText(String(s).replace(/\d/g, '0')).width;
+};
+const widest = (list, strong) => Math.max(0, ...list.map(s => wide(s, strong)));
+const cut = (s, px) => {
+  let n = s.length;
+  if (wide(s, true) <= px) return s;
+  while (n > 1 && wide(`${s.slice(0, n)}…`, true) > px) n--;
+  return `${s.slice(0, n).trimEnd()}…`;
+};
 const open = (kind, w, h, say) => `<svg class="ch ch-${kind}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(say)}">`;
 const sayAll = (name, points) => `${name}. ${points.filter(p => p.value != null).map(p => p.say).join(', ')}`;
 
@@ -30,13 +44,14 @@ export function fitting(xs, gap) {
 // through the chart (the day of the action); one with neither is left out. limit: { value, labels: [name, number] }.
 export function columns(points, { width, height = 200, limit, format = String, name = '' }) {
   points = points.filter(p => p.value != null || p.mark);
-  const values = points.map(p => p.value ?? 0), top = 22, bottom = height - 36, right = width - (limit ? 58 : 4);
-  const labelled = right / points.length >= Math.max(...values.map(v => wide(format(v)))) + 6; // a number on every column needs no axis
+  const values = points.map(p => p.value ?? 0), top = 22, bottom = height - 36, right = width - (limit ? widest(limit.labels) + 10 : 4);
+  const labelled = right / points.length >= widest(values.map(format), true) + 4; // a number on every column needs no axis
   const max = Math.max(...values, limit?.value ?? 0, 1), axis = labelled ? [] : ticks(0, max, 4);
-  const left = labelled ? 0 : wide(format(axis.at(-1))) + 8, slot = (right - left) / points.length, bar = Math.min(28, slot * .62);
+  const left = labelled ? 0 : Math.ceil(widest(axis.map(format)) + 8), slot = (right - left) / points.length, bar = Math.min(28, slot * .62);
   const y = v => bottom - v / max * (bottom - top), x = i => left + slot * (i + .5), last = points.length - 1, best = values.indexOf(Math.max(...values));
-  const clash = last !== best && x(last) - x(best) < 44 && Math.abs(y(values[last]) - y(values[best])) < 16; // two numbers in one place
-  const numbered = i => labelled || i === last || (i === best && !clash), days = points.map((_, i) => Math.max(x(i), 22)); // the first date stays inside
+  const clash = last !== best && x(last) - x(best) < widest(values.map(format), true) + 4 && Math.abs(y(values[last]) - y(values[best])) < 16; // two numbers in one place
+  const numbered = i => labelled || i === last || (i === best && !clash), half = widest(points.flatMap(p => p.labels)) / 2;
+  const days = points.map((_, i) => Math.min(Math.max(x(i), half), width - half)); // the first and the last date stay inside
   const col = (v, cx) => {
     const h = bottom - y(v), r = Math.min(4, h, bar / 2), x0 = n1(cx - bar / 2), x1 = n1(cx + bar / 2), y0 = n1(y(v));
     return h < .5 ? '' : `<path class="mark" d="M${x0} ${bottom}V${n1(y0 + r)}Q${x0} ${y0} ${n1(x0 + r)} ${y0}H${n1(x1 - r)}Q${x1} ${y0} ${x1} ${n1(y0 + r)}V${bottom}Z"/>`;
@@ -46,8 +61,8 @@ export function columns(points, { width, height = 200, limit, format = String, n
     + `<path class="base" d="M${left} ${bottom}H${n1(right)}"/>`
     + (limit ? `<path class="limit" d="M${left} ${n1(y(limit.value))}H${n1(right)}"/>${limit.labels.map((s, i) => text(right + 6, Math.min(y(limit.value), bottom - 13) + 4 + (i - (limit.labels.length - 1) / 2) * 14, s, i ? 'strong' : '', 'start')).join('')}` : '')
     + points.map((p, i) => `<g class="pt" data-i="${i}" style="--i:${i}">${p.mark ? `<path class="event" d="M${n1(x(i))} ${top - 8}V${bottom}"/><circle class="event" cx="${n1(x(i))}" cy="${top - 8}" r="4"/>` : col(p.value, x(i))}${
-      !p.mark && numbered(i) ? text(Math.min(x(i), right + 4 - wide(format(p.value), 8.4) / 2), y(p.value) - 6, format(p.value), 'value') : ''}</g>`).join('')
-    + fitting(days, 46).map(i => points[i].labels.map((s, l) => s && text(days[i], bottom + 16 + l * 14, s, l && points[i].stage ? 'strong' : '')).join('')).join('')
+      !p.mark && numbered(i) ? text(Math.min(x(i), right + 4 - wide(format(p.value), true) / 2), y(p.value) - 6, format(p.value), 'value') : ''}</g>`).join('')
+    + fitting(days, 2 * half + 6).map(i => points[i].labels.map((s, l) => s && text(days[i], bottom + 16 + l * 14, s, l && points[i].stage ? 'strong' : '')).join('')).join('')
     + '</svg>';
 }
 
@@ -58,7 +73,8 @@ export function line(points, { width, height = 132, band, format = String, name 
   let lo = Math.min(...values, band?.from ?? Infinity), hi = Math.max(...values, band?.to ?? -Infinity);
   const room = Math.max((hi - lo) * .12, .05);
   [lo, hi] = [lo - room, hi + room];
-  const axis = band ? [band.from, band.to] : ticks(lo, hi, 3), left = Math.max(...axis.map(v => wide(format(v)))) + 8, right = width - wide(format(points.at(-1)?.value ?? '')) - 12;
+  const axis = band ? [band.from, band.to] : ticks(lo, hi, 3), half = widest(points.map(p => p.label)) / 2;
+  const left = Math.ceil(Math.max(widest(axis.map(format)) + 8, half - 6)), right = width - Math.max(wide(format(points.at(-1)?.value ?? ''), true) + 12, half - 6);
   const y = v => bottom - (v - lo) / (hi - lo) * (bottom - top), t0 = points[0]?.at, span = points.at(-1)?.at - t0;
   const x = p => (span ? left + 6 + (p.at - t0) / span * (right - left - 12) : (left + right) / 2), xs = points.map(x), last = points.length - 1;
   return open('line', width, height, sayAll(name, points) + (band ? `. ${band.label}` : ''))
@@ -67,7 +83,7 @@ export function line(points, { width, height = 132, band, format = String, name 
     + `<path class="path" d="M${points.map((p, i) => `${n1(xs[i])} ${n1(y(p.value))}`).join('L')}"/>`
     + points.map((p, i) => `<g class="pt" data-i="${i}"><circle class="mark" cx="${n1(xs[i])}" cy="${n1(y(p.value))}" r="4.5"/></g>`).join('')
     + (points.length ? text(xs[last] + 10, y(points[last].value) + 4, format(points[last].value), 'value', 'start') : '')
-    + fitting(xs, 48).map(i => text(xs[i], bottom + 17, points[i].label)).join('')
+    + fitting(xs, 2 * half + 6).map(i => text(xs[i], bottom + 17, points[i].label)).join('')
     + '</svg>';
 }
 
@@ -81,27 +97,29 @@ export function strip(values, own, { width, height = 112, limit, format = String
     piles.set(slot, up + 1);
     return [slot * step, bottom - r - 2 - up * step, v];
   });
-  const at = x(own.value), side = at > width * .62 ? 'end' : at < width * .38 ? 'start' : 'middle', under = own.value < limit?.value;
+  const at = x(own.value), side = at > width * .62 ? 'end' : at < width * .38 ? 'start' : 'middle';
+  const after = limit && (own.value < limit.value || x(limit.value) - 5 < wide(limit.labels.join(' '))); // on the side with room
   const room = side === 'end' ? at : side === 'start' ? width - at : 2 * Math.min(at, width - at), count = `: ${format(own.value)}`;
   return open('strip', width, height, `${name}. ${own.label}: ${format(own.value)}${limit ? `. ${limit.labels.join(' ')}` : ''}`)
     + dots.map(([cx, cy, v]) => `<circle class="mark${v < own.value ? ' less' : ''}" cx="${n1(cx)}" cy="${n1(cy)}" r="${n1(r)}"/>`).join('')
     + `<path class="base" d="M${left} ${bottom}H${right}"/>`
     + [1, 10, 100, 1000, 10000].filter(v => v <= max).map(v => text(x(v), height - 5, v === 1 && own.value < 1 ? '0' : format(v), '', v === 1 ? 'start' : 'middle')).join('')
-    + (limit ? `<path class="limit" d="M${n1(x(limit.value))} 34V${bottom}"/>${text(x(limit.value) + (under ? 5 : -5), 44, limit.labels.join(' '), '', under ? 'start' : 'end')}` : '')
-    + `<path class="own" d="M${n1(at)} 20V${bottom}"/><circle class="own" cx="${n1(at)}" cy="${bottom}" r="${n1(r + 2.5)}"/>${text(at, 14, cut(own.label, room - wide(count)) + count, 'value', side)}</svg>`;
+    + (limit ? `<path class="limit" d="M${n1(x(limit.value))} 34V${bottom}"/>${text(x(limit.value) + (after ? 5 : -5), 44, limit.labels.join(' '), '', after ? 'start' : 'end')}` : '')
+    + `<path class="own" d="M${n1(at)} 20V${bottom}"/><circle class="own" cx="${n1(at)}" cy="${bottom}" r="${n1(r + 2.5)}"/>${text(at, 14, cut(own.label, room - wide(count, true) - 4) + count, 'value', side)}</svg>`;
 }
 
 // Before and after for several things, one row each: { name, a, b }. The line is what changed. On a phone the name stands above it.
 export function dumbbell(rows, { width, format = String, name = '', legend, row = 26 }) {
-  const names = Math.max(...rows.map(r => wide(r.name, 6.8))) + 14, above = names > width * .36, left = above ? 0 : names, right = width - 78;
+  const names = widest(rows.map(r => r.name)) + 10, above = names > width * .36, left = above ? 0 : names, says = r => `${format(r.a)} → ${format(r.b)}`;
+  const right = width - widest(rows.map(says), true) - 10;
   if (above) row = 40;
   const top = 24, height = top + rows.length * row;
   const max = Math.max(...rows.flatMap(r => [r.a, r.b]), 1), x = v => left + 6 + v / max * (right - left - 12);
-  return open('dumbbell', width, height, `${name}. ${rows.map(r => `${r.name}: ${format(r.a)} → ${format(r.b)}`).join(', ')}`)
-    + `<circle class="a" cx="${n1(left + 6)}" cy="8" r="5"/>${text(left + 16, 12, legend[0], '', 'start')}<circle class="b" cx="${n1(left + 34 + wide(legend[0], 6.5))}" cy="8" r="5"/>${text(left + 44 + wide(legend[0], 6.5), 12, legend[1], '', 'start')}`
+  return open('dumbbell', width, height, `${name}. ${rows.map(r => `${r.name}: ${says(r)}`).join(', ')}`)
+    + `<circle class="a" cx="${n1(left + 6)}" cy="8" r="5"/>${text(left + 16, 12, legend[0], '', 'start')}<circle class="b" cx="${n1(left + 34 + wide(legend[0]))}" cy="8" r="5"/>${text(left + 44 + wide(legend[0]), 12, legend[1], '', 'start')}`
     + rows.map((r, i) => {
       const y = top + row * (i + (above ? .7 : .5));
-      return `<g class="pt">${above ? text(6, y - 12, r.name, 'name', 'start') : text(left - 8, y + 4, r.name, 'name', 'end')}<path class="grid" d="M${n1(left)} ${y}H${n1(right)}"/><path class="gap${r.b > r.a ? ' up' : ''}" d="M${n1(x(r.a))} ${y}H${n1(x(r.b))}"/><circle class="a" cx="${n1(x(r.a))}" cy="${y}" r="5"/><circle class="b" cx="${n1(x(r.b))}" cy="${y}" r="5"/>${text(width, y + 4, `${format(r.a)} → ${format(r.b)}`, 'value', 'end')}</g>`;
+      return `<g class="pt">${above ? text(6, y - 12, r.name, 'name', 'start') : text(left - 8, y + 4, r.name, 'name', 'end')}<path class="grid" d="M${n1(left)} ${y}H${n1(right)}"/><path class="gap${r.b > r.a ? ' up' : ''}" d="M${n1(x(r.a))} ${y}H${n1(x(r.b))}"/><circle class="a" cx="${n1(x(r.a))}" cy="${y}" r="5"/><circle class="b" cx="${n1(x(r.b))}" cy="${y}" r="5"/>${text(width, y + 4, says(r), 'value', 'end')}</g>`;
     }).join('') + '</svg>';
 }
 
