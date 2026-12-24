@@ -62,11 +62,16 @@ assert.equal(scorer.score(photos[1].emb).near.key, 'p1');
 
 // The numbers the website ships belong to the descriptions as they are now, and every description has both languages.
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-const classes = JSON.parse(read('../src/ai/classes.json')), TEXT = JSON.parse(read('../src/ai/text-embeds-web.json')), prepare = read('../scripts/prepare-model.mjs');
+const classes = JSON.parse(read('../src/ai/classes.json')), nothing = JSON.parse(read('../src/ai/nothing.json')), TEXT = JSON.parse(read('../src/ai/text-embeds-web.json')), prepare = read('../scripts/prepare-model.mjs');
 const lists = prepare.slice(prepare.indexOf('const photo ='), prepare.indexOf('const file ='));
-const texts = new Function('classes', lists + 'return texts;')(classes);
+const texts = new Function('classes', 'other', lists + 'return texts;')(classes, nothing);
 assert.equal(TEXT.made, createHash('sha1').update(JSON.stringify(texts)).digest('hex'), 'a description changed: npm run prepare-model');
 assert.deepEqual(TEXT.classes.map(c => c.length), classes.map(c => c.prompts.length));
-for (const c of classes) for (const [en, el] of c.prompts) assert.ok(/^[a-z ,]+$/.test(en) && /[α-ω]/.test(el), `${en} / ${el}`);
+for (const [en, el] of [...classes.flatMap(c => c.prompts), ...nothing]) assert.ok(/^[a-z ,]+$/.test(en) && /[α-ω]/.test(el), `${en} / ${el}`);
 for (const e of [...TEXT.classes.flat(), ...TEXT.nothing, ...TEXT.person, ...TEXT.scene]) assert.ok(e.length === 512 && Math.abs(Math.hypot(...e) - 1) < 0.01);
+// The accuracy the app shows was measured with these very descriptions.
+const measured = JSON.parse(read('../src/ai/measured.json'));
+assert.equal(measured.made, TEXT.made, 'the descriptions changed: run npm run measure-ai');
+assert.equal(measured.table.flat().reduce((a, b) => a + b), measured.all.photos);
+assert.equal(measured.table.reduce((n, row, k) => n + row[k], 0), measured.all.right);
 console.log('predict: ok');

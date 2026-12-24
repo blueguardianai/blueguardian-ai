@@ -4,6 +4,8 @@ import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { renderQuiz } from './quiz.js';
+import { openWhy } from './why.js';
+import { openLive, canLive } from './live.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
@@ -20,8 +22,8 @@ addEventListener('appinstalled', () => { installPrompt = null; document.querySel
 await api.ready; // website: wait for the service worker that serves the photos
 translate();
 
-const CLASSES = await (await fetch('./ai/classes.json')).json();
-const TEXT = await (await fetch(api.textEmbeds)).json();
+const json = async url => (await fetch(url)).json();
+const [CLASSES, NOTHING, MEASURED, TEXT] = await Promise.all([json('./ai/classes.json'), json('./ai/nothing.json'), json('./ai/measured.json'), json(api.textEmbeds)]);
 const scorer = Object.assign(new Scorer(TEXT.classes), { stale: true });
 const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB';
 const DAY = 864e5;
@@ -96,7 +98,7 @@ async function write() {
   [base, rev] = [now, next];
   localStorage.removeItem('unsaved');
   tabs?.postMessage(rev);
-  if (merged) { scorer.stale = true; render(); }
+  if (merged) { scorer.stale = true; $('#why').close(); render(); } // its photo may be a stale copy now
 }
 // Another tab saved, or this one was asleep and may have missed it.
 async function catchUp() {
@@ -106,6 +108,7 @@ async function catchUp() {
   db.observations = mergeVisits(base, db.observations, there.observations);
   [base, rev] = [snapshot(there.observations), there.rev ?? 0];
   scorer.stale = true;
+  $('#why').close();
   render();
 }
 if (tabs) tabs.onmessage = catchUp;
@@ -152,41 +155,59 @@ addEventListener('ai-progress', e => {
   document.querySelectorAll('.busy').forEach(el => { el.textContent = busyText(); });
 });
 
+// What the live camera (live.js) and "What the AI sees" (why.js) need from here.
+const ai = {
+  CLASSES, TEXT, NOTHING, icon, cname, percents, classify, isOther, analyze, busyText, barsHtml, wireBars,
+  toast: (...args) => toast(...args),
+  aiProblem: e => aiProblem(e),
+  url: photo => photo.src ?? api.photoUrl(photo.file),
+  checkedPhoto: file => db.observations.flatMap(o => o.photos).find(p => p.file === file),
+  checked: () => { learn(); return [...scorer.examples].map(([key, x]) => ({ key, ...x })); },
+  keep: photos => { if (!draft) openObs(null); addFiles(photos); }, // into the open visit, or a new one
+};
+
 // ---------- photo cards ----------
 
+// One row per category: how sure the AI is, and the button that corrects it. Pressing it again undoes that.
 let fresh; // the photo whose label was just clicked: only its check icon animates in
+function barsHtml(photo, probs) {
+  const pct = percents(probs);
+  return CLASSES.map((c, i) => {
+    const on = photo.label === c.id;
+    return `
+    <button type="button" class="bar ${on ? 'active' : ''} ${on && photo === fresh ? 'fresh' : ''}" data-k="${c.id}"
+            style="--c:${c.color};--w:${pct[i]}%" title="${t('correct', { cls: cname(c) })}" aria-pressed="${on}">
+      ${on ? icon('check') : '<i class="dot"></i>'}<span>${cname(c)}</span>
+      <i class="track"><i></i></i><b>${pct[i]}%</b></button>`;
+  }).join('');
+}
+function wireBars(box, photo, onChange) {
+  box.querySelectorAll('.bar').forEach(b => b.onclick = () => {
+    photo.label = photo.label === b.dataset.k ? null : b.dataset.k;
+    fresh = photo;
+    onChange?.();
+    fresh = null;
+  });
+}
 function photoCard(photo, { onChange, onRemove } = {}) {
   const el = document.createElement('div');
   el.className = 'photo';
   const render = () => {
     const r = classify(photo);
-    // Each probability row is also the correction button: click the right class, click again to undo.
-    const pct = r && percents(r.probs);
-    const rows = r
-      ? CLASSES.map((c, i) => {
-          const on = photo.label === c.id;
-          return `
-          <button type="button" class="bar ${on ? 'active' : ''} ${on && photo === fresh ? 'fresh' : ''}" data-k="${c.id}"
-                  style="--c:${c.color};--w:${pct[i]}%" title="${t('correct', { cls: cname(c) })}" aria-pressed="${on}">
-            ${on ? icon('check') : '<i class="dot"></i>'}<span>${cname(c)}</span>
-            <i class="track"><i></i></i><b>${pct[i]}%</b></button>`;
-        }).join('')
+    const rows = r ? barsHtml(photo, r.probs)
       : errors.has(photo) ? `<p class="err">${esc(errors.get(photo))}</p>` : `<p class="busy">${busyText()}</p>`;
     const retry = errors.has(photo) && !r ? `<button type="button" class="btn retry">${icon('refresh')}${t('again')}</button>` : '';
     const none = r && photo.src && isOther(photo.emb);
     const top = none ? { color: 'var(--muted)', el: t('somethingElse'), en: t('somethingElse') } : r && CLASSES.find(c => c.id === r.final);
     el.innerHTML = `
-      <img src="${photo.src ?? api.photoUrl(photo.file)}" loading="lazy" decoding="async" alt="">
+      <img src="${ai.url(photo)}" loading="lazy" decoding="async" alt="">
+      ${r ? `<button type="button" class="why-btn" title="${t('seeTitle')}">${icon('eye')}${t('seeOpen')}</button>` : ''}
       ${onRemove ? `<button type="button" class="x" title="${t('remove')}" aria-label="${t('remove')}">${icon('x')}</button>` : ''}
       ${top ? `<div class="verdict" style="--c:${top.color}"><i class="dot"></i><b>${cname(top)}</b>
-                 <small>${t(photo.label ? 'isChecked' : 'isGuess')}</small></div>` : ''}
+                 <small class="by" title="${t(photo.label ? 'isChecked' : 'isGuess')}">${photo.label ? icon('check') : 'AI'}</small></div>` : ''}
       ${none ? `<p class="hint">${t('somethingElseHint')}</p>` : `<div class="bars"${onChange ? '' : ' inert'}>${rows}</div>${retry}`}`; // no onChange: read-only (quick check)
-    el.querySelectorAll('.bar').forEach(b => b.onclick = () => {
-      photo.label = photo.label === b.dataset.k ? null : b.dataset.k;
-      fresh = photo;
-      onChange?.();
-      fresh = null;
-    });
+    wireBars(el, photo, onChange);
+    el.querySelector('.why-btn')?.addEventListener('click', () => openWhy(photo, ai, { onChange }));
     el.querySelector('.x')?.addEventListener('click', () => onRemove(photo));
     el.querySelector('.retry')?.addEventListener('click', async () => { errors.delete(photo); render(); await analyzeAll([photo], () => render()); });
   };
@@ -200,6 +221,7 @@ const aiProblem = e => t(/fetch|download/i.test(e.message) ? 'aiNoNet' : 'aiErro
 async function analyzeAll(photos, rerender) {
   for (const p of photos.filter(p => !p.emb && !busy.has(p) && !errors.has(p))) {
     busy.add(p);
+    while ($('#live').open) await new Promise(r => setTimeout(r, 500)); // the live camera needs the AI for itself
     try { await analyze(p); save(); }
     catch (e) { errors.set(p, aiProblem(e)); }
     busy.delete(p);
@@ -1125,6 +1147,8 @@ dlg.ondragleave = () => dlg.classList.remove('dragging');
 dlg.ondrop = e => { e.preventDefault(); dlg.classList.remove('dragging'); addFiles([...e.dataTransfer.files]); };
 
 $('#new-obs').onclick = () => openObs(null);
+$('#live-open').hidden = $('#obs-live').hidden = !canLive;
+$('#live-open').onclick = $('#obs-live').onclick = () => openLive(ai);
 
 function readForm() {
   const { items: _, ...rest } = draft, items = tallyItems();
@@ -1245,15 +1269,10 @@ quick.ondrop = e => { e.preventDefault(); quick.classList.remove('dragging'); qu
 function renderAi() {
   const photos = allPhotos();
   const verified = photos.filter(p => p.label && p.emb);
-  // Leave-one-out: would the AI have got each verified photo right without seeing it?
-  const agree = verified.filter(p => classify(p.ref).ai === p.label).length;
-  $('#ai-tiles').innerHTML =
-    tile(photos.length, t('photos')) +
-    tile(`${verified.length}<small> / ${photos.length}</small>`, t('checked')) +
-    tile(verified.length ? Math.round((agree / verified.length) * 100) + '%' : '—', t('agreement'));
-  $('#ai-legend').innerHTML = t('examples') + CLASSES.map(c =>
-    `<span style="--c:${c.color}"><i class="dot"></i>${cname(c)} <b>${verified.filter(p => p.label === c.id).length}</b></span>`).join('');
-  $('#ai-legend').hidden = $('#ai-filter').hidden = !photos.length;
+  renderHow(verified);
+  for (const [f, n] of [['todo', photos.filter(p => !p.label).length], ['verified', verified.length], ['all', photos.length]])
+    $(`#ai-filter [data-filter=${f}] small`).textContent = n;
+  $('#ai-filter').hidden = !photos.length;
   placeKnob($('#ai-filter'));
 
   let shown = photos;
@@ -1274,6 +1293,29 @@ function renderAi() {
   } else if (!shown.length) grid.innerHTML = emptyState(t(filter === 'todo' ? 'allChecked' : 'noneChecked'));
   // Photos added before the model was available get analysed now.
   analyzeAll(photos.map(p => p.ref), renderAi);
+}
+
+// How good the AI is: on public photos (measured once, scripts/measure-ai.mjs) and on the photos this class checked,
+// where every photo is judged without its own label: once with nothing learned, once with all the other checks.
+const ENOUGH = 5; // fewer checked photos say nothing yet
+function renderHow(verified) {
+  const share = (n, of) => `${Math.round((n / of) * 100)}%`, { all, unseen, table } = MEASURED;
+  const before = verified.filter(p => CLASSES[predict(p.emb, TEXT.classes).k].id === p.label).length;
+  const after = verified.filter(p => classify(p.ref).ai === p.label).length;
+  const how = (value, label, note) => `<div class="tile"><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
+  $('#ai-tiles').innerHTML =
+    how(share(all.right, all.photos), t('tileRight'), t('tileOf', { n: all.photos })) +
+    how(share(all.litter, all.photos), t('tileLitter'), t('tileOf', { n: all.photos })) +
+    (verified.length < ENOUGH ? how(`${verified.length}<small> / ${ENOUGH}</small>`, t('tileYours'), t('tileFew', { n: ENOUGH - verified.length }))
+      : how(`<span class="from-to">${share(before, verified.length)}${icon('arrow')}<em class="${after > before ? 'good' : ''}">${share(after, verified.length)}</em></span>`, t('tileYours'), t('tileLearned')));
+  const steps = [['eye', 'how1'], ['compare', 'how2'], ['bulb', 'how3']], prompts = CLASSES.map(c => c.prompts.length);
+  $('#ai-how > div').innerHTML = `
+    <ol class="how-steps">${steps.map(([ic, key]) => `<li>${icon(ic)}<div><b>${t(key)}</b><p>${t(key + 'Text', { n: prompts.reduce((a, b) => a + b), each: prompts[0] })}</p></div></li>`).join('')}</ol>
+    <h3>${t('howTable', { n: all.photos })}</h3>
+    <div class="how-facts"><table class="how-table"><thead><tr><td></td>${CLASSES.map(c => `<th scope="col" style="--c:${c.color}"><i class="dot"></i><span>${cname(c)}</span></th>`).join('')}</tr></thead>
+      <tbody>${table.map((row, k) => `<tr><th scope="row" style="--c:${CLASSES[k].color}"><i class="dot"></i><span>${cname(CLASSES[k])}</span></th>${row.map((n, j) => `
+        <td class="${j === k ? 'right' : ''}" style="--c:${CLASSES[j].color};--v:${(n / row.reduce((a, b) => a + b)).toFixed(3)}">${n}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div><p class="hint">${t('howTableHint')}</p><p class="hint">${t('howSource', { n: unseen.photos, right: unseen.right })}</p></div></div>`;
 }
 
 // ---------- solutions: 3D lab + game (ideas.js) ----------

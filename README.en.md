@@ -23,13 +23,15 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 |---|---|
 | **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. |
 | **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. |
+| **Live camera** | Point the camera at something and the AI says what it sees, several times a second, on the device itself. If it is wrong, press the right category and it learns on the spot. |
+| **Why?** | For every photo the AI shows at which spots it sees litter, and which descriptions the photo fits. |
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |
 | **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. |
 | **Dashboard** | A high-resolution satellite map, charts per beach, and findings in plain language. |
 | **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. |
 | **Save Symphonia Bay** | A strategy game for the classroom: four roles, few resources and 16 event cards. Three sizes (Mini 5, Classic 8, Big 12 rounds) and three difficulty levels. Data helps, but people decide. |
 | **Community** | If you want, you share a visit under your school's name. Every shared visit appears on one common map. |
-| **PDF report** | A printable report per beach, with charts, findings, before/after and a QR code that opens a new visit there. Litter counts are compared with 8 Greek beaches from the MIO-ECSDE & HELMEPA survey (2018). |
+| **PDF report** | A printable report per beach, with charts, findings, before/after and a QR code that opens a new visit there. Litter counts are compared with 65 Greek beaches from the EMODnet and MIO-ECSDE & HELMEPA surveys. |
 | **Open data** | Export every visit to CSV, and back everything up to one file. |
 
 ### On your phone
@@ -72,7 +74,7 @@ In later predictions, photos that look like the example lean towards its categor
 
 **How often is it right?** On 405 public photos ([Open Images](https://storage.googleapis.com/openimages/web/index.html)) it finds the right category for 372 (92%), and for 396 (98%) whether there is litter or not.
 Every photo was sorted by eye before the AI answered. 60 of them were not used at all while the descriptions were being written: on those it was right 56 times.
-`npm run measure-ai` repeats the measurement.
+`npm run measure-ai` repeats the measurement, and the app shows the result on its AI page.
 
 | The photo shows | Right | Otherwise the AI said |
 |---|---|---|

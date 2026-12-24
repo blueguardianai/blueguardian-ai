@@ -4,8 +4,8 @@
 // On top comes what the students checked (after Tip-Adapter, Zhang et al. 2022): the most similar checked photo
 // of each category pulls toward its label, at once, no retraining needed.
 
-// Fitted on 405 public photos (scripts/measure-ai.mjs). Only the most similar photo counts, not the sum of all:
-// with the sum, a class that had checked 40 plastic photos and few others made the AI call everything plastic.
+// ALPHA and BETA were chosen on 257 of the photos in scripts/measure-ai.json. Only the most similar photo counts, not the
+// sum of all: with the sum, a class that had checked 40 plastic photos and few others took the AI from 92% right to 77%.
 const SCALE = 100; // CLIP's own
 const ALPHA = 15; // how much a checked photo can move the score of one that looks the same
 const BETA = 15; // how fast its influence falls off as they look less alike

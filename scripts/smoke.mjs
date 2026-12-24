@@ -1,6 +1,7 @@
 // Pre-deploy check: serves dist/web, opens the website and the app in headless Chrome (desktop and phone width)
 // and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, a beach sheet does not open,
-// or the AI does not answer on the example photos. Then it tries to lose a student's work: Esc in a half-filled form,
+// or the AI does not answer on the example photos, cannot say where the litter is, or does not learn from the live camera
+// (Chrome plays a moving test picture as the camera). Then it tries to lose a student's work: Esc in a half-filled form,
 // a closed photo picker, a reload, two open tabs. Last, it switches the server off: the app and the AI must still work.
 // Run after `npm run build:web`: npm run check
 import { spawn } from 'node:child_process';
@@ -28,7 +29,7 @@ const server = http.createServer(async (req, res) => {
 }).listen(PORT, '127.0.0.1');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'));
 const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${profile}`,
-  `--remote-debugging-port=${DEBUG}`, ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it
+  `--remote-debugging-port=${DEBUG}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const done = async code => {
   server.close();
@@ -130,6 +131,8 @@ async function checkOffline() {
 await check('/', 1440, []);
 await check('/', 390, []);
 await check('/privacy.html', 390, []);
+// Waits up to 30 seconds for something to become true.
+const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { if (${condition}) return done(true); await new Promise(r => setTimeout(r, 200)); } done(false); })`;
 const app = [
   [null, "document.querySelector('#welcome-demo')?.click()", 4000],
   // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
@@ -145,6 +148,27 @@ const app = [
   [null, "document.querySelector('#welcome-demo') && document.querySelector('#tour-next').click()", 500],
   ['the tour did not move on', "!document.querySelector('#welcome-demo') || document.querySelector('#tour-card .kicker').textContent.startsWith('2')", 0],
   [null, "document.querySelector('#tour').open && document.querySelector('#tour-end').click()", 400],
+  // What the AI sees: a dot for every spot, the reasons in words, and a correction that shows on the card too.
+  [null, "document.querySelector('[data-filter=all]').click(), document.querySelector('#ai-grid .why-btn').click()", 0],
+  ['the AI does not say where it sees litter', until("document.querySelector('.see-bar') && document.querySelectorAll('.see-dots .on').length === document.querySelectorAll('.see-dots i').length"), 0],
+  ['the AI gives no reasons', "document.querySelectorAll('.why-list li').length === 3", 0],
+  ['a correction in the big view does not reach the photo', "(() => { const label = () => document.querySelectorAll('#ai-grid .bar.active').length, before = label(); document.querySelector('#why .bar').click(); const after = label(); document.querySelector('#why .bar').click(); return Math.abs(after - before) === 1 && label() === before; })()", 0],
+  [null, "document.querySelector('#why').close()", 300],
+  // The live camera: it answers, learns what it is told, and a photo taken there ends up in a visit.
+  [null, "document.querySelector('#live-open').click()", 0],
+  ['the live camera does not answer', until("!document.querySelector('#live').classList.contains('waiting') && document.querySelector('#live-name').textContent"), 0],
+  ['the AI does not learn from the live camera', `(async () => {
+    const bars = [...document.querySelectorAll('#live-bars button')], other = bars.find(b => !b.classList.contains('active'));
+    other.click();
+    await new Promise(r => setTimeout(r, 1000));
+    return other.classList.contains('active') && !!document.querySelector('#live.taught');
+  })()`, 0],
+  [null, "document.querySelector('#live-shoot').click()", 500],
+  [null, "document.querySelector('#live-done').click()", 1500],
+  ['a photo from the live camera did not reach a visit', "document.querySelector('#obs-dialog').open && document.querySelectorAll('#obs-dialog .photo').length === 1", 0],
+  ['the camera stays on', "!document.querySelector('#live-video').srcObject", 0],
+  [null, "document.querySelector('#obs-cancel')?.click()", 500],
+  [null, "document.querySelector('#ask').open && document.querySelector('#ask-ok').click()", 500],
   ['no tabs', "document.querySelectorAll('.tab').length > 0", 0],
   [null, "(async () => { for (const b of document.querySelectorAll('.tab')) { b.click(); await new Promise(r => setTimeout(r, 500)); } })()"],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],

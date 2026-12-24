@@ -2,6 +2,7 @@
 // Each was sorted into one of the four categories by looking at it, before the AI's answer was known.
 // 60 of them ("unseen") played no part in choosing the descriptions of src/ai/classes.json: theirs is the number to quote.
 // The photos (130 MB) go to models/test-photos, not into git. Nothing is trained on them.
+// The result goes to src/ai/measured.json, which the app shows, and into both READMEs by hand.
 //   npm run prepare-model && npm run measure-ai
 import * as ort from 'onnxruntime-web';
 import sharp from 'sharp';
@@ -46,4 +47,6 @@ for (const [k, c] of classes.entries()) for (const id of list[c.id]) {
 const pad = s => String(s).padEnd(10);
 console.log(pad('is \\ says') + classes.map(c => pad(c.id)).join('') + 'right');
 table.forEach((row, k) => console.log(pad(classes[k].id) + row.map(pad).join('') + Math.round((row[k] / row.reduce((a, b) => a + b)) * 100) + '%'));
+fs.writeFileSync(path.join(root, 'src/ai/measured.json'), JSON.stringify({ made: TEXT.made, table,
+  ...Object.fromEntries(Object.entries(sum).map(([name, [photos, right, seen]]) => [name, { photos, right, litter: seen }])) }) + '\n');
 for (const [name, [photos, right, seen]] of Object.entries(sum)) console.log(`${name}: ${right} of ${photos} in the right category, ${seen} of ${photos} right about litter or no litter`);

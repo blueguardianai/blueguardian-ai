@@ -5,6 +5,8 @@ A school project against beach litter. Website only: no desktop apps.
 - `site/` is the landing page at blueguardianai.gr. `site/poster.html` is the printable A4 poster.
 - `src/` is the web app, served at `/app/`. The AI (CLIP, onnxruntime-web) runs in the browser, in a thread of its own (`src/ai/worker.js`).
 - `src/ai/classes.json` holds the AI's categories: 12 descriptions each, in English (what the AI compares photos with) and Greek (what people read). After changing one, run `npm run prepare-model` and then `npm run measure-ai`: keep the change only if the AI is right at least as often. The README quotes the result.
+- `src/ai/nothing.json` is the same for "something else" (neither a beach nor litter). `measure-ai` also writes `src/ai/measured.json`, which the app shows.
+- `src/why.js` shows what the AI sees in a photo and why (`src/ai/scan.js` cuts the photo into pieces). `src/live.js` is the live camera.
 - `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists.
 - `supabase/` holds the shared community map: the `share` edge function and the `shared_visits` table.
 - `scripts/build-web.mjs` builds everything into `dist/web`. It also:
