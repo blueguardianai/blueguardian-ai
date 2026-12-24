@@ -15,6 +15,7 @@
     "check": "node scripts/smoke.mjs",
     "measure-ai": "node scripts/measure-ai.mjs",
     "record": "node scripts/record.mjs",
+    "pictures": "node scripts/pictures.mjs",
     "web": "node scripts/build-web.mjs && python3 -m http.server 8080 -d dist/web"
   },
   "dependencies": {

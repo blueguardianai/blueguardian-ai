@@ -100,6 +100,7 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5Z"/></symbol>
     <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
   </svg>
 
@@ -516,25 +517,26 @@
         <h2><span lang="el">Δοκιμάστε την εφαρμογή</span><span lang="en">Try the app</span></h2>
         <p class="sub"><span lang="el">Δωρεάν, στον browser, χωρίς λογαριασμό</span><span lang="en">Free, in the browser, no account</span></p>
       </header>
+      <figure class="shot video">
+        <video lang="el" src="video/demo-el.mp4" poster="video/demo-el.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-label="Η εφαρμογή σε ένα λεπτό, χωρίς ήχο: πίνακας ελέγχου, νέα καταγραφή, BlueVision AI, Πριν / Μετά, 3D Innovation Lab, Save Symphonia Bay, Κοινότητα και παρουσίαση"></video>
+        <video lang="en" src="video/demo-en.mp4" poster="video/demo-en.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-label="The app in one minute, without sound: dashboard, new visit, BlueVision AI, Before / After, 3D Innovation Lab, Save Symphonia Bay, Community and presentation"></video>
+        <button type="button" class="btn primary big play" hidden><svg class="i"><use href="#i-play"/></svg><span lang="el">Δείτε την σε ένα λεπτό</span><span lang="en">See it in one minute</span></button>
+      </figure>
       <div class="split">
-        <figure class="shot video">
-          <video lang="el" src="video/demo-el.mp4" poster="video/demo-el.jpg" width="1280" height="800" controls muted playsinline preload="none" aria-label="Παρουσίαση της εφαρμογής: πίνακας ελέγχου, BlueVision AI, Πριν / Μετά, 3D Innovation Lab, Save Symphonia Bay και Κοινότητα"></video>
-          <video lang="en" src="video/demo-en.mp4" poster="video/demo-en.jpg" width="1280" height="800" controls muted playsinline preload="none" aria-label="A tour of the app: dashboard, BlueVision AI, Before / After, 3D Innovation Lab, Save Symphonia Bay and Community"></video>
-        </figure>
         <div>
           <p><span lang="el">Καταγράψτε μια παραλία με φωτογραφίες και μετρήσεις, αφήστε τη BlueVision AI να αναγνωρίσει τα απορρίμματα και δείτε με αριθμούς αν η δράση σας είχε αποτέλεσμα. Σε υπολογιστή, tablet ή κινητό, χωρίς εγκατάσταση.</span><span lang="en">Record a beach with photos and measurements, let BlueVision AI recognise the litter and see in numbers whether your action worked. On a computer, tablet or phone, with nothing to install.</span></p>
-          <ul class="icon-list compact">
-            <li><span class="ic"><svg class="i"><use href="#i-phone"/></svg></span><span lang="el">Η AI τρέχει στη συσκευή σας. Οι φωτογραφίες μένουν εκεί, εκτός αν τις κοινοποιήσετε.</span><span lang="en">The AI runs on your device. Photos stay there, unless you share them.</span></li>
-            <li><span class="ic"><svg class="i"><use href="#i-cloud"/></svg></span><span lang="el">Δουλεύει και χωρίς σύνδεση μετά την πρώτη φόρτωση (περίπου 90 MB).</span><span lang="en">Works offline after the first load (about 90 MB).</span></li>
-            <li><span class="ic"><svg class="i"><use href="#i-clipboard"/></svg></span><span lang="el">Αναφορά PDF με QR και εξαγωγή σε CSV.</span><span lang="en">PDF report with a QR code, and CSV export.</span></li>
-            <li><span class="ic"><svg class="i"><use href="#i-screen"/></svg></span><span lang="el">Παρουσίαση για την τάξη ή μια επιτροπή, με τα δικά σας δεδομένα.</span><span lang="en">A presentation for your class or a jury, with your own data.</span></li>
-          </ul>
           <div class="row">
             <a class="btn primary big" href="app/"><span lang="el">Άνοιγμα εφαρμογής</span><span lang="en">Open the app</span><svg class="i"><use href="#i-arrow"/></svg></a>
             <a class="btn big" href="app/#present"><span lang="el">Δείτε την παρουσίαση</span><span lang="en">See the presentation</span></a>
           </div>
           <p class="fine"><span lang="el">Στο κινητό: ανοίξτε την εφαρμογή και πατήστε «Προσθήκη στην οθόνη Αφετηρίας» (iPhone) ή «Εγκατάσταση εφαρμογής» (Android). Ανοίγει σαν κανονική εφαρμογή.</span><span lang="en">On a phone: open the app and tap "Add to Home Screen" (iPhone) or "Install app" (Android). It then opens like a normal app.</span></p>
         </div>
+        <ul class="icon-list compact">
+          <li><span class="ic"><svg class="i"><use href="#i-phone"/></svg></span><span lang="el">Η AI τρέχει στη συσκευή σας. Οι φωτογραφίες μένουν εκεί, εκτός αν τις κοινοποιήσετε.</span><span lang="en">The AI runs on your device. Photos stay there, unless you share them.</span></li>
+          <li><span class="ic"><svg class="i"><use href="#i-cloud"/></svg></span><span lang="el">Δουλεύει και χωρίς σύνδεση μετά την πρώτη φόρτωση (περίπου 90 MB).</span><span lang="en">Works offline after the first load (about 90 MB).</span></li>
+          <li><span class="ic"><svg class="i"><use href="#i-clipboard"/></svg></span><span lang="el">Αναφορά PDF με QR και εξαγωγή σε CSV.</span><span lang="en">PDF report with a QR code, and CSV export.</span></li>
+          <li><span class="ic"><svg class="i"><use href="#i-screen"/></svg></span><span lang="el">Παρουσίαση για την τάξη ή μια επιτροπή, με τα δικά σας δεδομένα.</span><span lang="en">A presentation for your class or a jury, with your own data.</span></li>
+        </ul>
       </div>
     </section>
 

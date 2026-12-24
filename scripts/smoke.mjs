@@ -2,8 +2,9 @@
 // and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, a beach sheet does not open,
 // the AI does not answer on the example photos, cannot say where the litter is, does not learn from the live camera
 // (Chrome plays a moving test picture as the camera), or a slide of the presentation is broken. Then it tries to lose a
-// student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs. Last, it switches the
-// server off: the app and the AI must still work. In between, every page is tried at ten widths: nothing may stick out.
+// student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs, a full disk, a broken photo in
+// a backup. Last, it switches the server off: the app and the AI must still work. In between, every page is tried at ten
+// widths: nothing may stick out.
 // Run after `npm run build:web`: npm run check
 import { sleep, start } from './chrome.mjs';
 
@@ -22,6 +23,9 @@ async function openTab(label, width) {
   };
   return { ...tab, js, expect };
 }
+
+// Waits up to 30 seconds for something to become true.
+const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { if (${condition}) return done(true); await new Promise(r => setTimeout(r, 200)); } done(false); })`;
 
 async function check(page, width, steps) {
   const { send, js, expect, close } = await openTab(`${page} @${width}px`, width);
@@ -111,6 +115,35 @@ async function checkSaving() {
   await sleep(2500);
   await two.expect('a visit was lost with two tabs open or a quick reload', `${saved}.then(s => s.includes('Check One') && s.includes('Check Two'))`);
   await one.expect('the first tab does not show what the second one saved', "(document.querySelector('.tab[data-tab=observations]').click(), new Promise(r => setTimeout(() => r(document.querySelector('#obs-list').textContent.includes('Check Two')), 800)))");
+
+  // A visit that is saved before the AI has read its photo, and a backup in which one of two photos is broken.
+  await one.send('Page.bringToFront');
+  await one.js(`(async () => {
+    const jpg = await (await fetch('demo/plastic_2.jpg')).blob(), url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(jpg); });
+    const give = (id, file) => { const input = document.querySelector(id), list = new DataTransfer(); list.items.add(file); input.files = list.files; input.dispatchEvent(new Event('change', { bubbles: true })); };
+    give('#file-restore', new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'check', site: 'Check Three', date: '2026-05-05T10:00', photos: [{ file: 'a' }, { file: 'b' }] }] },
+      photos: { a: 'data:image/jpeg;base64,AAAA', b: url } })], 'backup.json'));
+    document.querySelector('#new-obs').click();
+    document.querySelector('#obs-form [name=site]').value = 'Check Four';
+    give('#file-photos', new File([jpg], 'photo.jpg', { type: 'image/jpeg' }));
+    while (!document.querySelector('#obs-photos .photo')) await new Promise(r => setTimeout(r, 20));
+    ${submit};
+    document.querySelector('.tab[data-tab=ai]').click();
+  })()`);
+  const card = site => `[...document.querySelectorAll('.page.active :is(.photo, .obs)')].find(c => c.textContent.includes('${site}'))`;
+  await one.expect('a photo saved before the AI had read it gets no answer', until(`${card('Check Four')}?.querySelector('.verdict')`));
+  await one.js("document.querySelector('.tab[data-tab=observations]').click()");
+  await sleep(500);
+  await one.expect('a backup with one broken photo is not restored', `${card('Check Three')}?.querySelectorAll('.thumbs img').length === 1`);
+
+  // The disk is full: what could not be saved comes back with the next start.
+  await one.js("api.updateDb = async () => { throw new DOMException('full', 'QuotaExceededError'); }, document.querySelector('#new-obs').click()");
+  await type(one, 'site', 'Check Five');
+  await one.js(submit);
+  await sleep(500);
+  await one.send('Page.reload');
+  await sleep(2500);
+  await one.expect('a visit was lost because the disk was full', `${saved}.then(s => s.includes('Check Five'))`);
   for (const tab of [one, two]) tab.close();
 }
 
@@ -131,8 +164,6 @@ async function checkOffline() {
 await check('/', 1440, []);
 await check('/', 390, []);
 await check('/privacy.html', 390, []);
-// Waits up to 30 seconds for something to become true.
-const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { if (${condition}) return done(true); await new Promise(r => setTimeout(r, 200)); } done(false); })`;
 // The charts in a part of the page: each is there, and no text runs over another one or out of its chart.
 const charts = (box, n) => `(() => {
   const all = [...document.querySelectorAll('${box} svg.ch')], wrong = [];
@@ -148,7 +179,7 @@ const charts = (box, n) => `(() => {
   return wrong.join(', ') || true;
 })()`;
 const app = [
-  [null, "document.querySelector('#welcome-demo')?.click()", 4000],
+  [null, "(() => { const read = api.embed; window.first = !!document.querySelector('#welcome-demo'); window.reads = 0; api.embed = x => { reads++; return read(x); }; document.querySelector('#welcome-demo')?.click(); })()", 4000],
   // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
   [null, "document.querySelector('.tab[data-tab=ai]').click()", 500],
   ['the AI did not read the example photos', `new Promise(async done => {
@@ -158,6 +189,7 @@ const app = [
     }
     done(false);
   })`, 0],
+  ['the AI reads photos more than once', "reads === (first ? 8 : 0) || reads + ' times'", 0],
   ['the tour did not start after the intro', "!document.querySelector('#welcome-demo') || document.querySelector('#tour').open", 0],
   [null, "document.querySelector('#welcome-demo') && document.querySelector('#tour-next').click()", 500],
   ['the tour did not move on', "!document.querySelector('#welcome-demo') || document.querySelector('#tour-card .kicker').textContent.startsWith('2')", 0],
@@ -226,6 +258,8 @@ const app = [
       await new Promise(r => setTimeout(r, 500));
       if (document.querySelector('.page.active')?.id !== b.dataset.tab || !document.querySelector('.page.active h1').innerText) wrong.push(b.dataset.tab);
       if (document.querySelector('#more').matches(':popover-open')) wrong.push(b.dataset.tab + ': the menu stays open');
+      if (document.querySelector('main').scrollTop) wrong.push(b.dataset.tab + ': opens in the middle');
+      document.querySelector('main').scrollTop = 200;
     }
     return wrong.join(', ') || true;
   })()`, 0],
@@ -235,6 +269,12 @@ const app = [
   ['the beach sheet did not open', "document.querySelector('#beach').open && !!document.querySelector('#beach-body .b-hero')", 0],
   [null, "document.querySelector('#beach').close()", 300],
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
+  // The other language, and back: the same page each time.
+  ...[1, 2].flatMap(() => [
+    [null, "document.querySelector('.tab[data-tab=compare]').click()", 500],
+    [null, "window.before = true, document.querySelector('#lang').click()", 2500],
+    ['the other language does not come back to the same page', "!window.before && document.querySelector('.page.active').id === 'compare'", 0],
+  ]),
 ];
 await check('/app/#present', 1440, [ // from the website, on a first visit
   ['the link to the presentation does not open it', until("document.querySelector('#present').open && !document.querySelector('#welcome').open"), 0],

@@ -63,14 +63,14 @@ if (db.model !== TEXT.model) {
 // Every change is written at once. The write first merges whatever another open tab saved meanwhile (store.js),
 // and the other tabs are told, so they show it too.
 let base = base0, rev = db.rev ?? 0; // what this tab last read or wrote
-let writing = null, again = false;
+let writing = null, again = false, failed = false;
 const tabs = window.BroadcastChannel && new BroadcastChannel('blueguardian');
 function save() {
   scorer.stale = true;
   again = true;
   return writing ??= (async () => {
-    try { while (again) { again = false; await write(); } }
-    catch (e) { console.error(e); toast(t(e.name === 'QuotaExceededError' ? 'saveFull' : 'saveFailed'), true); }
+    try { while (again) { again = false; await write(); } failed = false; }
+    catch (e) { failed = true; console.error(e); toast(t(e.name === 'QuotaExceededError' ? 'saveFull' : 'saveFailed'), true); }
     writing = null;
   })();
 }
@@ -102,7 +102,7 @@ async function catchUp() {
   render();
 }
 if (tabs) tabs.onmessage = catchUp;
-addEventListener('pagehide', () => { if (writing) try { localStorage.unsaved = unsaved(base, db.observations); } catch {} });
+addEventListener('pagehide', () => { if (writing || failed) try { localStorage.unsaved = unsaved(base, db.observations); } catch {} });
 addEventListener('visibilitychange', () => document.visibilityState === 'visible' && catchUp());
 
 // ---------- AI ----------
@@ -205,18 +205,31 @@ function photoCard(photo, { onChange, onRemove } = {}) {
   return el;
 }
 
-const busy = new WeakSet(), errors = new WeakMap();
+const errors = new WeakMap(); // photo -> what went wrong
 const aiProblem = e => t(/fetch|download/i.test(e.message) ? 'aiNoNet' : 'aiError', { msg: e.message });
-async function analyzeAll(photos, rerender) {
-  for (const p of photos.filter(p => !p.emb && !busy.has(p) && !errors.has(p))) {
-    busy.add(p);
-    while ($('#live').open) await new Promise(r => setTimeout(r, 500)); // the live camera needs the AI for itself
-    try { await analyze(p); save(); }
-    catch (e) { errors.set(p, aiProblem(e)); }
-    busy.delete(p);
-    rerender();
-  }
+// The AI reads the photos one after the other. New ones go to the front: somebody has just added them and is waiting.
+let queue = new Map(), reading = false; // photo -> what to draw again once it is read
+async function analyzeAll(photos, redraw = photoRead) {
+  const asked = photos.filter(p => !p.emb && !errors.has(p));
+  queue = new Map([...asked.filter(p => !queue.has(p)).map(p => [p]), ...queue]);
+  for (const p of asked) queue.set(p, redraw);
+  if (reading) return;
+  reading = true;
+  try {
+    while (queue.size) {
+      while ($('#live').open) await new Promise(r => setTimeout(r, 500)); // the live camera needs the AI for itself
+      const [p] = queue.keys();
+      try { if (!p.emb) { await analyze(p); save(); } }
+      catch (e) { errors.set(p, aiProblem(e)); }
+      const draw = queue.get(p);
+      queue.delete(p);
+      draw();
+    }
+  } finally { reading = false; }
 }
+const analyzeRest = () => analyzeAll(allPhotos().map(p => p.ref));
+// These pages show what the AI says about the photos. The others stay as they are: the community map would load again.
+const photoRead = () => ['dashboard', 'observations', 'ai', 'compare'].includes(current) && render();
 
 // Phone photos are several MB each: shrink to 1600px JPEG before storing, so backups and browser storage stay small.
 async function storePhoto(blob) {
@@ -245,19 +258,23 @@ function show(tab) {
     $('#' + tab).classList.add('active', 'entering'); // rows stagger in only while the page is opening, not on every re-render
     setTimeout(() => $('#' + tab).classList.remove('entering'), 700);
     current = tab;
+    address();
+    $('main').scrollTop = 0; // every page opens at its top
     render();
   };
   if (document.startViewTransition && !document.hidden) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
   else swap();
 }
 TABS.forEach(b => b.onclick = () => show(b.dataset.tab));
+// The address names the open page, so a reload (F5, the other language) comes back to it.
+const address = () => history.replaceState(null, '', current === 'dashboard' ? location.pathname : '#' + (current === 'ideas' ? sub : current));
 function render() {
   const todo = allPhotos().filter(p => !p.label).length;
   $('#todo-count').textContent = todo;
   $('#todo-count').hidden = !todo;
   pages[current]();
 }
-const refresh = () => { save(); render(); };
+const refresh = () => { save(); render(); analyzeRest(); };
 
 // Dialogs grow out of, and shrink back into, whatever was pressed to open them. A modal dialog is centred,
 // so the origin is the press point measured from the middle of the screen; no layout is needed yet.
@@ -287,12 +304,14 @@ function sites() {
 }
 const visitsAt = site => db.observations.filter(o => o.site === site).sort((a, b) => a.date.localeCompare(b.date));
 
-function fillSiteSelect(sel) {
+// The beach somebody chose, or recorded last, is the one every page shows, also after a reload.
+const chooseSite = site => { sessionStorage.site = site; };
+function fillSiteSelect(sel, redraw) {
   const names = [...sites().keys()];
-  const keep = sel.value;
   sel.innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
   sel.hidden = !names.length;
-  if (names.includes(keep)) sel.value = keep;
+  if (names.includes(sessionStorage.site)) sel.value = sessionStorage.site;
+  sel.onchange = () => { chooseSite(sel.value); redraw(); };
 }
 
 function classShare(obsList) {
@@ -382,7 +401,7 @@ const metrics = o => [
   o.ph != null && `<span>${icon('droplet')}pH ${show2(o.ph)}</span>`,
   o.litter != null && `<span>${icon('trash')}${show2(o.litter)} ${t(o.litter === 1 ? 'item' : 'items')}</span>`,
   o.items && Object.keys(o.items).length && `<span class="types">${Object.entries(o.items).sort((a, b) => b[1] - a[1]).slice(0, 3)
-    .map(([k, n]) => `${t('it_' + k)} ${n}`).join(' · ')}</span>`,
+    .map(([k, n]) => `${t('it_' + k)}&nbsp;${n}`).join('&nbsp;· ')}</span>`,
 ].filter(Boolean).join('');
 const cleanItems = items => Object.fromEntries(Object.entries(items)
   .filter(([k, n]) => ITEM_KEYS.includes(k) && Number.isFinite(n) && n > 0).map(([k, n]) => [k, Math.round(n)]));
@@ -434,7 +453,6 @@ function renderGuide() {
 $('#guide-open').onclick = () => {
   localStorage.removeItem('guide');
   show('dashboard');
-  $('main').scrollTo({ top: 0, behavior: 'smooth' });
   startTour();
 };
 
@@ -567,19 +585,25 @@ const DEMO = [
 ];
 const hasDemo = () => db.observations.some(o => o.demo);
 
+let demoLoading = false; // two clicks must not bring it twice
 async function loadDemo() {
-  if (hasDemo()) return;
-  for (const d of DEMO) {
-    const photos = [];
-    for (const name of d.photos)
-      photos.push({ file: await api.savePhoto(await (await fetch(`demo/${name}.jpg`)).arrayBuffer(), '.jpg'), emb: null, label: null });
-    db.observations.push({
+  if (hasDemo() || demoLoading) return;
+  demoLoading = true;
+  const photo = async name => {
+    const res = await fetch(`demo/${name}.jpg`);
+    if (!res.ok) throw new Error('no picture');
+    return { file: await api.savePhoto(await res.arrayBuffer(), '.jpg'), emb: null, label: null };
+  };
+  try { // all of it or nothing
+    const visits = await Promise.all(DEMO.map(async d => ({
       id: crypto.randomUUID(), demo: true, site: DEMO_SITE, lat: 37.905, lon: 23.715, stage: d.stage,
-      date: localIso(Date.now() - d.days * DAY), temp: d.temp, ph: d.ph, litter: d.litter, notes: t(d.notes), photos, ...(d.items && { items: d.items }),
-    });
-  }
-  refresh();
-  analyzeAll(allPhotos().map(p => p.ref), render);
+      date: localIso(Date.now() - d.days * DAY).slice(0, 11) + '10:30', temp: d.temp, ph: d.ph, litter: d.litter, notes: t(d.notes),
+      photos: await Promise.all(d.photos.map(photo)), ...(d.items && { items: d.items }),
+    })));
+    db.observations.push(...visits);
+    refresh();
+  } catch { toast(t('demoFailed'), true); }
+  demoLoading = false;
 }
 
 function clearDemo() {
@@ -731,6 +755,9 @@ function fitTo(m, pts) {
   m.flyToBounds(pts, { ...opts, duration: 0.6 });
 }
 
+// Only when the pins are others than before: a map stays where somebody moved it, also when the AI has read another photo.
+const fitNew = (m, pts) => { if (!m.fitted || String(pts) !== String(m.pts)) fitTo(m, pts); };
+
 // Smaller while the map shows the whole country, so that neighbouring beaches stay apart.
 const pinScale = m => Math.min(1, Math.max(.6, 1 - (9 - (m.getZoom() ?? 9)) * .13));
 function pinAt(m, ll, litter) {
@@ -842,7 +869,7 @@ vImg.onpointerup = vImg.onpointercancel = e => {
 // Reference beaches (src/preset/beaches.json, the Community map's published surveys): each one's latest record,
 // to compare a school's count with. Loaded once; the dashboard redraws when they arrive.
 let refBeaches = null;
-const openCompare = site => { fillSiteSelect($('#cmp-site')); $('#cmp-site').value = site; show('compare'); };
+const openCompare = site => { chooseSite(site); show('compare'); };
 const refReady = fetch('./preset/beaches.json').then(r => r.json())
   .then(rows => { refBeaches = groupBeaches(rows).filter(b => b.latest); })
   .catch(() => { refBeaches = []; });
@@ -931,11 +958,9 @@ function renderDashboard() {
       sub: `${fmtDate(o.date)} · ${t('nPhotos', { n: photos.length })}`,
       action: `<button class="btn" data-cmp="${esc(name)}">${t('tabCompare')}${icon('arrow')}</button>` }));
   }
-  setTimeout(() => fitTo(map, pts));
+  setTimeout(() => fitNew(map, pts));
 
-  const sel = $('#dash-site');
-  fillSiteSelect(sel);
-  sel.onchange = renderSiteCharts;
+  fillSiteSelect($('#dash-site'), renderSiteCharts);
   $('#charts').hidden = !db.observations.length;
   $('#charts-empty').hidden = !!db.observations.length;
   if (db.observations.length) renderSiteCharts();
@@ -1220,9 +1245,9 @@ $('#obs-form').onsubmit = () => {
   api.removePhotos([...(original?.photos ?? []).map(p => p.file), ...addedFiles].filter(f => !kept.has(f)));
   const at = db.observations.findIndex(o => o.id === visit.id); // by id: another tab may have replaced the object
   if (at < 0) db.observations.push(visit); else db.observations[at] = visit;
+  chooseSite(visit.site);
   endDraft();
   refresh();
-  analyzeAll(visit.photos, render); // photos the AI had not reached yet
 };
 
 $('#obs-delete').onclick = async () => {
@@ -1291,8 +1316,7 @@ function renderAi() {
     grid.innerHTML = emptyState(t('aiEmpty'), icon('plus') + t('newVisit'), 'ai-new', 'scan');
     $('#ai-new').onclick = () => openObs(null);
   } else if (!shown.length) grid.innerHTML = emptyState(t(filter === 'todo' ? 'allChecked' : 'noneChecked'));
-  // Photos added before the model was available get analysed now.
-  analyzeAll(photos.map(p => p.ref), renderAi);
+  analyzeRest(); // photos that came from another tab
 }
 
 // How good the AI is: on public photos (measured once, scripts/measure-ai.mjs) and on the photos this class checked,
@@ -1329,6 +1353,7 @@ function setSub(name) {
 }
 document.querySelectorAll('#ideas-seg button').forEach(b => b.onclick = () => {
   setSub(b.dataset.sub);
+  address();
   placeKnob(b.parentElement, true);
   renderIdeas();
 });
@@ -1342,11 +1367,10 @@ function renderIdeas() {
 
 // ---------- before / after ----------
 
-let cmpRound = null; // the round picked in the list; null: the latest one with a result
+let cmpRound = {}; // the round picked in a beach's list. None: the latest one with a result
 function renderCompare() {
   const sel = $('#cmp-site'), pickRound = $('#cmp-round');
-  fillSiteSelect(sel);
-  sel.onchange = () => { cmpRound = null; renderCompare(); };
+  fillSiteSelect(sel, renderCompare);
   const site = sel.value;
   $('#cmp-report').hidden = pickRound.hidden = true;
   if (!site) {
@@ -1355,13 +1379,13 @@ function renderCompare() {
     return;
   }
   const all = rounds(visitsAt(site));
-  const r = all[cmpRound] ?? latestRound(all) ?? {};
+  const r = (cmpRound.site === site && all[cmpRound.i]) || latestRound(all) || {};
   $('#cmp-report').hidden = false;
   $('#cmp-report').onclick = () => printReport(site, r);
   if (all.length > 1) { // cleaned more than once: one comparison per clean-up
     pickRound.hidden = false;
     pickRound.innerHTML = all.map((x, i) => `<option value="${i}" ${x === r ? 'selected' : ''}>${roundName(x, i)}</option>`).join('');
-    pickRound.onchange = () => { cmpRound = +pickRound.value; renderCompare(); };
+    pickRound.onchange = () => { cmpRound = { site, i: +pickRound.value }; renderCompare(); };
   }
   // An "after" with an older date than every "before" cannot show a result: say so instead of only showing a gap.
   const odd = !complete(r) && !r.after && all.length > 1 && all.some(x => x.after && !x.before), items = itemsChange(r);
@@ -1659,7 +1683,7 @@ async function renderCommunity() {
   slider.value = comYears.length; // the last stop is "all years": each beach's latest record
   $('#com-years').hidden = comYears.length < 2;
   drawPins();
-  fitTo(comMap, comBeaches.filter(b => b.lat != null).map(b => [b.lat, b.lon]));
+  fitNew(comMap, comBeaches.filter(b => b.lat != null).map(b => [b.lat, b.lon]));
 
   list.innerHTML = (schoolVisits.length ? '' : `<p class="callout" style="--c:var(--c-blue)"><span class="badge">i</span><span>${t('comPresetHint')}</span></p>`) +
     '<div class="beach-grid" id="com-grid"></div>' +
@@ -1973,13 +1997,12 @@ function network() {
 addEventListener('offline', network);
 addEventListener('online', () => {
   network();
-  const failed = allPhotos().map(p => p.ref).filter(p => errors.has(p));
-  failed.forEach(p => errors.delete(p));
-  analyzeAll(failed, render);
+  for (const p of allPhotos()) errors.delete(p.ref);
+  analyzeRest();
 });
 network();
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIso(Date.now()).slice(0, 10);
 const flashDone = btn => { // download icon blurs into a check for a moment
   const sw = btn.querySelector('.swap');
   sw.classList.add('on');
@@ -2011,7 +2034,10 @@ const dataUrl = blob => new Promise(resolve => {
 });
 $('#backup').onclick = async () => {
   const photos = {};
-  for (const p of allPhotos()) photos[p.file] = await dataUrl(await (await fetch(api.photoUrl(p.file))).blob());
+  for (const p of allPhotos()) {
+    const res = await fetch(api.photoUrl(p.file));
+    if (res.ok) photos[p.file] = await dataUrl(await res.blob());
+  }
   if (await api.saveFile(`blueguardian-backup-${today()}.json`, JSON.stringify({ app: 'blueguardian', version: 1, db, photos })))
     flashDone($('#backup'));
 };
@@ -2020,35 +2046,37 @@ $('#backup').onclick = async () => {
 const fileRestore = $('#file-restore');
 $('#restore').onclick = () => fileRestore.click();
 fileRestore.onchange = async () => {
-  const note = $('#restore-note');
+  const note = $('#restore-note'), visits = [], files = [];
   try {
     const backup = JSON.parse(await fileRestore.files[0].text());
     if (backup.app !== 'blueguardian' || !Array.isArray(backup.db?.observations)) throw new Error('not a backup');
     const sameModel = backup.db.model === TEXT.model;
     const have = new Set(db.observations.map(o => o.id));
-    let n = 0;
     for (const o of backup.db.observations.filter(o => !have.has(o.id))) {
       const photos = [];
       for (const p of o.photos ?? []) {
-        if (!backup.photos?.[p.file]) continue;
-        const file = await storePhoto(await (await fetch(backup.photos[p.file])).blob());
+        if (!String(backup.photos?.[p.file]).startsWith('data:')) continue;
+        const file = await storePhoto(await (await fetch(backup.photos[p.file])).blob())
+          .catch(e => { if (e.name === 'QuotaExceededError') throw e; }); // one broken photo must not stop the rest
+        if (!file) continue;
+        files.push(file);
         const emb = sameModel && Array.isArray(p.emb) && p.emb.length === TEXT.classes[0][0].length && p.emb.every(Number.isFinite) ? p.emb : null;
         photos.push({ file, emb, label: CLASSES.some(c => c.id === p.label) ? p.label : null });
       }
-      db.observations.push({
+      visits.push({
         id: String(o.id), site: String(o.site ?? ''), date: String(o.date ?? ''), lat: num(o.lat), lon: num(o.lon),
         stage: ['monitor', 'before', 'action', 'after'].includes(o.stage) ? o.stage : 'monitor',
         temp: num(o.temp), ph: num(o.ph), litter: num(o.litter), notes: String(o.notes ?? ''), photos, ...(o.demo && { demo: true }),
         ...(o.items && typeof o.items === 'object' && { items: cleanItems(o.items) }),
         ...(typeof o.shared?.id === 'string' && typeof o.shared?.key === 'string' && { shared: { id: o.shared.id, key: o.shared.key } }),
       });
-      n++;
     }
-    note.textContent = t('restored', { n });
+    db.observations.push(...visits);
+    note.textContent = t('restored', { n: visits.length });
     refresh();
-    analyzeAll(allPhotos().map(p => p.ref), render);
-  } catch {
-    note.textContent = t('restoreBad');
+  } catch (e) {
+    api.removePhotos(files);
+    note.textContent = t(e.name === 'QuotaExceededError' ? 'saveFull' : 'restoreBad');
   }
   fileRestore.value = '';
 };
@@ -2066,6 +2094,7 @@ $('#theme .swap').classList.toggle('on', document.documentElement.dataset.theme 
 
 $('#lang').onclick = () => {
   localStorage.lang = lang === 'el' ? 'en' : 'el';
+  address(); // not the link that opened the presentation or the camera
   save().then(() => location.reload());
 };
 
@@ -2082,15 +2111,14 @@ if (link) {
   const lat = Number(link.lat), lon = Number(link.lon), ok = link.lat && link.lon && Number.isFinite(lat) && Number.isFinite(lon);
   render();
   openObs(null, { site: String(link.site ?? '').slice(0, 120), ...(ok && { lat, lon }) });
-} else if (hash === 'lab' || hash === 'game') { setSub(hash); show('ideas'); } // links from the website
+} else if (['lab', 'game', 'quiz'].includes(hash)) { setSub(hash); show('ideas'); } // links from the website
 else if (hash in pages) show(hash); // e.g. app/#community from the website
 else if (hash === 'present') { render(); present(); }
 else if (hash === 'live') show('ai');
 else render();
 document.documentElement.classList.add('started'); // the page is up: see .no-start
 checkOffline().then(() => current === 'dashboard' && renderGuide());
-// Photos whose analysis never finished (app closed, model error) get analysed now.
-analyzeAll(allPhotos().map(p => p.ref), render);
+analyzeRest(); // the app was closed before the AI had read them all
 if (keptDraft && !link && sessionStorage.drafting) { // this very tab was reloaded with the form open: carry on
   reopenDraft();
   toast(t('draftBack'));

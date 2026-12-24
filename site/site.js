@@ -54,6 +54,21 @@ addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('[data-pop]').forEach(el => popNumber(el));
 
+  // The demo video: a picture with a big button until somebody plays it, and again at its end or in another language.
+  const film = document.querySelector('.shot.video'), films = [...film?.querySelectorAll('video') ?? []];
+  for (const v of films) {
+    const on = playing => { film.classList.toggle('on', playing); v.controls = playing; };
+    const reset = () => { on(false); v.load(); }; // back to its first picture
+    on(false);
+    v.onplay = () => on(true);
+    v.onended = reset;
+    new IntersectionObserver(() => { if (!v.offsetParent && v.currentTime) reset(); }).observe(v);
+  }
+  if (film) {
+    film.querySelector('.play').hidden = false;
+    film.onclick = () => film.classList.contains('on') || films.find(v => v.offsetParent).play().catch(() => {});
+  }
+
   // Tooltips: after one has been shown, the next ones skip the delay for a short while.
   let shownAt = 0, warmTimer;
   addEventListener('pointerover', e => { if (e.target.closest('[data-tip-el]')) shownAt = performance.now(); });

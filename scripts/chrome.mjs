@@ -1,5 +1,5 @@
-// Serves dist/web and drives it in headless Chrome, without any library: for the check (smoke.mjs) and for the
-// video and the pictures (record.mjs). Set CHROME to the path of a Chrome or Chromium that is not found by itself.
+// Serves dist/web and drives it in headless Chrome, without any library: for the check (smoke.mjs), the video (record.mjs)
+// and the pictures (pictures.mjs). Set CHROME to the path of a Chrome or Chromium that is not found by itself.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -52,8 +52,10 @@ export async function start({ port, debug, flags = [], pages = {} }) {
     }
   }
 
-  // on: gets every event of the tab (method, params, send).
-  async function openTab({ width, height = 900, scale = 1, mobile = false, on }) {
+  // on: gets every event of the tab (method, params, send). lang: the language of the site, the app and the dates.
+  // readOnly: nothing can reach the community map from this tab, only what others shared comes in. TILES=<host> then
+  // stands in for services.arcgisonline.com, the names on the satellite map, where that one is blocked.
+  async function openTab({ width, height = 900, scale = 1, mobile = false, on, lang, readOnly }) {
     const tab = await (await fetch(`http://127.0.0.1:${debug}/json/new?about:blank`, { method: 'PUT' })).json();
     const ws = new WebSocket(tab.webSocketDebuggerUrl);
     await new Promise(r => ws.addEventListener('open', r, { once: true }));
@@ -63,8 +65,17 @@ export async function start({ port, debug, flags = [], pages = {} }) {
     ws.addEventListener('message', e => {
       const m = JSON.parse(e.data);
       if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
+      else if (m.method === 'Fetch.requestPaused') decide(m.params);
       else on?.(m.method, m.params, send);
     });
+    async function decide({ requestId, request: { url, method } }) {
+      if (/supabase\.co/.test(url)) return send(['GET', 'HEAD', 'OPTIONS'].includes(method) ? 'Fetch.continueRequest' : 'Fetch.failRequest', { requestId, errorReason: 'Aborted' });
+      try {
+        const r = await fetch(url.replace('services.arcgisonline.com', process.env.TILES)), type = r.headers.get('content-type') ?? 'image/png';
+        send('Fetch.fulfillRequest', { requestId, responseCode: r.status, body: Buffer.from(await r.arrayBuffer()).toString('base64'),
+          responseHeaders: [{ name: 'content-type', value: type }, { name: 'access-control-allow-origin', value: '*' }] });
+      } catch { send('Fetch.failRequest', { requestId, errorReason: 'Failed' }); }
+    }
     // Runs code in the page and gives back its answer; an error in there is an error here.
     // As if a person had pressed something: without that, Chrome lets Esc close a dialog before the page can ask.
     const js = async expression => {
@@ -75,7 +86,34 @@ export async function start({ port, debug, flags = [], pages = {} }) {
     await send('Runtime.enable');
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile });
+    if (lang) {
+      await send('Emulation.setLocaleOverride', { locale: lang === 'el' ? 'el-GR' : 'en-GB' });
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.lang = '${lang}'` });
+    }
+    if (readOnly) await send('Fetch.enable', { patterns: [{ urlPattern: '*supabase.co*' }, ...(process.env.TILES ? [{ urlPattern: '*services.arcgisonline.com*' }] : [])] });
     return { send, js, close: () => ws.close() };
   }
   return { origin, server, openTab, stop };
+}
+
+// Talks to the app in a tab (or in a frame there: `win` is the code that gives its window). app(code) runs code that may
+// use $ and $$; until() waits for it to be true; example() presses "Show me an example" and waits for the AI.
+export function inApp({ js }, win = 'window') {
+  const app = code => js(`(async () => { const app = ${win}, $ = s => app.document.querySelector(s), $$ = s => [...app.document.querySelectorAll(s)]; return (${code}); })()`);
+  const until = async (what, code) => {
+    for (let i = 0; i < 600; i++) { if (await app(code).catch(() => false)) return; await sleep(200); }
+    throw new Error(`waited two minutes for: ${what}. The page says: ${await app('app.document.body.innerText.slice(0, 900)')}`);
+  };
+  const example = async () => {
+    await until('the app', `$('#welcome')?.open`);
+    await app(`$('#welcome-demo').click()`);
+    await until('the guide', `$('#tour').open`);
+    await sleep(500);
+    await app(`$('#tour-end').click()`);
+    await app(`$('.tab[data-tab=ai]').click()`);
+    await until('the AI', `$$('#ai-grid .verdict').length >= 8`);
+    await app(`$('.tab[data-tab=dashboard]').click()`);
+    await app(`$$('#guide button').find(b => /Απόκρυψη|Hide/.test(b.textContent))?.click()`);
+  };
+  return { app, until, example };
 }

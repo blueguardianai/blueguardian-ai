@@ -1,17 +1,17 @@
 // Takes the website's demo video again, from today's app: site/video/demo-<lang>.mp4 and its poster .jpg.
 //   npm run build:web && npm run record             (Greek and English, about 25 minutes)
 //   npm run record -- el dashboard,ai               (one language, some scenes, as dist/record/draft-el.mp4)
-// Needs Chrome and ffmpeg. The app plays in a frame on a stage of our own, in slow motion: its clock and its animations
+// The film as it was taken stays in dist/record; the website gets a small copy. Needs Chrome and ffmpeg. The app plays in a frame on a stage of our own, in slow motion: its clock and its animations
 // run SLOW times slower, a picture is taken as often as the computer can, and ffmpeg makes 30 even pictures a second.
-// Nothing is faked: a real mouse presses real buttons, and the AI reads the photos. Nothing is ever sent to the
-// community map. TILES=<host>: where to get the names on the satellite map if services.arcgisonline.com is blocked.
-import { spawn } from 'node:child_process';
+// Nothing is faked: a real mouse presses real buttons, and the AI reads the photos. For TILES see chrome.mjs.
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
-import { sleep, start } from './chrome.mjs';
+import { inApp, sleep, start } from './chrome.mjs';
 
 const args = process.argv.slice(2), only = args.find(a => !['el', 'en'].includes(a))?.split(','), langs = args.filter(a => ['el', 'en'].includes(a));
 const SLOW = 8, FPS = 30, OUT = 'dist/record';
 const W = 1600, H = 900, SCALE = 1.2; // the stage in points, and how much bigger it is drawn: a video of 1920 x 1080
+const COLOURS = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-movflags', '+faststart'];
 const APP = { w: 1240, h: 668 }, WIN = { x: 80, y: 28, w: 1440 }; // the app's own size, and its place on the stage
 
 // Runs first in the stage and in the app: a clock that __slow(k) makes k times slower, for all that uses time in scripts.
@@ -125,35 +125,36 @@ let failed = 0;
 for (const lang of langs.length ? langs : ['el', 'en']) {
   const locale = process.env.LANGUAGE = lang === 'el' ? 'el' : 'en-GB'; // Chrome's own: how it writes a date in the form
   const chrome = await start({ port: 8811, debug: 9351, flags: [`--lang=${locale}`], pages: { '/stage.html': STAGE } });
-  try { await film(chrome, lang); }
+  let poster;
+  try { poster = await film(chrome, lang); }
   catch (e) { console.error(e); failed = 1; }
   await chrome.stop();
+  if (poster) publish(lang, poster);
 }
 process.exit(failed);
 
+// The website's copy, and the picture people see before they press play.
+function publish(lang, poster) {
+  const from = `${OUT}/film-${lang}.mp4`, to = `site/video/demo-${lang}`, ffmpeg = args => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' });
+  ffmpeg(['-i', from, '-c:v', 'libx264', '-preset', 'veryslow', '-tune', 'animation', '-crf', '28', ...COLOURS, `${to}.mp4`]);
+  ffmpeg(['-ss', String(poster), '-i', from, '-frames:v', '1', '-vf', 'scale=1280:-1', '-q:v', '4', `${to}.jpg`]);
+  console.log(`${to}.mp4`, (fs.statSync(`${to}.mp4`).size / 1e6).toFixed(1) + ' MB');
+}
+
 async function film(chrome, lang) {
   const say = key => T[key][lang === 'el' ? 0 : 1];
-  const { send, js, close } = await chrome.openTab({ width: W * SCALE, height: H * SCALE, on: async (method, p, send) => {
+  const page = await chrome.openTab({ width: W * SCALE, height: H * SCALE, lang, readOnly: true, on: (method, p) => {
     if (method === 'Runtime.exceptionThrown') console.log('page error:', p.exceptionDetails.exception?.description ?? p.exceptionDetails.text);
-    if (method !== 'Fetch.requestPaused') return;
-    const { requestId, request: { url, method: verb } } = p;
-    if (/supabase\.co/.test(url)) return send(['GET', 'HEAD', 'OPTIONS'].includes(verb) ? 'Fetch.continueRequest' : 'Fetch.failRequest', { requestId, errorReason: 'Aborted' });
-    try {
-      const r = await fetch(url.replace('services.arcgisonline.com', process.env.TILES));
-      send('Fetch.fulfillRequest', { requestId, responseCode: r.status, body: Buffer.from(await r.arrayBuffer()).toString('base64'),
-        responseHeaders: [{ name: 'content-type', value: r.headers.get('content-type') ?? 'image/png' }, { name: 'access-control-allow-origin', value: '*' }] });
-    } catch { send('Fetch.failRequest', { requestId, errorReason: 'Failed' }); }
   } });
-  await send('Fetch.enable', { patterns: [{ urlPattern: '*supabase.co*' }, ...(process.env.TILES ? [{ urlPattern: '*services.arcgisonline.com*' }] : [])] });
-  await send('Emulation.setLocaleOverride', { locale: lang === 'el' ? 'el-GR' : 'en-GB' });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${clock}; localStorage.lang = '${lang}';` });
+  const { send, js, close } = page, { app, until, example } = inApp(page, 'stage.app()');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: clock });
   await send('Animation.enable');
 
   // The film: 30 even pictures a second. For each, the one of the camera's pictures that was taken nearest to its time.
-  if (only) fs.mkdirSync(OUT, { recursive: true });
-  const file = only ? `${OUT}/draft-${lang}.mp4` : `site/video/demo-${lang}.mp4`;
+  fs.mkdirSync(OUT, { recursive: true });
+  const file = `${OUT}/${only ? 'draft' : 'film'}-${lang}.mp4`;
   const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '25', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', only ? '24' : '12', ...COLOURS, file], { stdio: ['pipe', 'inherit', 'inherit'] });
   const written = new Promise((ok, no) => ffmpeg.once('exit', code => (code ? no(new Error(`ffmpeg stopped with code ${code}`)) : ok())).once('error', no));
   written.catch(() => {}); // told at the end
   ffmpeg.stdin.on('error', () => {});
@@ -170,7 +171,8 @@ async function film(chrome, lang) {
 
   // The camera. roll() and cut(): what happens in between is not in the film.
   const real = () => performance.now();
-  let rolling = false, alive = true, from = 0, before = 0, slow = 1;
+  let rolling = false, alive = true, from = 0, before = 0, slow = 1, poster;
+  const now = () => (before + (rolling ? (real() - from) / SLOW : 0)) / 1000; // seconds of film
   const pace = async k => { slow = k; await js(`__slow(${k})`); await send('Animation.setPlaybackRate', { playbackRate: 1 / k }); };
   const roll = async () => { await pace(SLOW); from = real(); rolling = true; };
   const cut = async () => { rolling = false; before += (real() - from) / SLOW; await pace(1); };
@@ -183,9 +185,7 @@ async function film(chrome, lang) {
   })();
 
   // The hand. Times are in film time.
-  const app = code => js(`(async () => { const app = stage.app(), $ = s => app.document.querySelector(s), $$ = s => [...app.document.querySelectorAll(s)]; return (${code}); })()`);
   const wait = ms => sleep(ms * slow);
-  const until = async (what, code) => { for (let i = 0; i < 600; i++) { if (await app(code).catch(() => false)) return; await sleep(200); } throw new Error(`waited two minutes for: ${what}. The page says: ${await app('app.document.body.innerText.slice(0, 900)')}`); };
   const move = async (s, ms = 700, dx, dy) => {
     const p = await js(`(() => { const p = stage.at(${JSON.stringify(s)}, ${dx}, ${dy}); stage.point(p, ${ms}); return p; })()`);
     await wait(ms);
@@ -213,18 +213,12 @@ async function film(chrome, lang) {
   await send('Page.navigate', { url: `${chrome.origin}/stage.html` });
   await until('the app', `$('#welcome')?.open`);
   await app(`(() => { const make = app.L.map; app.maps = {}; app.L.map = (id, o) => (app.maps[id] = make(id, o)); })()`); // to find a place on them
-  await app(`$('#welcome-demo').click()`);
-  await until('the guide', `$('#tour').open`);
-  await sleep(500);
-  await app(`$('#tour-end').click()`);
-  await app(`$('.tab[data-tab=ai]').click()`);
-  await until('the AI', `$$('#ai-grid .verdict').length >= 8`);
+  await example();
   // A laptop needs about a tenth of a second for a photo. So does the AI in the film, however slow this computer is.
   await app(`(() => { const read = app.api.embed; app.api.embed = async x => { const t = app.performance.now(), e = await read(x), rest = 100 - (app.performance.now() - t); if (rest > 0) await new Promise(r => app.setTimeout(r, rest)); return e; }; })()`);
   await app(`$('.tab[data-tab=community]').click()`); // its map and its pictures, once, so that they are there at once
   await sleep(4000);
   await app(`$('.tab[data-tab=dashboard]').click()`);
-  await app(`$$('#guide button').find(b => /Απόκρυψη|Hide/.test(b.textContent))?.click()`);
   await sleep(5000);
 
   const scenes = {
@@ -276,7 +270,7 @@ async function film(chrome, lang) {
       js(`stage.zoom(null, 1, 500)`);
       await until('what the AI sees', `$('#why .see-bar')`);
       await wait(1000);
-      if (!only) fs.writeFileSync(file.replace('.mp4', '.jpg'), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).result.data, 'base64')); // the poster
+      poster = now();
       await wait(600);
       await click('#why [data-close]', 500);
       await wait(250);
@@ -350,7 +344,7 @@ async function film(chrome, lang) {
       if (only && !only.includes(name)) continue;
       if (name !== 'intro' && !rolling) { await js(`stage.open()`); await sleep(1200); await roll(); }
       await scene();
-      console.log(lang, name, ((before + (rolling ? (real() - from) / SLOW : 0)) / 1000).toFixed(1) + ' s');
+      console.log(lang, name, now().toFixed(1) + ' s');
     }
   } catch (e) { problem = e; } // the film ends where it went wrong: its last picture shows it
   await cut();
@@ -360,5 +354,6 @@ async function film(chrome, lang) {
   ffmpeg.stdin.end();
   await written;
   if (problem) throw problem;
-  console.log(file, `${(pictures / FPS).toFixed(1)} s, ${(fs.statSync(file).size / 1e6).toFixed(1)} MB, ${(taken / (before / 1000)).toFixed(0)} pictures a second taken`);
+  console.log(file, `${(pictures / FPS).toFixed(1)} s, ${(fs.statSync(file).size / 1e6).toFixed(1)} MB, ${(taken / now()).toFixed(0)} pictures a second taken`);
+  return only ? null : poster;
 }

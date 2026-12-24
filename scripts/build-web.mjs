@@ -25,7 +25,8 @@ const runtime = `vendor/ort-${JSON.parse(fs.readFileSync(path.join(root, 'node_m
 const runtimeFiles = ['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.wasm'].map(f => runtime + f);
 for (const f of runtimeFiles) cp(`node_modules/onnxruntime-web/dist/${path.basename(f)}`, `app/${f}`);
 const onnx = fs.readFileSync(path.join(root, 'models/vision-web.onnx')), PART = 8 << 20;
-const modelDir = `models/${createHash('sha256').update(onnx).digest('hex').slice(0, 12)}/`;
+const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+const modelDir = `models/${fingerprint(onnx)}/`;
 fs.mkdirSync(path.join(out, 'app', modelDir), { recursive: true });
 const model = Array.from({ length: Math.ceil(onnx.length / PART) }, (_, i) => {
   const file = `${modelDir}${String(i).padStart(2, '0')}.bin`;
@@ -84,11 +85,11 @@ parts['beaches-more'] = raw([`Στην εφαρμογή θα βρείτε ${new 
 const { all: tested } = JSON.parse(fs.readFileSync('src/ai/measured.json', 'utf8')), of100 = n => Math.round(n / tested.photos * 100);
 parts.measured = raw([`Πόσο σωστά απαντά; Το μετρήσαμε σε <b>${tested.photos} δημόσιες φωτογραφίες</b>: στο <b>${of100(tested.right)}%</b> βρήκε τη σωστή κατηγορία, και στο <b>${of100(tested.litter)}%</b> αν υπάρχουν απορρίμματα ή όχι.`,
   `How often is it right? We measured it on <b>${tested.photos} public photos</b>: for <b>${of100(tested.right)}%</b> it found the right category, and for <b>${of100(tested.litter)}%</b> whether there is litter or not.`]);
+const colour = n => (n > 300 ? 'red' : n > 20 ? 'orange' : 'green'); // as on the app's map: green is what the EU calls a clean beach
 parts.beaches = beaches.map(b => {
   const [, en, el, region] = b.site.match(/^(.+?) \((.+?)\), (.+)$/);
   const photo = b.shared_photos[0]?.path;
-  const c = b.litter > 300 ? 'red' : b.litter >= 100 ? 'orange' : 'green'; // the app's map legend
-  return `<li style="--c:var(--${c});--v:${(b.litter / beaches[0].litter).toFixed(3)}">${photo ? `<img src="app/${esc(photo)}" width="56" height="56" loading="lazy" alt="">` : '<span class="ph"><svg class="i"><use href="#i-waves"/></svg></span>'}
+  return `<li style="--c:var(--${colour(b.litter)});--v:${(b.litter / beaches[0].litter).toFixed(3)}">${photo ? `<img src="app/${esc(photo)}" width="56" height="56" loading="lazy" alt="">` : '<span class="ph"><svg class="i"><use href="#i-waves"/></svg></span>'}
           <span><b>${t([el, en])}</b><small>${t([REGION_EL[region] ?? region, region])}</small></span><span class="bar"><i></i><b data-pop>${b.litter}</b></span></li>`;
 }).join('\n          ');
 // Data story (data.html): what the reference surveys say about Greek beaches. Every number is computed here.
@@ -110,9 +111,9 @@ const yearsOf = Map.groupBy(presets, r => r.visited_at.slice(0, 4));
 const yearRows = [...yearsOf.entries()].sort().map(([y, rs]) => [y, median(rs.map(r => r.litter)), rs.length]);
 const temps = presets.map(r => r.temp).filter(x => x != null), phs = presets.map(r => r.ph).filter(x => x != null);
 const name = r => r.name ?? [r.site, r.site], area = r => r.area ?? ['', ''];
-const bars = (rows, max, cls = '') => `<ul class="bars ${cls}">${rows.map(([label, x, note = '']) => `
-      <li style="--v:${(x / max).toFixed(3)}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, ' ')}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
-const beachRow = r => [`${t(name(r))} <small>${t(area(r))}, ${r.visited_at.slice(0, 4)}</small>`, r.litter];
+const bars = (rows, max, cls = '') => `<ul class="bars ${cls}">${rows.map(([label, x, note = '', c]) => `
+      <li style="--v:${(x / max).toFixed(3)}${c ? `;--c:var(--${c})` : ''}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, ' ')}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
+const beachRow = r => [`${t(name(r))} <small>${t(area(r))}, ${r.visited_at.slice(0, 4)}</small>`, r.litter, '', colour(r.litter)];
 const [y0, y1] = [Math.min(...years), Math.max(...years)];
 const mid = median(latest.map(r => r.litter));
 parts.story = `
@@ -140,10 +141,11 @@ parts.story = `
     </section>
     <section>
       <h2>${t(['Οι πιο βρώμικες και οι πιο καθαρές', 'The dirtiest and the cleanest'])}</h2>
-      <p>${t(['Η τελευταία μέτρηση κάθε παραλίας.', 'The latest record of each beach.'])}</p>
+      <p>${t(['Η τελευταία μέτρηση κάθε παραλίας. Πράσινο: έως 20, το όριο της ΕΕ. Πορτοκαλί: έως 300. Κόκκινο: περισσότερα.',
+        'The latest record of each beach. Green: up to 20, the EU limit. Orange: up to 300. Red: more.'])}</p>
       <div class="two">
-        <div><h3>${t(['Πιο πολλά απορρίμματα', 'Most litter'])}</h3>${bars(ranked.slice(0, 5).map(beachRow), ranked[0].litter, 'red')}</div>
-        <div><h3>${t(['Πιο λίγα απορρίμματα', 'Least litter'])}</h3>${bars(ranked.slice(-5).reverse().map(beachRow), Math.max(...ranked.slice(-5).map(r => r.litter)), 'green')}</div>
+        <div><h3>${t(['Πιο πολλά απορρίμματα', 'Most litter'])}</h3>${bars(ranked.slice(0, 5).map(beachRow), ranked[0].litter)}</div>
+        <div><h3>${t(['Πιο λίγα απορρίμματα', 'Least litter'])}</h3>${bars(ranked.slice(-5).reverse().map(beachRow), Math.max(...ranked.slice(-5).map(r => r.litter)))}</div>
       </div>
     </section>
     <section>
@@ -233,7 +235,8 @@ fs.writeFileSync(path.join(out, 'en/index.html'), en.replace(/(href|src|poster)=
 const version = Date.now().toString(36);
 for (const f of ['index.html', 'en/index.html', 'privacy.html', '404.html', 'poster.html', 'data.html', 'teachers.html']) {
   const file = path.join(out, f);
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/(site\.css|site\.js|app\/theme\.js)"/g, `$1?v=${version}"`));
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/(site\.css|site\.js|app\/theme\.js)"/g, `$1?v=${version}"`)
+    .replace(/(video\/demo-\w+\.\w+)"/g, (_, film) => `${film}?v=${fingerprint(fs.readFileSync(path.join(out, film)))}"`)); // big: a new address only for a new film
 }
 // The app's files too: Cloudflare tells browsers to keep scripts and styles for 4 hours. In the page every local script
 // and style, in the scripts every './name.js' or './name.json' (all addresses there are relative to the page).

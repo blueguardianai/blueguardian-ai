@@ -158,7 +158,7 @@ main { view-transition-name: main; overflow-x: hidden; }
 .chart { min-width: 0; }
 .chart figcaption { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 .chart figcaption b { color: var(--text); }
-.chart figcaption small { font-weight: 500; }
+.chart figcaption small { display: inline-block; font-weight: 500; } /* on the next line as one piece */
 .chart > div { position: relative; }
 .ch { display: block; max-width: 100%; height: auto; overflow: visible; font-size: 12px; font-weight: 550; }
 .ch text { fill: var(--muted); font-variant-numeric: tabular-nums; }
@@ -190,7 +190,7 @@ main { view-transition-name: main; overflow-x: hidden; }
 @keyframes col-up { from { scale: 1 0; } }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.tile { display: grid; gap: 4px; padding: 14px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--elev); }
+.tile { display: grid; align-content: space-between; gap: 4px; padding: 14px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--elev); }
 .tile > span { color: var(--muted); font-size: 13px; }
 .tile b { font-size: 30px; line-height: 1.1; font-weight: 680; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 18px; color: var(--muted); font-size: 13px; }
@@ -330,6 +330,7 @@ html:not(.started) main::before { content: ""; position: fixed; inset: 0; margin
 .cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .col h2 { margin-bottom: 6px; }
 .col > p { margin-top: 6px; }
+.col > .btn { margin-top: 12px; }
 .col .date { color: var(--muted); }
 .result { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 .result h2 { grid-column: 1 / -1; margin-bottom: 4px; }
@@ -479,11 +480,15 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .form label > span { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .form em { font-style: normal; font-weight: 450; }
 .form small { font-size: 12.5px; font-weight: 450; color: var(--muted); }
-.dlg-body h3 .btn { margin-left: auto; padding: 5px 11px; font-size: 13.5px; }
+.dlg-body h3 .btn { padding: 5px 11px; font-size: 13.5px; }
+.dlg-body h3 .btn:first-of-type { margin-left: auto; }
 .dlg-body h3 .loc { font-weight: 450; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .dlg-body h3 + .hint { margin: -6px 0 10px; font-size: 13px; }
 .drop { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; border-radius: var(--inner); color: var(--muted); border: 1.5px dashed var(--line-strong); transition: border-color .15s, background .15s, color .15s; }
 .drop .i { width: 26px; height: 26px; --iw: 1.6; }
+/* What a mouse can do there, or what a finger can. */
+.drop .touch { display: none; }
+@media (hover: none) { .drop .mouse { display: none; } .drop .touch { display: inline; } }
 .drop:hover, .dragging .drop { color: var(--text); border-color: var(--accent); background: color-mix(in oklch, var(--accent) 7%, transparent); }
 #obs-photos:not(:empty) { margin-bottom: 12px; }
 #obs-photos:not(:empty) + .drop { padding: 12px; flex-direction: row; justify-content: center; }
@@ -1138,7 +1143,7 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
   .b-history li { grid-template-columns: 128px minmax(0, 1fr) 5ch; }
   .com-tools { flex-direction: column; align-items: stretch; }
   #com-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  #com-tiles .tile { padding: 12px; align-content: space-between; }
+  #com-tiles .tile { padding: 12px; }
   #com-tiles .tile b { font-size: 24px; }
   .com-tools select { width: 100%; }
 }
@@ -1166,7 +1171,7 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .b-cmp li.good { --c: var(--good); } .b-cmp li.warm { --c: var(--warm); } .b-cmp li.bad { --c: var(--bad); }
 /* Year slider under the community map. */
 .years { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 4px 2px; }
-.years input[type=range] { flex: 1 1 140px; min-width: 0; accent-color: var(--accent); }
+.years input[type=range] { flex: 1 1 140px; min-width: 0; padding: 0; accent-color: var(--accent); }
 .years output { min-width: 15ch; margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* Quiz (Solutions). */

@@ -151,7 +151,7 @@ footer { padding-bottom: max(48px, calc(24px + env(safe-area-inset-bottom))); }
 @keyframes pop { from { opacity: 0; scale: .85; } }
 /* Cards rise into place as they scroll into view. */
 @supports (animation-timeline: view()) {
-  .reveal, .icon-list li, .cats li, .chain li, .trio li, .protos li, .bac > li, .tiles li, .places li, .dots li, .projects li, .howto li, .roles li, .deck > li { animation: rise var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
+  .icon-list li, .cats li, .chain li, .trio li, .protos li, .bac > li, .tiles li, .places li, .dots li, .projects li, .howto li, .roles li, .deck > li { animation: rise var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
   .ring li { animation: pop var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 35%; } /* moves nothing: their translate puts them on the circle */
 }
 /* Instant theme switch: while the theme flips, nothing transitions (theme.js switchTheme). */
@@ -179,7 +179,12 @@ footer { padding-bottom: max(48px, calc(24px + env(safe-area-inset-bottom))); }
 button, a, .btn { touch-action: manipulation; }
 
 /* Demo video, live totals, about and credits */
+.shot.video { position: relative; }
+.shot.video:not(.on):has(.play:not([hidden])) { cursor: pointer; }
 .shot.video video { vertical-align: top; width: 100%; height: auto; border-radius: calc(var(--r) - var(--p)); background: var(--bg); }
+.shot.video .play { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; box-shadow: 0 12px 40px oklch(0.2 0.08 258 / .55); transition: opacity .25s, visibility .25s, scale .25s var(--ease); }
+.shot.video .play .i { fill: currentColor; }
+.shot.video.on .play { opacity: 0; visibility: hidden; scale: .9; }
 .stats:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 24px 0 0; }
 .stats div { padding: 20px 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--elev); }
 .stats dt { font-size: 14px; font-weight: 550; color: var(--muted); }
@@ -553,6 +558,7 @@ html[lang="el"] .ev-card ol li::before { content: counter(opt, lower-greek); tex
   .split > .art { order: -1; }
 }
 @media (max-width: 700px) {
+  .shot.video .play { padding: 8px 14px; font-size: 14px; }
   /* The circle becomes a two-column list. */
   .ring { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 12px; aspect-ratio: auto; counter-reset: step; }
   .ring::before, .ring .ring-core { display: none; }
@@ -703,7 +709,6 @@ html[lang="en"] [data-tip-el]::after { content: attr(data-tip-en); }
 .story h3 { font-size: 16px; margin: 18px 0 6px; }
 .story .bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; color: var(--text); }
 .story .bars li { --c: var(--blue); display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) 6ch; align-items: center; column-gap: 12px; font-size: 15px; }
-.story .bars.red li { --c: var(--red); } .story .bars.green li { --c: var(--green); }
 .story .bars li > span small { display: block; color: var(--muted); font-size: 13px; font-weight: 550; }
 .story .bars li > i { height: 12px; border-radius: 99px; background: color-mix(in oklab, var(--text) 8%, transparent); position: relative; overflow: hidden; }
 .story .bars li > i::after { content: ""; position: absolute; inset: 0; transform-origin: left; scale: var(--v) 1; border-radius: inherit; background: var(--c); }
