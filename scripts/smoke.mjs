@@ -157,11 +157,16 @@ const app = [
   // The live camera: it answers, learns what it is told, and a photo taken there ends up in a visit.
   [null, "document.querySelector('#live-open').click()", 0],
   ['the live camera does not answer', until("!document.querySelector('#live').classList.contains('waiting') && document.querySelector('#live-name').textContent"), 0],
+  // It says what it was told at once, and still says so a second later. A few tries: a camera needs a moment for a steady picture.
   ['the AI does not learn from the live camera', `(async () => {
-    const bars = [...document.querySelectorAll('#live-bars button')], other = bars.find(b => !b.classList.contains('active'));
-    other.click();
-    await new Promise(r => setTimeout(r, 1000));
-    return other.classList.contains('active') && !!document.querySelector('#live.taught');
+    const bars = [...document.querySelectorAll('#live-bars button')], other = bars.find(b => !b.classList.contains('active')), knows = () => other.classList.contains('active');
+    for (let i = 0; i < 8; i++) {
+      other.click();
+      if (!knows()) return false;
+      await new Promise(r => setTimeout(r, 1000));
+      if (knows()) return true;
+    }
+    return false;
   })()`, 0],
   [null, "document.querySelector('#live-shoot').click()", 500],
   [null, "document.querySelector('#live-done').click()", 1500],

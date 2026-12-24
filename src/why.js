@@ -24,8 +24,7 @@ export async function openWhy(photo, app, { onChange, onClose } = {}) {
     <header class="sheet-head"><h2 id="why-title">${t('seeTitle')}</h2>
       <button type="button" class="btn icon" data-close aria-label="${t('close')}">${app.icon('x')}</button></header>
     <div class="why">
-      <div class="why-photo"><figure class="see"><img src="${app.url(photo)}" alt=""><div class="see-dots" aria-hidden="true"></div><i class="see-frame" hidden></i></figure>
-        <div class="see-sum" role="status"></div></div>
+      <div class="why-photo">${seeHtml(photo, app)}<div class="see-sum" role="status"></div></div>
       <div class="why-text"><p class="busy">${app.busyText()}</p></div>
     </div>`;
   body.querySelector('[data-close]').onclick = () => dlg.close();
@@ -35,7 +34,10 @@ export async function openWhy(photo, app, { onChange, onClose } = {}) {
     if (!photo.emb) await app.analyze(photo);
     if (mine !== turn) return;
     tell(photo, app, onChange);
-    await scan(photo, app, () => mine === turn);
+    const sum = body.querySelector('.see-sum');
+    sum.innerHTML = `<p class="hint">${t('seeScanning')}</p>`;
+    const count = await scan(body.querySelector('.see'), photo, app, () => mine === turn);
+    if (count) sum.innerHTML = `<p><b>${saysHtml(count, app)}</b></p>${sharesHtml(count, app)}<p class="hint">${t('seeHow')}</p>`;
   } catch (e) {
     if (mine === turn) body.querySelector('.busy, .see-sum').textContent = app.aiProblem(e);
   }
@@ -64,13 +66,28 @@ function tell(photo, app, onChange) {
   if (onChange) app.wireBars(box, photo, () => { onChange(); tell(photo, app, onChange); });
 }
 
-// Reads the photo piece by piece; a dot per spot shows the answer there. A press on the photo hides the dots.
-async function scan(photo, app, go) {
-  const { CLASSES, TEXT, cname, percents } = app, five = [...TEXT.classes, TEXT.nothing];
+export const seeHtml = (photo, app) => `<figure class="see"><img src="${app.url(photo)}" alt=""><div class="see-dots" aria-hidden="true"></div><i class="see-frame" hidden></i></figure>`;
+const total = count => count.reduce((a, b) => a + b);
+// "Litter at 12 of the 35 spots", and the share of everything the AI saw: a bar with its legend.
+export function saysHtml(count, { CLASSES }) {
+  const litter = CLASSES.reduce((n, c, k) => n + isLitter(c) * count[k], 0);
+  return litter ? t('seeLitter', { n: litter, of: total(count) }) : t('seeNoLitter');
+}
+export function sharesHtml(count, { CLASSES, cname, percents }) {
+  const pct = percents(count.map(n => n / total(count))), seen = [...count.keys()].filter(k => count[k]);
+  const color = k => CLASSES[k]?.color ?? 'var(--else)';
+  return `<div class="see-bar">${seen.map(k => `<i style="--c:${color(k)};flex:${count[k]}"></i>`).join('')}</div>
+    <ul class="legend">${seen.map(k => `<li style="--c:${color(k)}"><i class="dot"></i>${CLASSES[k] ? cname(CLASSES[k]) : t('somethingElse')} <b>${pct[k]}%</b></li>`).join('')}</ul>`;
+}
+
+// Reads the photo in a seeHtml() figure piece by piece; a dot per spot shows the answer there. A press on the photo hides
+// the dots. go() turns false once nobody looks at it any more. Returns how many spots each category got.
+export async function scan(figure, photo, app, go) {
+  const { CLASSES, TEXT } = app, five = [...TEXT.classes, TEXT.nothing];
   const bmp = await createImageBitmap(await (await fetch(app.url(photo))).blob()), grid = pieces(bmp.width, bmp.height);
   if (!go()) return bmp.close();
   if (!read.has(photo.emb)) read.set(photo.emb, []);
-  const answers = read.get(photo.emb), figure = body.querySelector('.see'), dots = figure.querySelector('.see-dots'), frame = figure.querySelector('.see-frame'), sum = body.querySelector('.see-sum');
+  const answers = read.get(photo.emb), dots = figure.querySelector('.see-dots'), frame = figure.querySelector('.see-frame');
   figure.style.setProperty('--ratio', bmp.width / bmp.height);
   dots.style.cssText = `--cols:${grid.cols};--rows:${grid.rows}`;
   dots.innerHTML = '<i></i>'.repeat(grid.cols * grid.rows);
@@ -85,7 +102,6 @@ async function scan(photo, app, go) {
     });
   };
   draw();
-  sum.innerHTML = `<p class="hint">${t('seeScanning')}</p>`;
   for (let i = answers.length; i < grid.list.length; i++) {
     const p = grid.list[i], pct = (x, of) => `${(x / of * 100).toFixed(2)}%`;
     frame.hidden = false;
@@ -97,10 +113,5 @@ async function scan(photo, app, go) {
   }
   bmp.close();
   frame.hidden = true;
-  // How much of the photo is litter, and the share of everything the AI saw.
-  const count = five.map((_, k) => best.filter(s => s.k === k).length), litter = CLASSES.reduce((n, c, k) => n + isLitter(c) * count[k], 0), pct = percents(count.map(n => n / best.length));
-  sum.innerHTML = `<p><b>${litter ? t('seeLitter', { n: litter, of: best.length }) : t('seeNoLitter')}</b></p>
-    <div class="see-bar">${count.map((n, k) => n && `<i style="--c:${CLASSES[k]?.color ?? 'var(--else)'};flex:${n}"></i>`).filter(Boolean).join('')}</div>
-    <ul class="legend">${count.map((n, k) => n && `<li style="--c:${CLASSES[k]?.color ?? 'var(--else)'}"><i class="dot"></i>${CLASSES[k] ? cname(CLASSES[k]) : t('somethingElse')} <b>${pct[k]}%</b></li>`).filter(Boolean).join('')}</ul>
-    <p class="hint">${t('seeHow')}</p>`;
+  return five.map((_, k) => best.filter(s => s.k === k).length);
 }
