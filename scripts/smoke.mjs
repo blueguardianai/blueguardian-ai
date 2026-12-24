@@ -1,5 +1,6 @@
 // Pre-deploy check: serves dist/web, opens the website and the app in headless Chrome (desktop and phone width)
 // and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, or a beach sheet does not open.
+// Then it tries to lose a student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs.
 // Run after `npm run build:web`: npm run check
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,8 +29,7 @@ for (let i = 0; ; i++) { // wait for both to answer
 }
 
 const failures = [];
-async function check(page, width, steps) {
-  const label = `${page} @${width}px`;
+async function openTab(label, width) {
   const tab = await (await fetch(`http://127.0.0.1:${DEBUG}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener('open', r, { once: true }));
@@ -44,11 +44,17 @@ async function check(page, width, steps) {
     }
   });
   const send = (method, params = {}) => new Promise(r => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
-  const js = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.result?.value;
+  // As if a person had pressed something: without that, Chrome lets Esc close a dialog before the page can ask.
+  const js = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })).result.result?.value;
   const expect = async (what, expression) => { if (!(await js(expression))) failures.push(`${label}: ${what}`); };
 
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  return { send, js, expect, close: () => ws.close() };
+}
+
+async function check(page, width, steps) {
+  const { send, js, expect, close } = await openTab(`${page} @${width}px`, width);
   await send('Page.navigate', { url: ORIGIN + page });
   await sleep(3000);
   await js('(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { scrollTo(0, y); await new Promise(r => setTimeout(r, 50)); } scrollTo(0, 0); })()');
@@ -57,7 +63,40 @@ async function check(page, width, steps) {
     if (what) await expect(what, expression); else await js(expression);
     await sleep(wait);
   }
-  ws.close();
+  close();
+}
+
+// Runs after the app checks, in the same browser profile: the example beach is already there.
+async function checkSaving() {
+  const app = ORIGIN + '/app/', one = await openTab('saving, tab 1', 1280), two = await openTab('saving, tab 2', 1280);
+  const type = (tab, name, value) => tab.js(`(f => { f.value = ${JSON.stringify(value)}; f.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('#obs-form').elements[${JSON.stringify(name)}])`);
+  const esc = async tab => { for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(500); };
+  const saved = `new Promise(ok => { const q = indexedDB.open('blueguardian', 1); q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get('db'); r.onsuccess = () => { q.result.close(); ok(r.result.observations.map(o => o.site)); }; }; })`;
+  const submit = "document.querySelector('#obs-form [type=submit]').click()";
+  for (const tab of [one, two]) { await tab.send('Page.navigate', { url: app }); await sleep(2500); }
+
+  await one.send('Page.bringToFront');
+  await one.js("document.querySelector('#new-obs').click()");
+  await type(one, 'site', 'Check One');
+  await one.js("document.querySelector('#file-photos').dispatchEvent(new Event('cancel', { bubbles: true }))"); // the photo picker closed without a photo
+  await esc(one);
+  await one.expect('Esc closed a half-filled visit without asking', "document.querySelector('#ask').open && document.querySelector('#obs-dialog').open");
+  await one.js("document.querySelector('#ask-no').click()");
+  await sleep(600);
+  await one.send('Page.reload');
+  await sleep(2500);
+  await one.expect('a reload lost the half-filled visit', "document.querySelector('#obs-dialog').open && document.querySelector('[name=site]').value === 'Check One'");
+  await one.js(submit);
+  await sleep(500);
+
+  await two.send('Page.bringToFront');
+  await two.js("document.querySelector('#new-obs').click()");
+  await type(two, 'site', 'Check Two');
+  await two.js(submit + '; location.reload()'); // saving and leaving in the same moment
+  await sleep(2500);
+  await two.expect('a visit was lost with two tabs open or a quick reload', `${saved}.then(s => s.includes('Check One') && s.includes('Check Two'))`);
+  await one.expect('the first tab does not show what the second one saved', "(document.querySelector('.tab[data-tab=observations]').click(), new Promise(r => setTimeout(() => r(document.querySelector('#obs-list').textContent.includes('Check Two')), 800)))");
+  for (const tab of [one, two]) tab.close();
 }
 
 await check('/', 1440, []);
@@ -81,6 +120,7 @@ const app = [
 ];
 await check('/app/', 1440, app);
 await check('/app/', 390, app);
+await checkSaving();
 
 if (failures.length) { console.error(`check: ${failures.length} problem(s)\n` + failures.join('\n')); await done(1); }
 console.log('check: ok');

@@ -10,9 +10,10 @@ if (!window.api) {
     req.onerror = () => reject(req.error);
   });
   const kv = async (mode, fn) => {
-    const store = (await idb).transaction('kv', mode).objectStore('kv');
+    const tx = (await idb).transaction('kv', mode);
     return new Promise((resolve, reject) => {
-      const req = fn(store);
+      const req = fn(tx.objectStore('kv'));
+      if (mode === 'readwrite') tx.commit?.(); // do not wait for the page: it may be closing
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
@@ -67,7 +68,22 @@ if (!window.api) {
       navigator.storage?.persist?.(); // ask the browser not to evict our data
     })(),
     loadDb: async () => (await kv('readonly', s => s.get('db'))) ?? null,
-    saveDb: json => kv('readwrite', s => s.put(JSON.parse(json), 'db')),
+    // Hands `next` what is stored and writes what it returns, in one transaction: no other tab can write in between.
+    // Resolves once it is really saved, rejects if it is not (a full disk).
+    updateDb: async next => {
+      const tx = (await idb).transaction('kv', 'readwrite'), store = tx.objectStore('kv');
+      return new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error('not saved'));
+        store.get('db').onsuccess = e => {
+          try { store.put(next(e.target.result ?? null), 'db'); tx.commit?.(); }
+          catch (err) { reject(err); tx.abort(); }
+        };
+      });
+    },
+    // The visit form as it is being filled in, so a closed page or a phone that ran out of memory loses nothing.
+    loadDraft: async () => (await kv('readonly', s => s.get('draft'))) ?? null,
+    saveDraft: draft => kv('readwrite', s => (draft ? s.put(draft, 'draft') : s.delete('draft'))),
     savePhoto: async (bytes, ext) => {
       const name = crypto.randomUUID() + ext;
       await (await photos()).put(photoUrl(name), new Response(bytes, { headers: { 'content-type': 'image/jpeg' } }));

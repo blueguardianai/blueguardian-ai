@@ -1,4 +1,6 @@
-import { predict, dot } from './ai/predict.js';
+import { Scorer, dot } from './ai/predict.js';
+import { snapshot, mergeVisits, unsaved, recover } from './store.js';
+import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { renderQuiz } from './quiz.js';
@@ -20,6 +22,7 @@ translate();
 
 const CLASSES = await (await fetch('ai/classes.json')).json();
 const TEXT = await (await fetch(api.textEmbeds)).json();
+const scorer = Object.assign(new Scorer(TEXT.classes), { stale: true });
 const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB';
 const DAY = 864e5;
 // CLIP image preprocessing (openai/clip-vit-*): 224x224, these mean/std per channel.
@@ -31,6 +34,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const fmtDate = d => new Date(d).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 const localIso = ms => new Date(ms - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const num = v => (v === '' || v == null ? null : Number(v));
+const show2 = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 2 }); // 8.05, in Greek 8,05
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const pctOf = p => (p * 100).toFixed(0);
 const cname = c => c[lang];
@@ -49,18 +53,62 @@ function css(color) {
   return `rgba(${r},${g},${b},${(a / 255).toFixed(2)})`;
 }
 
+// ---------- saving ----------
+
 const stored = await api.loadDb();
-let db = stored ?? { version: 1, observations: [] };
-// Embeddings only compare within one model (backups from the old desktop app used another one).
+const db = stored ?? { version: 1, observations: [] };
+const base0 = snapshot(db.observations);
+const late = localStorage.unsaved; // changes the last page could not finish saving
+if (late) try { db.observations = recover(db.observations, late); } catch { localStorage.removeItem('unsaved'); }
+// Embeddings only compare within one model (backups from an older version used another one).
 if (db.model !== TEXT.model) {
   for (const o of db.observations) for (const p of o.photos) p.emb = null;
   db.model = TEXT.model;
 }
-let saveTimer;
-const save = () => {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api.saveDb(JSON.stringify(db)), 300);
-};
+
+// Every change is written at once. The write first merges whatever another open tab saved meanwhile (store.js),
+// and the other tabs are told, so they show it too.
+let base = base0, rev = db.rev ?? 0; // what this tab last read or wrote
+let writing = null, again = false;
+const tabs = window.BroadcastChannel && new BroadcastChannel('blueguardian');
+function save() {
+  scorer.stale = true;
+  again = true;
+  return writing ??= (async () => {
+    try { while (again) { again = false; await write(); } }
+    catch (e) { console.error(e); toast(t(e.name === 'QuotaExceededError' ? 'saveFull' : 'saveFailed'), true); }
+    writing = null;
+  })();
+}
+async function write() {
+  let merged = false, now, next;
+  await api.updateDb(there => {
+    next = (there?.rev ?? 0) + 1;
+    if (there && (there.rev ?? 0) !== rev) {
+      db.observations = mergeVisits(base, db.observations, there.observations);
+      merged = true;
+    }
+    now = snapshot(db.observations);
+    return { ...db, rev: next };
+  });
+  [base, rev] = [now, next];
+  localStorage.removeItem('unsaved');
+  tabs?.postMessage(rev);
+  if (merged) { scorer.stale = true; render(); }
+}
+// Another tab saved, or this one was asleep and may have missed it.
+async function catchUp() {
+  if (writing) return void (again = true); // the write in progress merges it
+  const there = await api.loadDb();
+  if (writing || !there || (there.rev ?? 0) === rev) return;
+  db.observations = mergeVisits(base, db.observations, there.observations);
+  [base, rev] = [snapshot(there.observations), there.rev ?? 0];
+  scorer.stale = true;
+  render();
+}
+if (tabs) tabs.onmessage = catchUp;
+addEventListener('pagehide', () => { if (writing) try { localStorage.unsaved = unsaved(base, db.observations); } catch {} });
+addEventListener('visibilitychange', () => document.visibilityState === 'visible' && catchUp());
 
 // ---------- AI ----------
 
@@ -84,15 +132,20 @@ async function analyze(photo) {
 }
 
 const allPhotos = () => db.observations.flatMap(o => o.photos.map(p => ({ ...p, obs: o, ref: p })));
-const examples = skip =>
-  allPhotos()
-    .filter(p => p.label && p.emb && p.ref !== skip)
-    .map(p => ({ emb: p.emb, k: CLASSES.findIndex(c => c.id === p.label) }));
+// Learns from every photo a student verified. `stale`: something was saved, so look for new or changed labels.
+const classIndex = Object.fromEntries(CLASSES.map((c, k) => [c.id, k]));
+function learn() {
+  if (!scorer.stale) return;
+  scorer.stale = false;
+  scorer.sync(db.observations.flatMap(o => o.photos).filter(p => p.label && p.emb).map(p => [p.file, p.emb, classIndex[p.label]]));
+}
 
 // The class a photo counts as: the student's label if verified, else the AI's guess.
+// A verified photo is scored without its own label (leave-one-out), so `ai` is what the AI would really have said.
 function classify(photo) {
   if (!photo.emb) return null;
-  const { k, probs } = predict(photo.emb, TEXT.classes, examples(photo));
+  learn();
+  const { k, probs } = scorer.score(photo.emb, photo.file);
   return { ai: CLASSES[k].id, probs, final: photo.label ?? CLASSES[k].id };
 }
 
@@ -190,7 +243,8 @@ function show(tab) {
     current = tab;
     render();
   };
-  document.startViewTransition ? document.startViewTransition(swap) : swap();
+  if (document.startViewTransition && !document.hidden) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
+  else swap();
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => show(b.dataset.tab));
 function render() {
@@ -266,6 +320,26 @@ function toast(text, bad = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.hidePopover(), bad ? 4000 : 2600);
 }
+// A question in the app's own look and language: the browser's confirm() box speaks the browser's language and names
+// the web address. Resolves to true or false; with `input`, to what was typed, or null.
+const askDlg = $('#ask');
+function ask(text, { ok, no = t('cancel'), danger = false, input = false } = {}) {
+  const field = $('#ask-input');
+  $('#ask-text').textContent = text;
+  $('#ask-ok').textContent = ok;
+  $('#ask-no').textContent = no;
+  $('#ask-ok').className = 'btn ' + (danger ? 'danger solid' : 'primary');
+  field.hidden = !input;
+  field.value = '';
+  askDlg.returnValue = '';
+  askDlg.showModal();
+  (input ? field : $('#ask-no')).focus(); // so Enter does not delete anything by accident
+  return new Promise(done => askDlg.addEventListener('close', () => {
+    const yes = askDlg.returnValue === 'ok';
+    done(input ? (yes && field.value.trim()) || null : yes);
+  }, { once: true }));
+}
+$('#ask-no').onclick = () => askDlg.close('');
 const shake = el => { el.classList.remove('shake'); requestAnimationFrame(() => el.classList.add('shake')); };
 // Text state swap: the old words blur out, the new ones blur in.
 async function swapText(el, text) {
@@ -300,14 +374,23 @@ const thumbs = (o, cls = '') =>
   `<div class="thumbs ${cls}">${o.photos.slice(0, 4).map(p => `<img src="${api.photoUrl(p.file)}" loading="lazy" alt="">`).join('')}</div>`;
 // `o` is a local visit or a shared one; both carry temp, ph and litter.
 const metrics = o => [
-  o.temp != null && `<span>${icon('thermometer')}${o.temp} °C</span>`,
-  o.ph != null && `<span>${icon('droplet')}pH ${o.ph}</span>`,
-  o.litter != null && `<span>${icon('trash')}${o.litter} ${t('items')}</span>`,
+  o.temp != null && `<span>${icon('thermometer')}${show2(o.temp)} °C</span>`,
+  o.ph != null && `<span>${icon('droplet')}pH ${show2(o.ph)}</span>`,
+  o.litter != null && `<span>${icon('trash')}${show2(o.litter)} ${t(o.litter === 1 ? 'item' : 'items')}</span>`,
   o.items && Object.keys(o.items).length && `<span class="types">${Object.entries(o.items).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([k, n]) => `${t('it_' + k)} ${n}`).join(' · ')}</span>`,
 ].filter(Boolean).join('');
 const cleanItems = items => Object.fromEntries(Object.entries(items)
   .filter(([k, n]) => ITEM_KEYS.includes(k) && Number.isFinite(n) && n > 0).map(([k, n]) => [k, Math.round(n)]));
+// Long lists start with one or two screens of cards; a button adds the next ones. Hundreds of cards at once stall a phone.
+const PER_PAGE = { visits: 20, ai: 24 }, pageSize = { ...PER_PAGE };
+function moreButton(box, list, total) {
+  const left = total - pageSize[list];
+  if (left <= 0) return;
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn more', textContent: t('showMore', { n: left }) });
+  b.onclick = () => { pageSize[list] += PER_PAGE[list]; render(); };
+  box.append(b);
+}
 const emptyState = (text, button, id, ic) =>
   `<div class="empty">${ic ? `<span class="empty-ic">${icon(ic)}</span>` : ''}<p>${text}</p>${button ? `<button class="btn primary" id="${id}">${button}</button>` : ''}</div>`;
 
@@ -317,12 +400,11 @@ const emptyState = (text, button, id, ic) =>
 function guideSteps() {
   const own = db.observations.filter(o => !o.demo);
   const photos = own.flatMap(o => o.photos);
-  const has = (site, s) => own.some(o => o.site === site && o.stage === s);
   return [
     { key: 'Visit', done: own.length > 0, go: () => openObs(null) },
     { key: 'Photos', done: photos.length > 0, go: () => openObs(own.at(-1) ?? null) },
     { key: 'Check', done: photos.some(p => p.label), go: () => show('ai') },
-    { key: 'Compare', done: own.some(o => has(o.site, 'before') && has(o.site, 'after')), go: () => show('compare') },
+    { key: 'Compare', done: own.some(o => rounds(visitsAt(o.site)).some(complete)), go: () => show('compare') },
   ];
 }
 
@@ -764,14 +846,15 @@ function insights(only) {
   const out = [];
   for (const site of only ? [only] : sites().keys()) {
     const v = visitsAt(site);
-    const before = v.findLast(o => o.stage === 'before'), after = v.findLast(o => o.stage === 'after');
-    if (before?.litter != null && after?.litter != null) {
-      const a = before.litter, b = after.litter;
-      const vars = { site: esc(site), a, b, pct: a ? Math.abs(Math.round(((b - a) / a) * 100)) : 0 };
-      out.push(b < a ? { tone: 'good', text: t('insLitterDown', vars), go: 'compare' }
-        : b > a ? { tone: 'bad', text: t('insLitterUp', vars), go: 'compare' }
+    const all = rounds(v), { before, after } = all.findLast(complete) ?? {};
+    const c = change(before?.litter, after?.litter);
+    if (c) {
+      const vars = { site: esc(site), a: before.litter, b: after.litter, pct: Math.abs(c.pct ?? 0) };
+      out.push(c.diff < 0 ? { tone: 'good', text: t('insLitterDown', vars), go: 'compare' }
+        : c.diff > 0 ? { tone: 'bad', text: t(before.litter ? 'insLitterUp' : 'insLitterNew', vars), go: 'compare' }
         : { text: t('insLitterSame', vars), go: 'compare' });
-    } else if (before && !after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
+    }
+    if (all.at(-1)?.before && !all.at(-1).after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
     const days = Math.floor((Date.now() - new Date(v.at(-1).date)) / DAY);
     if (days >= 30 && !v.at(-1).demo) out.push({ text: t('insStale', { site: esc(site), n: days }) });
     const last = v.findLast(o => o.litter != null), cmp = last && compareRef(last.litter, last.lat, last.lon);
@@ -793,6 +876,8 @@ function insights(only) {
 }
 
 function renderDashboard() {
+  $('#draft-banner').hidden = !keptDraft;
+  if (keptDraft) $('#draft-text').textContent = t('draftKept', { site: keptDraft.draft.site || t('noName') });
   $('#demo-banner').hidden = !hasDemo();
   $('#install-banner').hidden = !installPrompt || !db.observations.some(o => !o.demo);
   renderGuide();
@@ -887,10 +972,10 @@ function renderSiteCharts() {
 
 function renderObservations() {
   const list = [...db.observations].sort((a, b) => b.date.localeCompare(a.date));
-  $('#obs-list').innerHTML = list.length ? list.map(o => {
+  $('#obs-list').innerHTML = list.length ? list.slice(0, pageSize.visits).map(o => {
     const share = classShare([o]);
     return `
-      <div class="obs card" data-id="${o.id}" tabindex="0" role="button">
+      <div class="obs card" data-id="${esc(o.id)}" tabindex="0" role="button">
         ${thumbs(o)}
         <div class="grow">
           <h3>${esc(o.site)} <span class="stage ${o.stage}">${stage(o.stage)}</span>${o.demo ? `<span class="example">${t('example')}</span>` : ''}</h3>
@@ -902,10 +987,11 @@ function renderObservations() {
           ${o.notes ? `<p class="notes">${esc(o.notes)}</p>` : ''}
         </div>
         ${o.demo ? '' : o.shared
-          ? `<button class="btn shared" data-unshare="${o.id}" title="${t('unshare')}">${icon('check')}${t('shared')}</button>`
-          : `<button class="btn" data-share="${o.id}">${icon('share')}${t('share')}</button>`}
+          ? `<button class="btn shared" data-unshare="${esc(o.id)}" title="${t('unshare')}">${icon('check')}${t('shared')}</button>`
+          : `<button class="btn" data-share="${esc(o.id)}">${icon('share')}${t('share')}</button>`}
       </div>`;
   }).join('') : emptyState(`<b>${t('visitsEmpty')}</b>${t('stepVisitText')}`, icon('plus') + t('newVisit'), 'empty-new', 'list');
+  moreButton($('#obs-list'), 'visits', list.length);
   $('#empty-new')?.addEventListener('click', () => openObs(null));
   const byId = id => db.observations.find(o => o.id === id);
   document.querySelectorAll('#obs-list .obs').forEach(el => {
@@ -918,6 +1004,7 @@ function renderObservations() {
 }
 
 let obsMap, obsMarker, draft, original, addedFiles;
+let touched = false; // something was typed, picked or added since the form opened
 const dlg = $('#obs-dialog');
 const form = $('#obs-form').elements;
 
@@ -943,17 +1030,22 @@ $('#obs-tally').addEventListener('click', e => {
   const input = form['it_' + b.dataset.k];
   input.value = Math.max(0, (num(input.value) ?? 0) + Number(b.dataset.step)) || '';
   syncTally();
+  keepDraft();
 });
 $('#obs-tally').addEventListener('input', syncTally);
 
 // `preset` pre-fills a new observation, e.g. the beach and stage when coming from Before / After.
-function openObs(obs, preset = {}) {
+// `kept` is a form that was open when the page closed.
+function openObs(obs, preset = {}, kept = null) {
+  if (keptDraft && !kept) { reopenDraft(); return toast(t('draftFirst')); } // one form at a time: never write over the kept one
   original = obs;
-  draft = obs ? structuredClone(obs) : {
+  draft = kept ? kept.draft : obs ? structuredClone(obs) : {
     id: crypto.randomUUID(), site: '', lat: null, lon: null, stage: 'monitor', date: localIso(Date.now()),
     temp: null, ph: null, litter: null, notes: '', photos: [], ...preset,
   };
-  addedFiles = [];
+  addedFiles = kept ? kept.added : [];
+  touched = !!kept;
+  holdDraft();
   for (const k of ['site', 'date', 'stage', 'temp', 'ph', 'litter', 'notes']) form[k].value = draft[k] ?? '';
   for (const k of ITEM_KEYS) form['it_' + k].value = draft.items?.[k] ?? '';
   form.litter.readOnly = false;
@@ -965,10 +1057,11 @@ function openObs(obs, preset = {}) {
   $('#sites').innerHTML = [...sites().keys()].map(n => `<option value="${esc(n)}">`).join('');
   form.stage.onchange();
   dlg.showModal();
+  dlg.querySelector('.dlg-body').scrollTop = 0;
 
   if (!obsMap) {
     obsMap = newMap('obs-map', false);
-    obsMap.on('click', e => setLoc(e.latlng.lat, e.latlng.lng));
+    obsMap.on('click', e => { setLoc(e.latlng.lat, e.latlng.lng); keepDraft(); });
   }
   obsMarker?.remove();
   obsMarker = null;
@@ -980,9 +1073,11 @@ function openObs(obs, preset = {}) {
     else { $('#obs-loc').textContent = ''; obsMap.setView(...DEFAULT_VIEW); }
   });
   renderDraftPhotos();
+  analyzeAll(draft.photos, renderDraftPhotos);
 }
 form.stage.onchange = () => { $('#stage-help').textContent = t('stageHelp_' + form.stage.value); };
 form.site.onchange = () => {
+  if (!draft) return; // also sent when the form closes
   const prev = sites().get(form.site.value.trim());
   if (draft.lat == null && prev?.lat != null) setLoc(prev.lat, prev.lon);
 };
@@ -998,20 +1093,21 @@ function setLoc(lat, lon) {
 
 $('#obs-locate').hidden = !navigator.geolocation;
 $('#obs-locate').onclick = () => navigator.geolocation.getCurrentPosition(
-  pos => setLoc(pos.coords.latitude, pos.coords.longitude),
+  pos => { if (draft) { setLoc(pos.coords.latitude, pos.coords.longitude); keepDraft(); } },
   () => { $('#obs-loc').textContent = t('locateFail'); },
   { enableHighAccuracy: true, timeout: 10000 });
 
 function renderDraftPhotos() {
+  if (!draft) return; // closed while the AI was still reading its photos
   $('#obs-photos').replaceChildren(...draft.photos.map(p => photoCard(p, {
-    onChange: renderDraftPhotos,
-    onRemove: photo => { draft.photos = draft.photos.filter(x => x !== photo); renderDraftPhotos(); },
+    onChange: () => { renderDraftPhotos(); keepDraft(); },
+    onRemove: photo => { draft.photos = draft.photos.filter(x => x !== photo); renderDraftPhotos(); keepDraft(); },
   })));
 }
 
 async function addFiles(files) {
   const mine = draft; // the dialog may be closed or reopened while photos are still being stored
-  let bad = 0;
+  let bad = 0, full = false;
   const photos = [];
   for (const f of files) {
     try {
@@ -1019,12 +1115,13 @@ async function addFiles(files) {
       if (mine !== draft) { api.removePhotos([file]); continue; }
       addedFiles.push(file);
       photos.push({ file, emb: null, label: null });
-    } catch { bad++; }
+    } catch (e) { if (e.name === 'QuotaExceededError') full = true; else bad++; }
   }
   if (mine !== draft) return;
-  $('#photo-note').textContent = bad ? t('badFiles', { n: bad }) : '';
+  $('#photo-note').textContent = full ? t('saveFull') : bad ? t('badFiles', { n: bad }) : '';
   draft.photos.push(...photos);
   renderDraftPhotos();
+  keepDraft();
   await analyzeAll(photos, renderDraftPhotos);
 }
 
@@ -1036,34 +1133,89 @@ dlg.ondragleave = () => dlg.classList.remove('dragging');
 dlg.ondrop = e => { e.preventDefault(); dlg.classList.remove('dragging'); addFiles([...e.dataTransfer.files]); };
 
 $('#new-obs').onclick = () => openObs(null);
-const discardDraft = () => { api.removePhotos(addedFiles); draft = null; }; // photos picked for a visit that was never saved
-$('#obs-cancel').onclick = () => { discardDraft(); dlg.close(); };
-dlg.addEventListener('cancel', discardDraft); // Esc key
 
-$('#obs-form').onsubmit = () => {
-  Object.assign(draft, {
-    site: form.site.value.trim(), date: form.date.value, stage: form.stage.value,
+function readForm() {
+  const { items: _, ...rest } = draft, items = tallyItems();
+  return { ...rest, site: form.site.value.trim(), date: form.date.value, stage: form.stage.value,
     temp: num(form.temp.value), ph: num(form.ph.value), litter: num(form.litter.value), notes: form.notes.value.trim(),
-  });
-  const items = tallyItems();
-  if (Object.keys(items).length) draft.items = items;
-  else delete draft.items;
-  delete draft.demo; // an edited example becomes the student's own visit
-  const kept = new Set(draft.photos.map(p => p.file));
-  api.removePhotos([...(original?.photos ?? []).map(p => p.file), ...addedFiles].filter(f => !kept.has(f)));
-  if (original) db.observations[db.observations.indexOf(original)] = draft;
-  else db.observations.push(draft);
+    ...(Object.keys(items).length && { items }) };
+}
+
+// The half-filled form is saved as it changes. If the page closes (a phone often drops it when the camera opens),
+// it comes back: in the same tab at once, otherwise as a banner on the dashboard.
+let keptDraft = null, draftTimer, freeDraft;
+function keepDraft(now = false) {
+  touched = true;
+  clearTimeout(draftTimer);
+  const write = () => draft && api.saveDraft({ draft: readForm(), added: addedFiles, id: original?.id ?? null }).catch(() => {});
+  if (now) write(); else draftTimer = setTimeout(write, 300);
+}
+// While a form is open its tab holds this lock, so another tab does not offer the same draft. The browser frees it with the tab.
+function holdDraft() {
+  try { sessionStorage.drafting = 1; } catch {}
+  keptDraft = null;
+  if (!freeDraft) navigator.locks?.request('draft', { ifAvailable: true }, () => draft && new Promise(free => { freeDraft = free; }));
+}
+function endDraft() {
   draft = null;
-  refresh();
+  clearTimeout(draftTimer);
+  sessionStorage.removeItem('drafting');
+  freeDraft?.();
+  freeDraft = null;
+  api.saveDraft(null).catch(() => {});
+}
+$('#obs-form').addEventListener('input', () => keepDraft());
+for (const [type, gone] of [['pagehide', () => true], ['visibilitychange', () => document.visibilityState === 'hidden']])
+  addEventListener(type, () => draft && touched && gone() && keepDraft(true));
+
+function discardDraft() { // photos picked for a visit that was never saved go too
+  api.removePhotos(addedFiles);
+  endDraft();
+}
+async function cancelObs() {
+  if (touched && !(await ask(t('confirmDiscard'), { ok: t('discard'), no: t('keepWriting'), danger: true }))) return;
+  discardDraft();
+  dlg.close();
+}
+$('#obs-cancel').onclick = cancelObs;
+// Esc key, or back on a phone. Closing the photo picker without a photo also sends a "cancel" up to here: that one is not for us.
+dlg.addEventListener('cancel', e => { if (e.target === dlg) { e.preventDefault(); cancelObs(); } });
+// Pressing Esc again and again closes a dialog without asking: the form is kept, not lost.
+dlg.addEventListener('close', () => {
+  if (!draft) return;
+  keptDraft = { draft: readForm(), added: addedFiles, id: original?.id ?? null };
+  endDraft();
+  api.saveDraft(keptDraft).catch(() => {});
+  render();
+});
+const reopenDraft = () => { const k = keptDraft; openObs(db.observations.find(o => o.id === k.id) ?? null, {}, k); };
+$('#draft-open').onclick = reopenDraft;
+$('#draft-drop').onclick = async () => {
+  if (!(await ask(t('confirmDiscard'), { ok: t('discard'), no: t('cancel'), danger: true }))) return;
+  api.removePhotos(keptDraft.added);
+  api.saveDraft(keptDraft = null).catch(() => {});
+  render();
 };
 
-$('#obs-delete').onclick = () => {
-  if (!confirm(t('confirmDelete', { site: draft.site }))) return;
+$('#obs-form').onsubmit = () => {
+  const visit = readForm();
+  delete visit.demo; // an edited example becomes the student's own visit
+  const kept = new Set(visit.photos.map(p => p.file));
+  api.removePhotos([...(original?.photos ?? []).map(p => p.file), ...addedFiles].filter(f => !kept.has(f)));
+  const at = db.observations.findIndex(o => o.id === visit.id); // by id: another tab may have replaced the object
+  if (at < 0) db.observations.push(visit); else db.observations[at] = visit;
+  endDraft();
+  refresh();
+  analyzeAll(visit.photos, render); // photos the AI had not reached yet
+};
+
+$('#obs-delete').onclick = async () => {
+  if (!(await ask(t('confirmDelete', { site: draft.site }), { ok: t('delete'), danger: true }))) return;
   api.removePhotos([...original.photos.map(p => p.file), ...addedFiles]);
   // The edit key lives in this visit: remove the shared copy now, or nobody could later.
   if (original.shared) unshareVisit(original.shared.id, original.shared.key).catch(() => {});
-  db.observations = db.observations.filter(o => o !== original);
-  draft = null;
+  db.observations = db.observations.filter(o => o.id !== original.id);
+  endDraft();
   dlg.close();
   refresh();
 };
@@ -1076,6 +1228,7 @@ document.querySelectorAll('#ai-filter button').forEach(b => b.onclick = () => {
   b.classList.add('active');
   placeKnob(b.parentElement, true);
   filter = b.dataset.filter;
+  pageSize.ai = PER_PAGE.ai;
   renderAi();
 });
 
@@ -1115,15 +1268,16 @@ function renderAi() {
 
   let shown = photos;
   if (filter === 'todo') shown = photos.filter(p => !p.label)
-    .sort((a, b) => Math.max(...(classify(a.ref)?.probs ?? [0])) - Math.max(...(classify(b.ref)?.probs ?? [0]))); // least sure first
+    .map(p => [p, Math.max(...(classify(p.ref)?.probs ?? [0]))]).sort((a, b) => a[1] - b[1]).map(([p]) => p); // least sure first
   if (filter === 'verified') shown = verified;
 
   const grid = $('#ai-grid');
-  grid.replaceChildren(...shown.map(p => {
+  grid.replaceChildren(...shown.slice(0, pageSize.ai).map(p => {
     const card = photoCard(p.ref, { onChange: refresh });
     card.insertAdjacentHTML('beforeend', `<small class="from">${esc(p.obs.site)} · ${fmtDate(p.obs.date)}</small>`);
     return card;
   }));
+  moreButton(grid, 'ai', shown.length);
   if (!photos.length) {
     grid.innerHTML = emptyState(t('aiEmpty'), icon('plus') + t('newVisit'), 'ai-new', 'scan');
     $('#ai-new').onclick = () => openObs(null);
@@ -1154,26 +1308,34 @@ function renderIdeas() {
 
 // ---------- before / after ----------
 
+let cmpRound = null; // the round picked in the list; null: the latest one with a result
 function renderCompare() {
-  const sel = $('#cmp-site');
+  const sel = $('#cmp-site'), pickRound = $('#cmp-round');
   fillSiteSelect(sel);
-  sel.onchange = renderCompare;
+  sel.onchange = () => { cmpRound = null; renderCompare(); };
   const site = sel.value;
-  $('#cmp-report').hidden = true;
+  $('#cmp-report').hidden = pickRound.hidden = true;
   if (!site) {
     $('#cmp').innerHTML = emptyState(`<b>${t('visitsEmpty')}</b>${t('stepCompareText')}`, icon('plus') + t('newVisit'), 'cmp-new', 'compare');
     $('#cmp-new').onclick = () => openObs(null);
     return;
   }
-  const obs = visitsAt(site);
-  const last = s => obs.findLast(o => o.stage === s);
-  const before = last('before'), after = last('after');
+  const all = rounds(visitsAt(site));
+  const r = all[cmpRound] ?? latestRound(all) ?? {};
   $('#cmp-report').hidden = false;
-  $('#cmp-report').onclick = () => printReport(site);
+  $('#cmp-report').onclick = () => printReport(site, r);
+  if (all.length > 1) { // cleaned more than once: one comparison per clean-up
+    pickRound.hidden = false;
+    pickRound.innerHTML = all.map((x, i) => `<option value="${i}" ${x === r ? 'selected' : ''}>${roundName(x, i)}</option>`).join('');
+    pickRound.onchange = () => { cmpRound = +pickRound.value; renderCompare(); };
+  }
+  // An "after" with an older date than every "before" cannot show a result: say so instead of only showing a gap.
+  const odd = !complete(r) && !r.after && all.length > 1 && all.some(x => x.after && !x.before);
 
   $('#cmp').innerHTML = `
+    ${complete(r) ? outcome(r) : odd ? `<p class="callout" style="--c:var(--warm)"><span class="badge">!</span><span>${t('oddDates')}</span></p>` : ''}
     <div class="cmp">${['before', 'action', 'after'].map(s => {
-      const o = last(s), pct = o && wastePct([o]);
+      const o = r[s], pct = o && wastePct([o]);
       return `
       <div class="card col">
         <h2><span class="stage ${s}">${stage(s)}</span></h2>
@@ -1186,23 +1348,48 @@ function renderCompare() {
              <button class="btn" data-add="${s}">${icon('plus')}${t('addStage', { stage: stage(s) })}</button></div>`}
       </div>`;
     }).join('')}
-    </div>
-    ${before && after ? `<div class="card result"><h2>${t('result')}</h2>${deltas(before, after)}</div>` : ''}`;
+    </div>`;
   document.querySelectorAll('#cmp [data-add]').forEach(b => b.onclick = () => openObs(null, { site, stage: b.dataset.add }));
 }
+const roundName = (r, i) => {
+  const ends = [r.before ?? r.action ?? r.after, r.after].map(o => (o ? fmtDay(o.date) : '…'));
+  return `${i + 1}. ${ends[0] === ends[1] ? ends[0] : ends.join(' – ')}`;
+};
 
-function delta(label, a, b, unit = '', lowerIsBetter = true) {
-  if (a == null || b == null) return '';
-  const d = Math.round((b - a) * 100) / 100;
-  const tone = !lowerIsBetter || d === 0 ? '' : d < 0 ? 'good' : 'bad';
-  const rel = a ? ` (${d > 0 ? '+' : ''}${Math.round((d / a) * 100)}%)` : '';
-  return `<div class="delta ${tone}"><span>${label}</span><b>${a}${unit} → ${b}${unit}</b><small>${rel}</small></div>`;
+const signed = (d, digits) => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toLocaleString(LOCALE, { maximumFractionDigits: digits });
+// One line of the result. Percent only for the litter count: 20 °C is not "33% warmer" than 15 °C.
+function delta(label, a, b, { unit = '', pct = false, better = false, points = false } = {}) {
+  const c = change(a, b);
+  if (!c) return '';
+  const tone = !better || !c.diff ? '' : c.diff < 0 ? 'good' : 'bad';
+  const by = !c.diff ? t('noChange') : pct && c.pct != null ? `${signed(c.pct, 0)}%` : points ? t('points', { n: signed(c.diff, 0) }) : signed(c.diff, 2) + unit;
+  return `<div class="delta ${tone}"><span>${label}</span><b>${show2(a)}${unit} → ${show2(b)}${unit}</b><small>${by}</small></div>`;
 }
-const deltas = (before, after) =>
-  delta(t('litterItems'), before.litter, after.litter) +
-  delta(t('wastePhotos'), wastePct([before]), wastePct([after]), '%') +
-  delta(t('waterTemp'), before.temp, after.temp, ' °C', false) +
-  delta('pH', before.ph, after.ph, '', false);
+const deltas = ({ before, after }, litter = true) =>
+  (litter ? delta(t('litterItems'), before.litter, after.litter, { pct: true, better: true }) : '') +
+  delta(t('wastePhotos'), wastePct([before]), wastePct([after]), { unit: '%', points: true, better: true }) +
+  delta(t('waterTemp'), before.temp, after.temp, { unit: ' °C' }) +
+  delta('pH', before.ph, after.ph);
+
+// The answer first: how much litter fell, as one big number, two bars on the same scale and the EU limit.
+function outcome(r) {
+  const { before, after } = r, c = change(before.litter, after.litter);
+  const rest = deltas(r, false), seasonal = before.temp != null && after.temp != null || before.ph != null && after.ph != null;
+  if (!c) return rest ? `<div class="card outcome"><h2>${t('result')}</h2><div class="result">${rest}</div>${seasonal ? `<p class="hint">${t('seasonal')}</p>` : ''}</div>` : '';
+  const top = Math.max(before.litter, after.litter, EU_LIMIT, 1), at = n => `--v:${(n / top).toFixed(4)}`;
+  const big = c.pct == null ? signed(c.diff, 0) : `${signed(c.pct, 0)}%`;
+  return `<div class="card outcome ${c.diff < 0 ? 'good' : c.diff > 0 ? 'bad' : ''}">
+    <div class="o-top">
+      <div><b class="o-num">${big}</b><p>${t('outSay')}</p>
+        <p class="hint">${t(after.litter <= EU_LIMIT ? 'outUnder' : 'outOver', { n: show2(after.litter), limit: EU_LIMIT })}</p></div>
+      <div class="o-bars" role="img" aria-label="${t('litterItems')}: ${stage('before')} ${show2(before.litter)}, ${stage('after')} ${show2(after.litter)}">
+        ${[['before', before.litter], ['after', after.litter]].map(([s, n]) => `<div class="o-row ${s}" style="${at(n)}"><span>${stage(s)}</span><i><i></i></i><b>${show2(n)}</b></div>`).join('')}
+        <div class="o-limit" style="${at(EU_LIMIT)}"><span></span><i><i></i></i><b></b><small>${t('euLimit', { limit: EU_LIMIT })}</small></div>
+      </div>
+    </div>
+    ${rest ? `<div class="result">${rest}</div>${seasonal ? `<p class="hint">${t('seasonal')}</p>` : ''}` : ''}
+  </div>`;
+}
 
 // ---------- printable report ----------
 
@@ -1226,13 +1413,12 @@ function chartImage(config) {
   return `<img src="${url}" alt="">`;
 }
 
-function printReport(site) {
+function printReport(site, round) {
   const obs = visitsAt(site), last = obs.at(-1);
-  const before = obs.findLast(o => o.stage === 'before'), after = obs.findLast(o => o.stage === 'after');
   const labels = obs.map(o => new Date(o.date).toLocaleDateString(LOCALE) + (o.stage !== 'monitor' ? ` (${stage(o.stage)})` : ''));
   const blue = '#2563eb', warm = '#ea580c';
   const withData = k => obs.some(o => o[k] != null);
-  const photos = ['before', 'after'].map(s => obs.findLast(o => o.stage === s && o.photos.length)).filter(Boolean);
+  const photos = [round.before, round.after].filter(o => o?.photos.length);
   $('#report').innerHTML = `
     <header>
       <img class="logo" src="${$('.brand img').src}" alt="">
@@ -1243,7 +1429,7 @@ function printReport(site) {
     <div class="tiles">${tile(obs.length, t('visits'))}${tile(obs.reduce((n, o) => n + o.photos.length, 0), t('photos'))}${tile(last.litter ?? '—', t('litterItems'))}${tile(wastePct(obs) == null ? '—' : wastePct(obs) + '%', t('wastePhotos'))}</div>
     <h2>${t('insights')}</h2>
     <ul>${insights(site).map(f => `<li>${f.text}</li>`).join('')}</ul>
-    ${before && after ? `<h2>${t('result')}</h2><div class="result">${deltas(before, after)}</div>` : ''}
+    ${complete(round) ? `<h2>${t('result')}</h2><div class="result">${deltas(round)}</div>` : ''}
     ${withData('litter') ? `<h2>${t('chartLitter')}</h2>${chartImage({ type: 'bar',
       data: { labels, datasets: [{ data: obs.map(o => o.litter), backgroundColor: blue, borderRadius: 4, maxBarThickness: 36 }] },
       options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: {} } } })}` : ''}
@@ -1322,7 +1508,7 @@ $('#share-form').onsubmit = async e => {
     const key = crypto.randomUUID() + crypto.randomUUID(); // proves later that this device shared it
     const visit = { site: o.site, lat: o.lat, lon: o.lon, date: new Date(o.date).toISOString(), stage: o.stage, temp: o.temp, ph: o.ph, litter: o.litter, notes: o.notes, items: o.items };
     const res = await shareVisit(school, visit, photos, key);
-    o.shared = { id: res.id, key };
+    (db.observations.find(x => x.id === o.id) ?? o).shared = { id: res.id, key };
     refresh();
     note.textContent = t(res.photos === 'disabled' ? 'shareOkNoPhotos' : 'shareOk');
     swapText($('#share-send span'), t('shared'));
@@ -1340,20 +1526,20 @@ $('#share-form').onsubmit = async e => {
 };
 
 async function unshare(o) {
-  if (!confirm(t('confirmUnshare', { site: o.site }))) return;
+  if (!(await ask(t('confirmUnshare', { site: o.site }), { ok: t('unshareBtn') }))) return;
   try {
     await unshareVisit(o.shared.id, o.shared.key);
   } catch (err) {
     if (err.message !== 'not_yours') return toast(t('err_other'), true); // not_yours: already gone (hidden or deleted)
   }
-  delete o.shared;
+  delete (db.observations.find(x => x.id === o.id) ?? o).shared;
   refresh();
 }
 
 // Moderator mode lasts for this browser session only. The server checks the key on every request.
 let modKey = sessionStorage.getItem('modKey');
-$('#mod-enter').onclick = () => {
-  const key = prompt(t('modPrompt'))?.trim();
+$('#mod-enter').onclick = async () => {
+  const key = await ask(t('modPrompt'), { ok: t('modEnter'), input: true });
   if (!key) return;
   sessionStorage.setItem('modKey', modKey = key);
   show('community');
@@ -1385,7 +1571,7 @@ async function renderCommunity() {
     if (err.message !== 'not_moderator') { list.innerHTML = emptyState(t('comError')); return; }
     sessionStorage.removeItem('modKey');
     modKey = null;
-    alert(t('modBad'));
+    toast(t('modBad'), true);
     return renderCommunity();
   }
   if (current !== 'community') return;
@@ -1422,7 +1608,7 @@ async function renderCommunity() {
   renderBeachList();
   if (firstLoad) { list.classList.add('revealed'); setTimeout(() => list.classList.remove('revealed'), 900); }
   document.querySelectorAll('[data-mod]').forEach(b => b.onclick = async () => {
-    if (b.dataset.mod === 'delete' && !confirm(t('confirmModDelete'))) return;
+    if (b.dataset.mod === 'delete' && !(await ask(t('confirmModDelete'), { ok: t('delete'), danger: true }))) return;
     try { await moderate(modKey, b.dataset.mod, b.dataset.id); }
     catch { return toast(t('err_other'), true); }
     renderCommunity();
@@ -1603,7 +1789,7 @@ function openBeach(site) {
   const card = body.querySelector('[data-card]');
   if (card) card.onclick = () => shareCard(b).catch(() => toast(t('err_other'), true));
   body.querySelectorAll('[data-report]').forEach(btn => btn.onclick = async () => {
-    if (!confirm(t('confirmReport'))) return;
+    if (!(await ask(t('confirmReport'), { ok: t('report'), danger: true }))) return;
     await reportVisit(btn.dataset.report).catch(() => {});
     btn.outerHTML = `<span class="example">${t('reported')}</span>`;
     toast(t('reported'));
@@ -1697,12 +1883,13 @@ const flashDone = btn => { // download icon blurs into a check for a moment
 };
 
 $('#export').onclick = async () => {
-  const head = ['site', 'date', 'stage', 'lat', 'lon', 'water_temp_c', 'ph', 'litter_items', 'photos',
+  const kinds = ITEM_KEYS.filter(k => db.observations.some(o => o.items?.[k])); // only the item types somebody counted
+  const head = ['site', 'date', 'stage', 'lat', 'lon', 'water_temp_c', 'ph', 'litter_items', ...kinds.map(k => 'items_' + k), 'photos',
     ...CLASSES.map(c => 'photos_' + c.id), 'notes'];
   const q = v => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v);
   const rows = db.observations.map(o => {
     const s = classShare([o]);
-    return [o.site, o.date, o.stage, o.lat, o.lon, o.temp, o.ph, o.litter, s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
+    return [o.site, o.date, o.stage, o.lat, o.lon, o.temp, o.ph, o.litter, ...kinds.map(k => (o.items ? o.items[k] ?? 0 : null)), s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
   });
   // BOM so Excel shows Greek correctly
   if (await api.saveFile(`blueguardian-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\n')))
@@ -1739,7 +1926,8 @@ fileRestore.onchange = async () => {
       for (const p of o.photos ?? []) {
         if (!backup.photos?.[p.file]) continue;
         const file = await storePhoto(await (await fetch(backup.photos[p.file])).blob());
-        photos.push({ file, emb: sameModel ? p.emb : null, label: CLASSES.some(c => c.id === p.label) ? p.label : null });
+        const emb = sameModel && Array.isArray(p.emb) && p.emb.length === TEXT.classes[0].length && p.emb.every(Number.isFinite) ? p.emb : null;
+        photos.push({ file, emb, label: CLASSES.some(c => c.id === p.label) ? p.label : null });
       }
       db.observations.push({
         id: String(o.id), site: String(o.site ?? ''), date: String(o.date ?? ''), lat: num(o.lat), lon: num(o.lon),
@@ -1777,11 +1965,13 @@ $('#theme .swap').classList.toggle('on', document.documentElement.dataset.theme 
 
 $('#lang').onclick = () => {
   localStorage.lang = lang === 'el' ? 'en' : 'el';
-  clearTimeout(saveTimer);
-  api.saveDb(JSON.stringify(db)).then(() => location.reload());
+  save().then(() => location.reload());
 };
 
 // ---------- start ----------
+
+// A visit form that was open when the page closed. Not when another tab has it open right now.
+if (!(await navigator.locks?.query())?.held.some(l => l.name === 'draft')) keptDraft = await api.loadDraft().catch(() => null);
 
 const hash = location.hash.slice(1);
 // QR code from a beach report: start a new visit at that beach.
@@ -1796,9 +1986,13 @@ else if (hash in pages) show(hash); // e.g. app/#community from the website
 else render();
 // Photos whose analysis never finished (app closed, model error) get analysed now.
 analyzeAll(allPhotos().map(p => p.ref), render);
+if (keptDraft && !link && sessionStorage.drafting) { // this very tab was reloaded with the form open: carry on
+  reopenDraft();
+  toast(t('draftBack'));
+}
 
 // First launch: offer the example beach (not when a QR code already opened a visit).
-if (link && !stored) save();
+if (late || (link && !stored)) save();
 else if (!stored) {
   const welcome = $('#welcome');
   renderIntro(welcome);

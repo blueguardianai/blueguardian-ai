@@ -93,6 +93,13 @@
   <main class="scroll-fade">
     <section id="dashboard" class="page active">
       <header class="head"><div><h1 data-t="tabDashboard"></h1><p class="hint" data-t="dashHint"></p></div></header>
+      <div id="draft-banner" class="banner install" hidden>
+        <span id="draft-text"></span>
+        <span class="acts">
+          <button class="btn primary" id="draft-open" data-t="draftOpen"></button>
+          <button class="btn" id="draft-drop" data-t="discard"></button>
+        </span>
+      </div>
       <div id="demo-banner" class="banner" hidden>
         <span data-t="demoBanner"></span>
         <button class="btn" id="demo-remove" data-t="demoRemove"></button>
@@ -153,7 +160,8 @@
       <header class="head">
         <div><h1 data-t="tabCompare"></h1><p class="hint" data-t="compareHint"></p></div>
         <div class="row">
-          <select id="cmp-site"></select>
+          <select id="cmp-site" data-t-aria-label="fBeach"></select>
+          <select id="cmp-round" data-t-aria-label="stage_action" hidden></select>
           <button class="btn" id="cmp-report" hidden><svg class="i"><use href="#i-share"/></svg><span data-t="reportBtn"></span></button>
         </div>
       </header>
@@ -225,7 +233,7 @@
       <h2 id="obs-title"></h2>
       <div class="dlg-body scroll-fade">
         <div class="form">
-          <label><span data-t="fBeach"></span><span class="clear-wrap"><input name="site" list="sites" required data-t-placeholder="fBeachPh"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span></label>
+          <label><span data-t="fBeach"></span><span class="clear-wrap"><input name="site" list="sites" required pattern=".*\S.*" maxlength="120" data-t-placeholder="fBeachPh"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span></label>
           <datalist id="sites"></datalist>
           <label><span data-t="fDate"></span><input name="date" type="datetime-local" required></label>
           <label class="wide"><span data-t="fStage"></span>
@@ -296,6 +304,12 @@
     </form>
   </dialog>
 
+  <dialog id="ask" aria-labelledby="ask-text">
+    <form method="dialog">
+      <div class="dlg-body"><p id="ask-text"></p><input id="ask-input" type="password" autocomplete="off" aria-labelledby="ask-text" hidden></div>
+      <div class="actions"><div class="grow"></div><button type="button" class="btn" id="ask-no"></button><button class="btn" id="ask-ok" value="ok"></button></div>
+    </form>
+  </dialog>
   <dialog id="welcome" aria-labelledby="intro-title"></dialog>
   <dialog id="tour" data-t-aria-label="guide"><div class="tour-hole"></div><div class="tour-card" id="tour-card" role="document"></div></dialog>
   <dialog id="beach" class="sheet" aria-labelledby="beach-title"><div id="beach-body"></div></dialog>
