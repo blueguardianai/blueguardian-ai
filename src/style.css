@@ -599,7 +599,7 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 #tour.moving :is(.tour-hole, .tour-card) { transition: left .35s var(--ease-move), top .35s var(--ease-move), width .35s var(--ease-move), height .35s var(--ease-move); }
 .tour-card .kicker { font-size: 12px; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
 .tour-card h3 { margin: 2px 0 4px; font-size: 16.5px; }
-@media (max-width: 345px) { .tour-card .btn { padding-inline: 10px; } }
+@media (max-width: 345px) { .tour-card .btn { padding-inline: 10px; } .seg button { padding-inline: 8px; } }
 .tour-card p { color: var(--muted); text-wrap: pretty; }
 .tour-card .row { align-items: center; gap: 6px; margin-top: 12px; }
 .btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
@@ -728,7 +728,7 @@ button, a, .btn { touch-action: manipulation; }
 .proto header small { font-size: 12px; font-weight: 700; padding: 1px 8px; margin-top: 4px; border-radius: 99px; background: oklch(1 0 0 / .25); }
 .proto > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .proto > :not(img, header) { margin-inline: 14px; }
-.proto .stl { font-size: 13.5px; }
+.proto .stl { font-size: 13.5px; white-space: normal; }
 .proto .does { font-weight: 600; text-align: center; padding: 8px 10px; border-radius: 12px; background: var(--tint); margin-top: 4px; }
 .proto .hint { font-size: 13.5px; }
 .proto details { margin-bottom: 6px; }
@@ -1270,7 +1270,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .how-table td:not(:empty) { padding: 10px 6px; text-align: center; font-weight: 600; border-radius: 8px; background: color-mix(in oklch, var(--c) calc(var(--v) * 60%), transparent); border: 1px solid var(--line); }
 /* No room for the names above the columns: their colours are enough, the same ones stand beside the rows' names. */
 .how-box { container-type: inline-size; }
-@container (max-width: 480px) {
+@container (max-width: 540px) {
   .how-table thead td { width: 104px; }
   .how-table thead span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .how-table thead .dot { width: 12px; height: 12px; margin: 0; }

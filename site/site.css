@@ -81,8 +81,9 @@ img { max-width: 100%; height: auto; display: block; }
 }
 @keyframes nav-edge { to { border-bottom-color: var(--line); } }
 @supports not (animation-timeline: scroll()) { .nav { border-bottom-color: var(--line); } }
-.brand { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; }
-@media (max-width: 380px) { .nav { gap: 6px; } .brand { gap: 6px; font-size: 15px; } }
+.brand { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; min-width: 0; overflow: hidden; }
+@media (max-width: 380px) { .nav { gap: 6px; } .brand { gap: 6px; font-size: 15px; } .nav [data-tip-el]::after { display: none; } }
+@media (max-width: 345px) { #lang .i { display: none; } .brand { gap: 5px; font-size: 13px; } }
 .brand img { width: 34px; height: 34px; }
 .nav nav { display: flex; gap: 0; margin-right: 8px; }
 .nav nav a { padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 15px; font-weight: 500; transition: background .15s, color .15s; }
@@ -107,10 +108,10 @@ footer p { font-size: 14px; font-weight: 500; max-width: none; margin-top: 4px; 
 footer b { color: var(--text); }
 
 /* Wide screens: the menu is a plain row of links. The popover attribute only matters on phones. */
-@media (min-width: 1101px) {
+@media (min-width: 1151px) {
   .nav nav { display: flex; position: static; inset: auto; margin: 0 8px 0 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1150px) {
   .menu-btn { display: inline-flex; }
   /* Phone menu: a sheet under the nav bar; tap outside or Esc closes it (native popover). */
   .nav nav {
@@ -128,7 +129,8 @@ footer b { color: var(--text); }
   .nav nav .menu-app { display: flex; margin-top: 6px; color: var(--on-accent); }
 }
 @media (max-width: 600px) {
-  .cta { flex-wrap: nowrap; } /* buttons stay on one line */
+  .btn { white-space: normal; } /* large letters: a second line rather than a button that leaves the screen */
+  .cta { flex-wrap: nowrap; } /* buttons stay side by side */
   .cta .btn { flex: 1 1 auto; min-width: 0; padding-inline: 14px; }
   .nav .nav-app { display: none; }
 }
@@ -540,7 +542,7 @@ html[lang="el"] .ev-card ol li::before { content: counter(opt, lower-greek); tex
   .places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 820px) {
-  .split, .split.problem { grid-template-columns: 1fr; }
+  .split, .split.problem { grid-template-columns: minmax(0, 1fr); }
   .split > .art { order: -1; }
   .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

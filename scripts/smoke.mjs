@@ -97,7 +97,7 @@ const sticksOut = `(() => {
     const box = e.getBoundingClientRect();
     if (!box.width || e.closest('.map, svg, details:not([open])') || getComputedStyle(e).position === 'fixed') continue;
     let p = e.parentElement;
-    while (p !== main && !/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) p = p.parentElement;
+    while (p !== main && (p.matches('.card') || !/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX))) p = p.parentElement;
     if ((p === main && box.right > right + 1) || (e.matches('button, h1, h2, h3, th, td') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'))
       wrong.push(e.tagName.toLowerCase() + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
   }
