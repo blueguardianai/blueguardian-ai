@@ -6,6 +6,7 @@ import { renderLab, renderGame } from './ideas.js';
 import { renderQuiz } from './quiz.js';
 import { openWhy } from './why.js';
 import { openLive, canLive } from './live.js';
+import { openPresent } from './present.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
@@ -157,7 +158,7 @@ addEventListener('ai-progress', e => {
 
 // What the live camera (live.js) and "What the AI sees" (why.js) need from here.
 const ai = {
-  CLASSES, TEXT, NOTHING, icon, cname, percents, classify, isOther, analyze, busyText, barsHtml, wireBars,
+  CLASSES, TEXT, NOTHING, icon, esc, cname, percents, classify, isOther, analyze, busyText, barsHtml, wireBars,
   toast: (...args) => toast(...args),
   aiProblem: e => aiProblem(e),
   url: photo => photo.src ?? api.photoUrl(photo.file),
@@ -1298,10 +1299,12 @@ function renderAi() {
 // How good the AI is: on public photos (measured once, scripts/measure-ai.mjs) and on the photos this class checked,
 // where every photo is judged without its own label: once with nothing learned, once with all the other checks.
 const ENOUGH = 5; // fewer checked photos say nothing yet
+const ownScore = checked => ({ n: checked.length,
+  before: checked.filter(p => CLASSES[predict(p.emb, TEXT.classes).k].id === p.label).length,
+  after: checked.filter(p => classify(p.ref ?? p).ai === p.label).length });
 function renderHow(verified) {
   const share = (n, of) => `${Math.round((n / of) * 100)}%`, { all, unseen, table } = MEASURED;
-  const before = verified.filter(p => CLASSES[predict(p.emb, TEXT.classes).k].id === p.label).length;
-  const after = verified.filter(p => classify(p.ref).ai === p.label).length;
+  const { before, after } = ownScore(verified);
   const how = (value, label, note) => `<div class="tile"><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
   $('#ai-tiles').innerHTML =
     how(share(all.right, all.photos), t('tileRight'), t('tileOf', { n: all.photos })) +
@@ -1422,6 +1425,36 @@ function outcome(r) {
     ${rest ? `<div class="result">${rest}</div>${seasonal ? `<p class="hint">${t('seasonal')}</p>` : ''}` : ''}
   </div>`;
 }
+
+// ---------- presentation ----------
+
+// The slides (present.js) show the school's own photos and results; the example's where there are none yet.
+async function slideData() {
+  const real = o => !o.demo, photos = allPhotos().filter(p => p.emb), mine = photos.some(p => !p.obs.demo) ? photos.filter(p => !p.obs.demo) : photos;
+  const litterShare = p => { const { probs } = classify(p.ref); return probs[1] + probs[2]; };
+  const cleanFirst = list => list.sort((a, b) => litterShare(a) - litterShare(b));
+  const example = name => ({ src: `demo/${name}.jpg` }), exampleVisit = d => ({ ...d, demo: true, photos: d.photos.map(example) });
+  // The AI reads these in front of everyone. A litter photo with a clean part shows best that it knows where the litter is.
+  const show = (n, names, ...classes) => { const own = cleanFirst(mine.filter(p => classes.includes(classify(p.ref).final))).slice(0, n); return own.length ? own.map(p => p.ref) : names.map(example); };
+  // The clean-up to show: a finished one with counts before and after, the school's own before the example's, the latest first.
+  const done = [...sites().keys()].flatMap(site => rounds(visitsAt(site)).filter(complete).map(r => ({ site, ...r, c: change(r.before.litter, r.after.litter) }))).filter(r => r.c?.pct)
+    .sort((a, b) => real(b.after) - real(a.after) || b.after.date.localeCompare(a.after.date))[0]
+    ?? { site: DEMO_SITE, before: exampleVisit(DEMO[0]), after: exampleVisit(DEMO[2]), c: change(DEMO[0].litter, DEMO[2].litter) };
+  const pick = (o, dirty) => cleanFirst(o.photos.filter(p => p.emb).map(ref => ({ ref }))).at(dirty ? -1 : 0)?.ref ?? o.photos[0];
+  const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
+  await refReady;
+  return {
+    greece: await greece, limit: EU_LIMIT, measured: MEASURED, link: 'blueguardianai.gr', qr: qrSvg('https://blueguardianai.gr/app/'), school: localStorage.school || t('prSchool'),
+    refs: refBeaches.map(b => ({ lat: b.lat, lon: b.lon, litter: b.latest.litter })),
+    own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
+    photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
+    score: checked.length >= ENOUGH ? ownScore(checked) : null,
+    result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
+      sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: pick(done[s], s === 'before') })) },
+  };
+}
+const present = () => openPresent(ai, slideData());
+$('#present-open').onclick = present;
 
 // ---------- printable report ----------
 
@@ -2058,6 +2091,7 @@ if (link) {
   openObs(null, { site: String(link.site ?? '').slice(0, 120), ...(ok && { lat, lon }) });
 } else if (hash === 'lab' || hash === 'game') { setSub(hash); show('ideas'); } // links from the website
 else if (hash in pages) show(hash); // e.g. app/#community from the website
+else if (hash === 'present') { render(); present(); }
 else render();
 document.documentElement.classList.add('started'); // the page is up: see .no-start
 checkOffline().then(() => current === 'dashboard' && renderGuide());

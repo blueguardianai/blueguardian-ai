@@ -66,6 +66,7 @@
     <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/></symbol>
     <symbol id="i-offline" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2.01-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.77M2 2l20 20"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><path d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
   </svg>
@@ -100,7 +101,8 @@
   <main class="scroll-fade">
     <p class="net" id="net" role="status"><svg class="i"><use href="#i-offline"/></svg><span></span></p>
     <section id="dashboard" class="page active">
-      <header class="head"><div><h1 data-t="tabDashboard"></h1><p class="hint" data-t="dashHint"></p></div></header>
+      <header class="head"><div><h1 data-t="tabDashboard"></h1><p class="hint" data-t="dashHint"></p></div>
+        <button type="button" class="btn big" id="present-open"><svg class="i"><use href="#i-screen"/></svg><span data-t="present"></span></button></header>
       <div id="draft-banner" class="banner install" hidden>
         <span id="draft-text"></span>
         <span class="acts">
@@ -327,10 +329,18 @@
   <dialog id="welcome" aria-labelledby="intro-title"></dialog>
   <dialog id="tour" data-t-aria-label="guide"><div class="tour-hole"></div><div class="tour-card" id="tour-card" role="document"></div></dialog>
   <dialog id="beach" class="sheet" aria-labelledby="beach-title"><div id="beach-body"></div></dialog>
+  <!-- Presentation (present.js): one slide at a time, on the whole screen. -->
+  <dialog id="present" data-t-aria-label="present">
+    <div id="present-stage" tabindex="-1" autofocus></div>
+    <footer class="ps-bar"><button type="button" class="btn icon" id="present-back" data-t-aria-label="introBack"><svg class="i"><use href="#i-back"/></svg></button>
+      <span id="present-at"></span>
+      <button type="button" class="btn icon" id="present-next" data-t-aria-label="introNext"><svg class="i"><use href="#i-arrow"/></svg></button>
+      <button type="button" class="btn icon" id="present-close" data-t-aria-label="close"><svg class="i"><use href="#i-x"/></svg></button></footer>
+  </dialog>
   <dialog id="why" class="sheet" aria-labelledby="why-title"><div id="why-body"></div></dialog>
   <!-- Live camera (live.js): the picture on one side, what the AI says on the other. -->
   <dialog id="live" class="waiting" aria-labelledby="live-title">
-    <div class="live-view">
+    <div class="live-view" tabindex="-1" autofocus>
       <video id="live-video" playsinline muted autoplay></video>
       <i class="finder" id="live-finder"></i>
       <p class="live-note" id="live-note" role="alert"></p>

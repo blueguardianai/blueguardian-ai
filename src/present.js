@@ -1,0 +1,166 @@
+// Presentation: the project on a big screen, in slides made from the app's own data. The arrow keys, a clicker
+// (Page Up / Page Down), a click or a swipe move it, B or . makes the screen black, Esc ends it.
+import { t, lang } from './i18n.js';
+import { PROTOTYPES } from './ideas-data.js';
+import { openLive, canLive, stayAwake } from './live.js';
+import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
+
+const $ = s => document.querySelector(s);
+const L = pair => pair[lang === 'el' ? 0 : 1];
+const dlg = $('#present'), stage = $('#present-stage');
+let slides = [], at = 0, leave, app, taken = [];
+
+const head = (kicker, title) => `<p class="ps-kicker">${kicker}</p><h2>${title}</h2>`;
+const count = (to, before = '', after = '') => `<b class="ps-num" style="--to:${to}" aria-label="${before}${to}${after}">${before}<i></i>${after}</b>`; // counts up (style.css)
+const waves = `<div class="ps-sea" aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 2400 200" preserveAspectRatio="none"><path d="M0 60C200 ${20 + i * 8} 400 ${20 + i * 8} 600 60S1000 ${100 - i * 8} 1200 60S1600 ${20 + i * 8} 1800 60S2200 ${100 - i * 8} 2400 60V200H0Z"/></svg>`).join('')}</div>`;
+
+// Greece with a dot for every measured beach, drawn here: no map service, so no internet needed.
+function map({ size: [w, h], west, north, k, cos, land, near }, refs, own, limit) {
+  const x = lon => ((lon - west) * cos * k).toFixed(1), y = lat => ((north - lat) * k).toFixed(1);
+  const dots = [...refs].sort((a, b) => b.litter - a.litter); // small ones on top
+  return `<svg class="ps-map" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('prMap')}"><path class="near" d="${near}"/><path class="land" d="${land}"/>
+    ${dots.map((b, i) => `<circle class="${b.litter > limit ? 'over' : 'under'}" cx="${x(b.lon)}" cy="${y(b.lat)}" r="${Math.min(17, 6 + Math.sqrt(b.litter) / 3.2).toFixed(1)}" style="--i:${i}"/>`).join('')}
+    ${own.map(b => `<g class="own"><circle cx="${x(b.lon)}" cy="${y(b.lat)}" r="9"/><text x="${x(b.lon)}" y="${y(b.lat) - 18}">${app.esc(b.name)}</text></g>`).join('')}</svg>`;
+}
+
+// Every photo of the AI's test is a dot in the colour of what it shows: full if the AI was right, a ring if not.
+function tested({ all, table }) {
+  const { CLASSES, cname } = app;
+  const dots = table.flatMap((row, k) => row.flatMap((n, said) => Array(n).fill(`<i class="${said === k ? '' : 'wrong'}" style="--c:${CLASSES[k].color}"></i>`)));
+  return `<figure class="ps-tested"><div>${dots.join('')}</div><figcaption>${t('prMeasured', { n: all.photos })}
+    <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
+}
+
+function build({ greece, refs, own, limit, photos, result, score, measured, school, link, qr }) {
+  const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
+  const share = (n, of) => Math.round(n / of * 100);
+  const steps = [['list', 'blue', 'prStep1'], ['scan', 'purple', 'prStep2'], ['flag', 'green', 'prStep3'], ['refresh', 'orange', 'prStep4']];
+  return [
+    { html: `<section class="ps ps-title">${waves}<img class="ps-logo" src="../build/favicon.png" alt=""><p class="ps-kicker">${app.esc(school)}</p>
+        <h1>BlueGuardian AI</h1><p class="ps-lead">${t('tagline')}</p><p class="ps-keys">${t('prKeys')}</p></section>` },
+    refs.length && greece && { html: `<section class="ps ps-two ps-problem"><div>${head(t('prProblem'), `${count(over)} ${t('prOf', { of: refs.length })}`)}
+        <p class="ps-lead">${t('prOver')}</p><p>${t('prLimit', { limit, median: `<b>${median}</b>`, times: Math.round(median / limit) })}</p><p class="ps-source">${t('cardSource')}</p></div>${map(greece, refs, own, limit)}</section>` },
+    { html: `<section class="ps ps-how">${head(t('prIdea'), t('prIdeaTitle'))}<ol>${steps.map(([ic, c, key], i) => `<li style="--c:var(--c-${c});--i:${i}"><span>${app.icon(ic)}</span><b>${t(key)}</b><p>${t(key + 'Text')}</p></li>`).join('')}</ol></section>` },
+    { html: `<section class="ps ps-two ps-see"><div class="ps-photo">${seeHtml(photos[0], app)}
+        <div class="ps-strip">${photos.map((p, i) => `<button type="button" data-photo="${i}" aria-label="${i + 1} / ${photos.length}"><img src="${app.url(p)}" alt=""></button>`).join('')}</div></div>
+        <div>${head('BlueVision AI', t('prSees'))}<div class="ps-says" role="status"></div></div></section>`,
+      enter: el => readPhotos(el, photos) },
+    canLive && { html: `<section class="ps ps-live">${head(t('prTry'), t('prTryTitle'))}<p class="ps-lead">${t('prTryText')}</p>
+        <button type="button" class="btn primary" data-main>${app.icon('camera')}${t('liveOpen')} <kbd>Enter</kbd></button>
+        <ul>${[...app.CLASSES.map(c => [app.cname(c), c.color]), [t('somethingElse'), 'var(--else)']].map(([name, color]) => `<li style="--c:${color}"><i class="dot"></i>${name}</li>`).join('')}</ul></section>`,
+      enter: el => { el.querySelector('[data-main]').onclick = () => openLive({ ...app, keep: files => taken.push(...files) }); } },
+    { html: `<section class="ps ps-two ps-good">${tested(measured)}<div>${head(t('prGood'), t('prGoodTitle'))}<div class="ps-nums">
+        <p>${count(share(measured.all.right, measured.all.photos), '', '%')}<span>${t('prRight')}</span></p>
+        <p>${count(share(measured.all.litter, measured.all.photos), '', '%')}<span>${t('prLitter')}</span></p>
+        ${score ? `<p>${count(share(score.after, score.n), '', '%')}<span>${t('prOwn', { n: score.n })}</span></p>` : ''}</div>
+        <p class="ps-lead">${t('prPeople')}</p></div></section>` },
+    { html: `<section class="ps ps-result ${result.pct < 0 ? 'good' : 'bad'}">${head(result.demo ? t('prExample') : t('prResult'), `${count(Math.abs(result.pct), result.pct < 0 ? '−' : '+', '%')} ${t('prLess')}`)}
+        <p class="ps-lead">${app.esc(result.site)}</p>
+        <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
+          <figcaption>${s.name}<b>${s.litter}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
+    { html: `<section class="ps ps-lab">${head('3D Innovation Lab', t('prLab', { n: PROTOTYPES.length }))}<div class="ps-models">${PROTOTYPES.map((p, i) => `<figure style="--i:${i}"><img src="img/lab-${p.id}.jpg" alt=""><figcaption>${L(p.name)}</figcaption></figure>`).join('')}</div>
+        <p class="ps-lead">${t('prGame')}</p></section>` },
+    { html: `<section class="ps ps-two ps-end">${waves}<div>${head(t('prEvery'), t('prNow'))}<p class="ps-lead">${t('prFree')}</p><p class="ps-url">${link}</p><p class="ps-thanks">${t('prThanks')}</p></div><figure class="ps-qr">${qr}</figure></section>` },
+  ].filter(Boolean);
+}
+
+// The photo slide: the AI reads a photo in front of everyone; the small pictures choose another one.
+function readPhotos(el, photos) {
+  let turn = 0;
+  const show = async i => {
+    const mine = ++turn, says = el.querySelector('.ps-says'), old = el.querySelector('.see');
+    if (old.dataset.i !== `${i}`) old.outerHTML = seeHtml(photos[i], app);
+    const figure = el.querySelector('.see');
+    figure.dataset.i = i;
+    el.querySelectorAll('[data-photo]').forEach((b, k) => b.classList.toggle('on', k === i));
+    says.innerHTML = `<p class="ps-lead busy">${app.busyText()}</p>`; // or how far the download of the AI is
+    try {
+      if (!photos[i].emb) await app.analyze(photos[i]);
+      const seen = mine === turn && await scan(figure, photos[i], app, () => mine === turn);
+      if (seen) says.innerHTML = `<p class="ps-lead"><b>${saysHtml(seen, app)}</b></p>${sharesHtml(seen, app)}<p>${t('prDots')}</p>`;
+    } catch (e) { if (mine === turn) says.textContent = app.aiProblem(e); }
+  };
+  el.querySelectorAll('[data-photo]').forEach((b, i) => { b.onclick = () => show(i); });
+  setTimeout(() => el.isConnected && !turn && show(0), 700); // the slide arrives first
+  return () => { turn++; };
+}
+
+function go(i) {
+  if (i < 0 || i >= slides.length) return;
+  dlg.classList.remove('black');
+  leave?.();
+  stage.classList.toggle('back', i < at);
+  at = i;
+  stage.innerHTML = slides[i].html;
+  leave = slides[i].enter?.(stage.firstElementChild);
+  $('#present-at').textContent = `${i + 1} / ${slides.length}`;
+  dlg.style.setProperty('--done', (i + 1) / slides.length);
+  Object.assign(document.createElement('div'), { innerHTML: slides[i + 1]?.html ?? '' }); // its pictures load now, not when it comes
+  stage.focus({ preventScroll: true });
+}
+
+// data: see present() in app.js; it may take a moment, but full screen has to be asked for while the press is fresh.
+export async function openPresent(a, data) {
+  app = a;
+  try { // first full screen, then the dialog: the last one to come is on top. Chrome can hand us the Esc key, so it closes only the camera.
+    await document.documentElement.requestFullscreen?.();
+    await navigator.keyboard?.lock?.(['Escape']);
+  } catch {} // not on an iPhone, or not asked by a press: it fills the window instead
+  slides = build(await data);
+  if (dlg.open) return;
+  dlg.showModal();
+  stayAwake(true);
+  go(0);
+  move();
+}
+dlg.onclose = () => {
+  leave?.();
+  leave = null;
+  stage.innerHTML = '';
+  stayAwake(false);
+  navigator.keyboard?.unlock?.();
+  if (document.fullscreenElement) document.exitFullscreen();
+  const files = taken;
+  taken = [];
+  if (files.length) app.keep(files); // photos from the live camera
+};
+document.addEventListener('fullscreenchange', () => { // left full screen: with the camera open only that closes
+  if (document.fullscreenElement || !dlg.open) return;
+  const top = document.querySelector('#why[open]') ?? document.querySelector('#live[open]') ?? dlg;
+  top.close();
+});
+
+dlg.onkeydown = e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = e.key, main = stage.querySelector('[data-main]');
+  if (e.code === 'KeyB' || key === '.') dlg.classList.toggle('black');
+  else if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(key)) go(at + 1);
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(key)) go(at - 1);
+  else if (key === 'Home') go(0);
+  else if (key === 'End') go(slides.length - 1);
+  else if (key === 'Enter' && !e.target.closest('button')) main ? main.click() : go(at + 1);
+  else return;
+  e.preventDefault();
+};
+let from = null, swiped = false;
+stage.onpointerdown = e => { from = e.clientX; swiped = false; };
+stage.onpointerup = e => {
+  const by = e.clientX - (from ?? e.clientX);
+  if (Math.abs(by) < 60) return;
+  swiped = true;
+  go(at + (by < 0 ? 1 : -1));
+};
+stage.onclick = e => { if (!swiped && !e.target.closest('button, a, .see')) go(at + 1); };
+$('#present-next').onclick = () => go(at + 1);
+$('#present-back').onclick = () => go(at - 1);
+$('#present-close').onclick = () => dlg.close();
+
+// The buttons and the pointer disappear while nobody moves the mouse.
+let still;
+function move() {
+  dlg.classList.remove('still');
+  clearTimeout(still);
+  still = setTimeout(() => dlg.classList.add('still'), 2500);
+}
+dlg.addEventListener('pointermove', move);
+dlg.addEventListener('pointerdown', move);

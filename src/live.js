@@ -13,6 +13,21 @@ let view = null; // what the AI sees now: the last few pictures together, so the
 
 export const canLive = !!navigator.mediaDevices?.getUserMedia;
 
+// The screen stays on while someone presents or shows something to the camera. The browser lets go of it whenever the
+// page is hidden, so it is asked again when the page is back.
+let wanted = 0, lock;
+const holdScreen = async () => {
+  if (!wanted || document.visibilityState !== 'visible') return;
+  lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  if (!wanted) lock?.release();
+};
+document.addEventListener('visibilitychange', holdScreen);
+export function stayAwake(on) {
+  wanted += on ? 1 : -1;
+  if (on) holdScreen();
+  else if (!wanted) lock?.release();
+}
+
 // a: what app.js hands over (see `ai` there); a.keep(photos) gets the pictures that were taken.
 export function openLive(a) {
   app = a;
@@ -23,6 +38,7 @@ export function openLive(a) {
   $('#live-bars').querySelectorAll('button').forEach(b => b.onclick = () => teach(+b.dataset.k));
   dlg.classList.toggle('taught', lessons.length > 0);
   dlg.showModal();
+  stayAwake(true);
   start();
 }
 
@@ -41,12 +57,11 @@ async function start() {
     video.srcObject = media;
     await video.play();
     $('#live-flip').hidden = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length < 2;
-    navigator.wakeLock?.request('screen').catch(() => {});
   } catch (e) {
     if (mine === turn) $('#live-note').textContent = t(e.name === 'NotAllowedError' ? 'camDenied' : e.name === 'NotReadableError' ? 'camBusy' : 'camNone');
     return;
   }
-  look();
+  if (mine === turn) look();
 }
 function stop() {
   turn++;
@@ -172,6 +187,7 @@ $('#live-flip').onclick = async () => {
 $('#live-close').onclick = $('#live-done').onclick = () => dlg.close();
 dlg.onclose = () => { // pictures that were taken always go to a visit: closing loses nothing
   stop();
+  stayAwake(false);
   video.srcObject = null;
   const photos = shots;
   shots = [];

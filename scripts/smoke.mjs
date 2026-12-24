@@ -1,8 +1,9 @@
 // Pre-deploy check: serves dist/web, opens the website and the app in headless Chrome (desktop and phone width)
 // and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, a beach sheet does not open,
-// or the AI does not answer on the example photos, cannot say where the litter is, or does not learn from the live camera
-// (Chrome plays a moving test picture as the camera). Then it tries to lose a student's work: Esc in a half-filled form,
-// a closed photo picker, a reload, two open tabs. Last, it switches the server off: the app and the AI must still work.
+// the AI does not answer on the example photos, cannot say where the litter is, does not learn from the live camera
+// (Chrome plays a moving test picture as the camera), or a slide of the presentation is broken. Then it tries to lose a
+// student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs. Last, it switches the
+// server off: the app and the AI must still work.
 // Run after `npm run build:web`: npm run check
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -61,7 +62,10 @@ async function openTab(label, width) {
   const send = (method, params = {}) => new Promise(r => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   // As if a person had pressed something: without that, Chrome lets Esc close a dialog before the page can ask.
   const js = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })).result.result?.value;
-  const expect = async (what, expression) => { if (!(await js(expression))) failures.push(`${label}: ${what}`); };
+  const expect = async (what, expression) => { // false is a failure; so is a text, which says more about it
+    const v = await js(expression);
+    if (!v || typeof v === 'string') failures.push(`${label}: ${what}${v ? ` (${v})` : ''}`);
+  };
 
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
@@ -174,6 +178,25 @@ const app = [
   ['the camera stays on', "!document.querySelector('#live-video').srcObject", 0],
   [null, "document.querySelector('#obs-cancel')?.click()", 500],
   [null, "document.querySelector('#ask').open && document.querySelector('#ask-ok').click()", 500],
+  // The presentation: every slide has a title and its pictures, fits the screen, and the AI reads a photo in it.
+  [null, "document.querySelector('[data-tab=dashboard]').click(), document.querySelector('#present-open').click()", 0],
+  ['the presentation does not open', until("document.querySelector('#present[open] .ps-title')"), 0],
+  ['a slide of the presentation is broken', `(async () => {
+    const at = () => document.querySelector('#present-at').textContent.split(' / ').map(Number), wrong = [];
+    for (let i = 1, n = at()[1]; i <= n; i++) {
+      const slide = document.querySelector('#present .ps');
+      if (slide.matches('.ps-see')) for (let j = 0; j < 100 && !slide.querySelector('.see-bar'); j++) await new Promise(r => setTimeout(r, 300));
+      slide.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} }); // the waves never end
+      await Promise.all([...slide.querySelectorAll('img')].map(img => img.decode().catch(() => wrong.push(i + ': picture ' + img.src))));
+      if (at()[0] !== i || !slide.querySelector('h1, h2')?.textContent.trim()) wrong.push(i + ': no title');
+      if (slide.scrollWidth > slide.clientWidth + 1 || (innerWidth > 1000 && slide.scrollHeight > slide.clientHeight + 1)) wrong.push(i + ': does not fit');
+      if (slide.matches('.ps-see') && !slide.querySelector('.see-bar')) wrong.push(i + ': the AI does not read the photo');
+      if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    }
+    return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
+  })()`, 0],
+  [null, "document.querySelector('#present-close').click()", 600],
+  ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],
   ['no tabs', "document.querySelectorAll('.tab').length > 0", 0],
   [null, "(async () => { for (const b of document.querySelectorAll('.tab')) { b.click(); await new Promise(r => setTimeout(r, 500)); } })()"],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
