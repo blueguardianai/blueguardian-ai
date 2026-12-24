@@ -65,10 +65,21 @@ On first launch the app offers an example beach and a four-step guide.
 ## The AI
 
 BlueVision AI is built on CLIP, a pretrained model that compares images with text descriptions.
-Nothing was trained from scratch: each category is defined by a few descriptions in [`src/ai/classes.json`](src/ai/classes.json).
+Nothing was trained from scratch: each category is defined by 12 descriptions in [`src/ai/classes.json`](src/ai/classes.json).
 
 When a student corrects a photo, it is stored as an example.
 In later predictions, photos that look like the example lean towards its category ([`src/ai/predict.js`](src/ai/predict.js)).
+
+**How often is it right?** On 405 public photos ([Open Images](https://storage.googleapis.com/openimages/web/index.html)) it finds the right category for 372 (92%), and for 396 (98%) whether there is litter or not.
+Every photo was sorted by eye before the AI answered. 60 of them were not used at all while the descriptions were being written: on those it was right 56 times.
+`npm run measure-ai` repeats the measurement.
+
+| The photo shows | Right | Otherwise the AI said |
+|---|---|---|
+| Clean beach | 83 of 84 | plastic 1 |
+| Plastic | 80 of 91 | other waste 11 |
+| Other waste | 101 of 112 | plastic 10, natural materials 1 |
+| Natural materials | 108 of 118 | plastic 4, clean beach 3, other waste 3 |
 
 The model is CLIP ViT-B/32 (quantized, 89 MB). It downloads on first use and then runs in the browser.
 
@@ -86,6 +97,7 @@ npm install
 npm run prepare-model   # downloads the model once (models/ and src/ai/text-embeds-web.json)
 npm run web             # builds dist/web and serves it at http://localhost:8080
 npm test
+npm run measure-ai      # counts how often the AI is right, on 405 public photos
 ```
 
 | Folder | Contents |

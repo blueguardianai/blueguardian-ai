@@ -1,4 +1,4 @@
-import { Scorer, dot } from './ai/predict.js';
+import { Scorer, predict, softmax, dot } from './ai/predict.js';
 import { snapshot, mergeVisits, unsaved, recover } from './store.js';
 import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate } from './i18n.js';
@@ -33,7 +33,12 @@ const localIso = ms => new Date(ms - new Date().getTimezoneOffset() * 6e4).toISO
 const num = v => (v === '' || v == null ? null : Number(v));
 const show2 = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 2 }); // 8.05, in Greek 8,05
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-const pctOf = p => (p * 100).toFixed(0);
+// Shares as whole percentages that add up to exactly 100.
+function percents(shares) {
+  const out = shares.map(p => Math.floor(p * 100)), left = 100 - out.reduce((a, b) => a + b, 0);
+  shares.map((p, i) => [p * 100 - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => out[i]++);
+  return out;
+}
 const cname = c => c[lang];
 const stage = s => t('stage_' + s);
 
@@ -128,20 +133,16 @@ function learn() {
 function classify(photo) {
   if (!photo.emb) return null;
   learn();
-  const { k, probs } = scorer.score(photo.emb, photo.file);
-  return { ai: CLASSES[k].id, probs, final: photo.label ?? CLASSES[k].id };
+  const { k, probs, near } = scorer.score(photo.emb, photo.file);
+  return { ai: CLASSES[k].id, probs, near, final: photo.label ?? CLASSES[k].id };
 }
+// Outside a visit (quick check, live camera) a photo may show neither a beach nor litter: a fifth answer.
+const isOther = emb => predict(emb, [...TEXT.classes, TEXT.nothing]).k === CLASSES.length;
 
-// Person check before sharing: the share of the person prompts in a softmax over person and scene prompts
-// (scripts/prepare-model.mjs). Beach photos without people scored under 0.3, photos with people 0.3 and up.
-const PEOPLE_AT = 0.3;
-function personScore(emb) {
-  const P = TEXT.people;
-  if (!P) return 0;
-  const logits = [...P.person, ...P.scene].map(e => 100 * dot(emb, e));
-  const m = Math.max(...logits), ex = logits.map(l => Math.exp(l - m));
-  return ex.slice(0, P.person.length).reduce((a, b) => a + b, 0) / ex.reduce((a, b) => a + b, 0);
-}
+// Person check before sharing: the share of the person descriptions among person and scene ones (scripts/prepare-model.mjs).
+// At 0.1 it found 47 of 48 photos with people; 1 in 6 without people is asked about for nothing, which costs one tick.
+const PEOPLE_AT = 0.1;
+const personScore = emb => softmax([...TEXT.person, ...TEXT.scene].map(e => 100 * dot(emb, e))).slice(0, TEXT.person.length).reduce((a, b) => a + b, 0);
 
 // Website only: the model downloads on first use, so say how far along it is.
 let modelPct = null;
@@ -160,24 +161,26 @@ function photoCard(photo, { onChange, onRemove } = {}) {
   const render = () => {
     const r = classify(photo);
     // Each probability row is also the correction button: click the right class, click again to undo.
+    const pct = r && percents(r.probs);
     const rows = r
       ? CLASSES.map((c, i) => {
           const on = photo.label === c.id;
           return `
           <button type="button" class="bar ${on ? 'active' : ''} ${on && photo === fresh ? 'fresh' : ''}" data-k="${c.id}"
-                  style="--c:${c.color};--w:${pctOf(r.probs[i])}%" title="${t('correct', { cls: cname(c) })}" aria-pressed="${on}">
+                  style="--c:${c.color};--w:${pct[i]}%" title="${t('correct', { cls: cname(c) })}" aria-pressed="${on}">
             ${on ? icon('check') : '<i class="dot"></i>'}<span>${cname(c)}</span>
-            <i class="track"><i></i></i><b>${pctOf(r.probs[i])}%</b></button>`;
+            <i class="track"><i></i></i><b>${pct[i]}%</b></button>`;
         }).join('')
       : errors.has(photo) ? `<p class="err">${esc(errors.get(photo))}</p>` : `<p class="busy">${busyText()}</p>`;
     const retry = errors.has(photo) && !r ? `<button type="button" class="btn retry">${icon('refresh')}${t('again')}</button>` : '';
-    const top = r && CLASSES.find(c => c.id === r.final);
+    const none = r && photo.src && isOther(photo.emb);
+    const top = none ? { color: 'var(--muted)', el: t('somethingElse'), en: t('somethingElse') } : r && CLASSES.find(c => c.id === r.final);
     el.innerHTML = `
       <img src="${photo.src ?? api.photoUrl(photo.file)}" loading="lazy" decoding="async" alt="">
       ${onRemove ? `<button type="button" class="x" title="${t('remove')}" aria-label="${t('remove')}">${icon('x')}</button>` : ''}
       ${top ? `<div class="verdict" style="--c:${top.color}"><i class="dot"></i><b>${cname(top)}</b>
                  <small>${t(photo.label ? 'isChecked' : 'isGuess')}</small></div>` : ''}
-      <div class="bars"${onChange ? '' : ' inert'}>${rows}</div>${retry}`; // no onChange: read-only (quick check)
+      ${none ? `<p class="hint">${t('somethingElseHint')}</p>` : `<div class="bars"${onChange ? '' : ' inert'}>${rows}</div>${retry}`}`; // no onChange: read-only (quick check)
     el.querySelectorAll('.bar').forEach(b => b.onclick = () => {
       photo.label = photo.label === b.dataset.k ? null : b.dataset.k;
       fresh = photo;
@@ -1956,7 +1959,7 @@ fileRestore.onchange = async () => {
       for (const p of o.photos ?? []) {
         if (!backup.photos?.[p.file]) continue;
         const file = await storePhoto(await (await fetch(backup.photos[p.file])).blob());
-        const emb = sameModel && Array.isArray(p.emb) && p.emb.length === TEXT.classes[0].length && p.emb.every(Number.isFinite) ? p.emb : null;
+        const emb = sameModel && Array.isArray(p.emb) && p.emb.length === TEXT.classes[0][0].length && p.emb.every(Number.isFinite) ? p.emb : null;
         photos.push({ file, emb, label: CLASSES.some(c => c.id === p.label) ? p.label : null });
       }
       db.observations.push({

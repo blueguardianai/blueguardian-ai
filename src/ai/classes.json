@@ -1,10 +1,62 @@
 [
   { "id": "clean", "el": "Καθαρή Ακτή", "en": "Clean Beach", "color": "oklch(0.68 0.16 150)",
-    "prompts": ["a photo of a clean beach", "a clean sandy beach with clear blue water", "a pristine shoreline with no trash", "an empty clean coast"] },
+    "prompts": [
+      ["a clean beach", "μια καθαρή παραλία"],
+      ["a clean sandy beach with clear blue water", "μια καθαρή αμμουδιά με γαλάζια νερά"],
+      ["a pristine shoreline with no trash", "μια ακτή χωρίς κανένα σκουπίδι"],
+      ["an empty clean coast", "μια άδεια, καθαρή ακτή"],
+      ["a sandy beach and the sea", "μια αμμουδιά και η θάλασσα"],
+      ["waves breaking on the shore", "κύματα που σκάνε στην ακτή"],
+      ["clean smooth sand", "καθαρή, λεία άμμος"],
+      ["a pebble beach and the sea", "μια παραλία με βότσαλα και η θάλασσα"],
+      ["footprints in the sand", "πατημασιές στην άμμο"],
+      ["a calm sea and the sky", "ήρεμη θάλασσα και ουρανός"],
+      ["a wide empty beach", "μια μεγάλη, άδεια παραλία"],
+      ["a beach with rocks and clear water", "μια παραλία με βράχια και καθαρά νερά"]
+    ] },
   { "id": "plastic", "el": "Πλαστικά Απορρίμματα", "en": "Plastic Waste", "color": "oklch(0.64 0.2 20)",
-    "prompts": ["a photo of plastic waste on a beach", "a plastic bottle lying on the sand", "plastic bags and plastic litter on the shore", "a beach polluted with plastic"] },
+    "prompts": [
+      ["plastic waste on a beach", "πλαστικά σκουπίδια σε παραλία"],
+      ["a plastic bottle lying on the sand", "ένα πλαστικό μπουκάλι στην άμμο"],
+      ["plastic bags and plastic litter on the shore", "πλαστικές σακούλες και πλαστικά στην ακτή"],
+      ["a beach polluted with plastic", "μια παραλία γεμάτη πλαστικά"],
+      ["a plastic bottle", "ένα πλαστικό μπουκάλι"],
+      ["a crumpled plastic bag on the ground", "μια τσαλακωμένη πλαστική σακούλα"],
+      ["plastic cups, straws and wrappers", "πλαστικά ποτήρια, καλαμάκια και περιτυλίγματα"],
+      ["plastic bottle caps", "πλαστικά καπάκια"],
+      ["a pile of plastic bottles and bags", "ένας σωρός από πλαστικά μπουκάλια και σακούλες"],
+      ["a fishing net and plastic rope", "δίχτυ ψαρέματος και πλαστικό σχοινί"],
+      ["pieces of styrofoam", "κομμάτια φελιζόλ"],
+      ["garbage bags full of trash", "σακούλες γεμάτες σκουπίδια"]
+    ] },
   { "id": "other", "el": "Άλλα Απορρίμματα", "en": "Other Waste", "color": "oklch(0.74 0.15 65)",
-    "prompts": ["a photo of metal, glass or paper trash on a beach", "a rusty metal can on the sand", "a glass bottle or broken glass on the beach", "cigarette butts and paper litter on the shore"] },
+    "prompts": [
+      ["metal, glass or paper trash on a beach", "μέταλλα, γυαλιά ή χαρτιά πεταμένα σε παραλία"],
+      ["a rusty metal can on the sand", "ένα σκουριασμένο κουτάκι στην άμμο"],
+      ["a glass bottle or broken glass on the beach", "γυάλινο μπουκάλι ή σπασμένα γυαλιά στην παραλία"],
+      ["cigarette butts and paper litter on the shore", "αποτσίγαρα και χαρτιά στην ακτή"],
+      ["an aluminium drink can", "ένα κουτάκι αναψυκτικού"],
+      ["a crushed soda can on the ground", "ένα τσαλακωμένο κουτάκι στο έδαφος"],
+      ["a tin can", "μια κονσέρβα"],
+      ["a glass bottle", "ένα γυάλινο μπουκάλι"],
+      ["an empty beer bottle", "ένα άδειο μπουκάλι μπίρας"],
+      ["paper and cardboard litter", "πεταμένα χαρτιά και χαρτόνια"],
+      ["scrap metal and rubble", "παλιοσίδερα και μπάζα"],
+      ["an old shoe or a car tire", "ένα παλιό παπούτσι ή λάστιχο αυτοκινήτου"]
+    ] },
   { "id": "natural", "el": "Φυσικά Υλικά", "en": "Natural Materials", "color": "oklch(0.62 0.17 295)",
-    "prompts": ["a photo of natural materials on a beach", "a piece of driftwood on the sand", "seaweed and seagrass washed up on the beach", "shells, pebbles and dry branches on the shore"] }
+    "prompts": [
+      ["natural materials on a beach", "φυσικά υλικά σε παραλία"],
+      ["a piece of driftwood on the sand", "ένα ξύλο που ξέβρασε η θάλασσα"],
+      ["seaweed and seagrass washed up on the beach", "φύκια που ξέβρασε η θάλασσα"],
+      ["shells, pebbles and dry branches on the shore", "κοχύλια, βότσαλα και ξερά κλαδιά στην ακτή"],
+      ["driftwood", "ξύλα της θάλασσας"],
+      ["seaweed", "φύκια"],
+      ["a seashell on the sand", "ένα κοχύλι στην άμμο"],
+      ["many seashells", "πολλά κοχύλια"],
+      ["pebbles and stones", "βότσαλα και πέτρες"],
+      ["a pile of dead seagrass leaves", "μια στοίβα από ξερά φύκια"],
+      ["dry leaves and twigs", "ξερά φύλλα και κλαδάκια"],
+      ["an old tree trunk on the shore", "ένας παλιός κορμός δέντρου στην ακτή"]
+    ] }
 ]

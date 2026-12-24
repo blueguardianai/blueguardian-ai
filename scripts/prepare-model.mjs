@@ -1,44 +1,47 @@
-// Downloads the CLIP model once and produces what the website ships:
-//   models/vision-web.onnx + src/ai/text-embeds-web.json   small model, run in the browser
-// The text-embeds file holds one averaged text embedding per class (from the classes.json prompts).
-// Re-run after editing the prompts in src/ai/classes.json.
+// Prepares the AI the website ships:
+//   models/vision-web.onnx           CLIP's image half, small enough for a browser. Downloaded, not in git.
+//   src/ai/text-embeds-web.json      the descriptions of src/ai/classes.json as numbers. In git; made again only when a description changed.
+// The numbers come from CLIP's full-size text half: the small one costs the AI 4 to 9 points of accuracy (scripts/measure-ai.mjs).
 import { AutoTokenizer, CLIPTextModelWithProjection, CLIPVisionModelWithProjection, env } from '@huggingface/transformers';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TARGETS = [
-  { model: 'Xenova/clip-vit-base-patch32', dtype: 'q8', onnx: 'vision-web.onnx', embeds: 'text-embeds-web.json' },
-];
+const MODEL = 'Xenova/clip-vit-base-patch32';
 const root = path.resolve(import.meta.dirname, '..');
-const norm = v => { const n = Math.hypot(...v); return v.map(x => x / n); };
 const classes = JSON.parse(fs.readFileSync(path.join(root, 'src/ai/classes.json'), 'utf8'));
-// Person check before sharing (app.js personScore): each prompt is its own class in a softmax over both lists;
-// the person prompts' share is the score. Tested on beach photos with and without people: 0.3 separates them.
-const PEOPLE = {
-  person: ['a photo of a person', 'a photo of people', 'a photo of a child', 'a photo of children playing', 'a photo of a face', 'a selfie',
-    'a photo of people on a beach', 'a photo of a hand'],
-  scene: ['a photo of a beach', 'a photo of an empty beach', 'a photo of litter', 'a photo of plastic waste', 'a photo of the sea',
-    'a photo of sand', 'a photo of rocks', 'a photo of seaweed', 'a photo of a bottle', 'an illustration'],
+const photo = list => list.map(s => 'a photo of ' + s);
+// Neither a beach nor litter: the live camera and the quick check say "something else" when these fit better than the four categories.
+const NOTHING = ['a person', 'a face', 'a group of people', 'a hand', 'a room in a house', 'a classroom with desks and chairs',
+  'a computer screen or a phone', 'a page with text', 'a plate of food', 'an animal', 'a car on a street', 'a building in a city',
+  'green plants and flowers', 'a toy', 'clothes', 'a wall or a ceiling', 'a dark blurry picture', 'a sports match', 'a logo or a drawing',
+  'a machine or a tool', 'jewellery', 'a painting', 'shelves in a shop', 'a ship or a boat'];
+// Person check before sharing (app.js personScore): the person descriptions' share of both lists.
+const PERSON = ['a person', 'people', 'a child', 'children playing', 'a face', 'people on a beach', 'a hand'];
+const SCENE = ['a beach', 'an empty beach', 'litter', 'plastic waste', 'the sea', 'sand', 'rocks', 'seaweed', 'a bottle'];
+const texts = {
+  classes: classes.map(c => photo(c.prompts.map(([en]) => en))),
+  nothing: photo(NOTHING),
+  person: [...photo(PERSON), 'a selfie'],
+  scene: [...photo(SCENE), 'an illustration'],
 };
-fs.mkdirSync(path.join(root, 'models'), { recursive: true });
 
-for (const { model, dtype, onnx, embeds } of TARGETS) {
-  const tok = await AutoTokenizer.from_pretrained(model);
-  const text = await CLIPTextModelWithProjection.from_pretrained(model, { dtype });
-  const embed = async prompts => { // one averaged, normalized text embedding for a set of prompts
-    const { text_embeds } = await text(tok(prompts, { padding: true, truncation: true }));
-    const rows = text_embeds.tolist().map(norm);
-    return norm(rows[0].map((_, i) => rows.reduce((s, r) => s + r[i], 0))).map(x => +x.toFixed(6));
-  };
-  const out = [];
-  for (const c of classes) out.push(await embed(c.prompts));
-  const one = async prompts => (await text(tok(prompts, { padding: true, truncation: true }))).text_embeds.tolist().map(r => norm(r).map(x => +x.toFixed(5)));
-  const people = { person: await one(PEOPLE.person), scene: await one(PEOPLE.scene) };
-  fs.writeFileSync(path.join(root, 'src/ai', embeds), JSON.stringify({ model, dtype, classes: out, people }));
-
-  // Same file transformers.js downloaded into its cache.
-  const suffix = { q8: '_quantized', fp16: '_fp16', fp32: '' }[dtype];
-  await CLIPVisionModelWithProjection.from_pretrained(model, { dtype }); // ensure cached
-  fs.copyFileSync(path.join(env.cacheDir, model, 'onnx', `vision_model${suffix}.onnx`), path.join(root, 'models', onnx));
-  console.log(`OK: ${model} (${dtype}), ${classes.length} classes, ${out[0].length}-dim -> models/${onnx}`);
+const file = path.join(root, 'src/ai/text-embeds-web.json');
+const made = createHash('sha1').update(JSON.stringify(texts)).digest('hex');
+if (JSON.parse(fs.readFileSync(file, 'utf8')).made === made) console.log('OK: the descriptions have not changed');
+else {
+  const tok = await AutoTokenizer.from_pretrained(MODEL);
+  const text = await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: 'fp32' });
+  const embed = async list => (await text(tok(list, { padding: true, truncation: true }))).text_embeds.tolist()
+    .map(row => { const n = Math.hypot(...row); return row.map(x => +(x / n).toFixed(3)); });
+  const out = { model: MODEL, made, classes: [] };
+  for (const list of texts.classes) out.classes.push(await embed(list));
+  for (const k of ['nothing', 'person', 'scene']) out[k] = await embed(texts[k]);
+  fs.writeFileSync(file, JSON.stringify(out));
+  console.log(`OK: ${texts.classes.flat().length} descriptions -> src/ai/text-embeds-web.json`);
 }
+
+await CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: 'q8' }); // into the library's cache
+fs.mkdirSync(path.join(root, 'models'), { recursive: true });
+fs.copyFileSync(path.join(env.cacheDir, MODEL, 'onnx', 'vision_model_quantized.onnx'), path.join(root, 'models/vision-web.onnx'));
+console.log('OK: models/vision-web.onnx');

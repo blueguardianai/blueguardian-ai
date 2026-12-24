@@ -300,6 +300,8 @@ const T = {
   analyzing: ['Η AI αναλύει…', 'The AI is analysing…'],
   downloading: ['Λήψη της AI (μόνο την πρώτη φορά)… {pct}%', 'Downloading the AI (the first time only)… {pct}%'],
   aiError: ['Σφάλμα AI: {msg}', 'AI error: {msg}'],
+  somethingElse: ['Κάτι άλλο', 'Something else'],
+  somethingElseHint: ['Η AI δεν βλέπει παραλία ούτε απορρίμματα. Δοκιμάστε από πιο κοντά, με το αντικείμενο στη μέση.', 'The AI sees neither a beach nor litter. Try from closer, with the object in the middle.'],
   aiNoNet: ['Η AI δεν έχει κατέβει ακόμα σε αυτή τη συσκευή. Συνδεθείτε μία φορά στο ίντερνετ.', 'The AI is not on this device yet. Connect to the internet once.'],
   again: ['Δοκιμή ξανά', 'Try again'],
   isChecked: ['ελεγμένη', 'checked'],

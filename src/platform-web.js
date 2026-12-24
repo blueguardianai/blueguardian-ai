@@ -25,7 +25,7 @@ if (!window.api) {
   const blobs = new Map();
   const showBlob = (name, bytes) => blobs.set(name, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
   const photoUrl = name => blobs.get(name) ?? new URL('userdata/' + encodeURIComponent(name), location.href).href;
-  const photos = () => caches.open('photos');
+  const photos = async () => caches.open('photos');
 
   // The AI's thread starts with the first photo. Answers come back by number.
   const waiting = new Map();
@@ -70,12 +70,21 @@ if (!window.api) {
     ready: (async () => {
       // Registering fails without internet (the one already here goes on) and where the browser forbids it.
       await sw?.register('./sw.js').catch(async () => { if (!(await sw.getRegistration())?.active) sw = null; });
-      if (!sw) {
-        const keys = await kv('readonly', s => s.getAllKeys());
-        for (const key of keys.filter(k => k.startsWith('photo:'))) showBlob(key.slice(6), await kv('readonly', s => s.get(key)));
+      // One that never gets going (a very slow connection, a browser that blocks it) must not keep the page waiting.
+      const active = (sw && await Promise.race([sw.ready, new Promise(r => setTimeout(r, 8000))]))?.active;
+      const loose = (await kv('readonly', s => s.getAllKeys())).filter(k => k.startsWith('photo:'));
+      const bytes = key => kv('readonly', s => s.get(key));
+      if (!active) {
+        sw = null;
+        for (const key of loose) showBlob(key.slice(6), await bytes(key));
+        const cache = await photos().catch(() => null);
+        for (const req of await cache?.keys() ?? []) showBlob(decodeURIComponent(req.url.split('/').pop()), await (await cache.match(req)).arrayBuffer());
         return;
       }
-      const { active } = await sw.ready;
+      for (const key of loose) { // photos from a visit without it move to where it finds them
+        await (await photos()).put(photoUrl(key.slice(6)), new Response(await bytes(key), { headers: { 'content-type': 'image/jpeg' } }));
+        await kv('readwrite', s => s.delete(key));
+      }
       if (!sw.controller) { // the first visit, or a reload with Shift
         const control = new Promise(r => sw.addEventListener('controllerchange', r, { once: true }));
         active.postMessage('claim');
