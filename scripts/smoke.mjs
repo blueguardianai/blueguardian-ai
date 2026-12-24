@@ -137,6 +137,20 @@ await check('/', 390, []);
 await check('/privacy.html', 390, []);
 // Waits up to 30 seconds for something to become true.
 const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { if (${condition}) return done(true); await new Promise(r => setTimeout(r, 200)); } done(false); })`;
+// The charts in a part of the page: each is there, and no text runs over another one or out of its chart.
+const charts = (box, n) => `(() => {
+  const all = [...document.querySelectorAll('${box} svg.ch')], wrong = [];
+  if (all.length !== ${n}) return all.length + ' charts, not ${n}';
+  for (const svg of all) {
+    const name = svg.getAttribute('class').split('-')[1], frame = svg.getBoundingClientRect(), texts = [...svg.querySelectorAll('text')].map(t => [t.textContent, t.getBoundingClientRect()]);
+    if (!svg.querySelector('.mark, .gap')) wrong.push(name + ': empty');
+    texts.forEach(([s, a], i) => {
+      if (a.left < frame.left - 1 || a.right > frame.right + 1) wrong.push(name + ': "' + s + '" runs out');
+      for (const [z, b] of texts.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 4 && b.top < a.bottom - 4) wrong.push(name + ': "' + s + '" on "' + z + '"');
+    });
+  }
+  return wrong.join(', ') || true;
+})()`;
 const app = [
   [null, "document.querySelector('#welcome-demo')?.click()", 4000],
   // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
@@ -197,6 +211,15 @@ const app = [
   })()`, 0],
   [null, "document.querySelector('#present-close').click()", 600],
   ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],
+  // The charts on the dashboard and next to the result, and the printed report made of them.
+  ['a chart on the dashboard is wrong', charts('#charts', 4), 0],
+  [null, "document.querySelector('.tab[data-tab=compare]').click()", 800],
+  ['a chart of the comparison is wrong', charts('#cmp', 1), 0],
+  ['the report is not complete', `new Promise(done => {
+    window.print = () => { const r = document.querySelector('#report'); done(!!r.querySelector('.outcome .o-num') && r.querySelectorAll('.pair img').length === 2 && r.querySelectorAll('svg.ch').length === 5 && r.querySelectorAll('tbody tr').length === 5); dispatchEvent(new Event('afterprint')); };
+    document.querySelector('#cmp-report').click();
+    setTimeout(() => done('nothing to print'), 9000);
+  })`, 0],
   ['no tabs', "document.querySelectorAll('.tab').length > 0", 0],
   [null, "(async () => { for (const b of document.querySelectorAll('.tab')) { b.click(); await new Promise(r => setTimeout(r, 500)); } })()"],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
@@ -208,6 +231,10 @@ const app = [
 ];
 await check('/app/', 1440, app);
 await check('/app/', 390, app);
+await check('/app/#live', 390, [
+  ['the link to the live camera does not open it', until("document.querySelector('#live').open"), 0],
+  [null, "document.querySelector('#live').close()", 300],
+]);
 await checkSaving();
 await checkOffline();
 

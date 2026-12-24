@@ -27,7 +27,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | **Why?** | For every photo the AI shows at which spots it sees litter, and which descriptions the photo fits. |
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |
 | **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. |
-| **Dashboard** | A high-resolution satellite map, charts per beach, and findings in plain language. |
+| **Dashboard** | A high-resolution satellite map, charts per beach with the EU limit, a comparison with 65 Greek beaches, and findings in plain language. |
 | **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI live, the result of your action. For a class, an event or a jury, with or without internet. |
 | **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. |
 | **Save Symphonia Bay** | A strategy game for the classroom: four roles, few resources and 16 event cards. Three sizes (Mini 5, Classic 8, Big 12 rounds) and three difficulty levels. Data helps, but people decide. |

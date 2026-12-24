@@ -4,9 +4,10 @@ import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { renderQuiz } from './quiz.js';
-import { openWhy } from './why.js';
+import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive } from './live.js';
 import { openPresent } from './present.js';
+import { columns, line, strip, dumbbell, plot } from './charts.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
@@ -44,19 +45,6 @@ function percents(shares) {
 }
 const cname = c => c[lang];
 const stage = s => t('stage_' + s);
-
-// Chart.js can't read CSS variables or oklch(): resolve any CSS color to rgba() through a 1px canvas.
-const probe = document.body.appendChild(document.createElement('i'));
-probe.style.setProperty('transition', 'none', 'important'); // the reduced-motion rule would make it report the previous color
-const px = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
-function css(color) {
-  probe.style.color = color;
-  px.clearRect(0, 0, 1, 1);
-  px.fillStyle = getComputedStyle(probe).color;
-  px.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = px.getImageData(0, 0, 1, 1).data;
-  return `rgba(${r},${g},${b},${(a / 255).toFixed(2)})`;
-}
 
 // ---------- saving ----------
 
@@ -290,8 +278,8 @@ function placeKnob(seg, move) {
 
 function sites() {
   const m = new Map();
-  for (const o of [...db.observations].sort((a, b) => a.date.localeCompare(b.date))) m.set(o.site, o);
-  return m; // site name -> latest observation
+  for (const o of [...db.observations].sort((a, b) => b.date.localeCompare(a.date))) if (!m.has(o.site)) m.set(o.site, o);
+  return m; // site name -> latest observation, the beach visited last first
 }
 const visitsAt = site => db.observations.filter(o => o.site === site).sort((a, b) => a.date.localeCompare(b.date));
 
@@ -565,9 +553,12 @@ addEventListener('resize', () => { if (tour.open) tourStep(stop); });
 
 const DEMO_SITE = 'Symphonia Bay';
 const DEMO = [
-  { stage: 'before', days: 45, temp: 21.4, ph: 8.05, litter: 46, notes: 'demoBefore', photos: ['other_1', 'plastic_1', 'plastic_2', 'plastic_3'] },
+  { stage: 'monitor', days: 130, temp: 24.8, ph: 8.03, litter: 24, notes: 'demoWatch', photos: [] },
+  { stage: 'monitor', days: 88, temp: 23.6, ph: 8.04, litter: 35, notes: 'demoWatch', photos: [] },
+  { stage: 'before', days: 45, temp: 21.4, ph: 8.05, litter: 46, notes: 'demoBefore', photos: ['other_1', 'plastic_1', 'plastic_2', 'plastic_3'],
+    items: { butts: 14, caps: 9, bottles: 7, wrappers: 6, bags: 4, straws: 3, cans: 3 } },
   { stage: 'action', days: 30, temp: 20.8, ph: 8.08, litter: null, notes: 'demoAction', photos: [] },
-  { stage: 'after', days: 14, temp: 19.6, ph: 8.1, litter: 7, notes: 'demoAfter', photos: ['clean_1', 'clean_2', 'natural_1', 'natural_2'] },
+  { stage: 'after', days: 14, temp: 19.6, ph: 8.1, litter: 7, notes: 'demoAfter', photos: ['clean_1', 'clean_2', 'natural_1', 'natural_2'], items: { butts: 4, caps: 2, wrappers: 1 } },
 ];
 const hasDemo = () => db.observations.some(o => o.demo);
 
@@ -579,7 +570,7 @@ async function loadDemo() {
       photos.push({ file: await api.savePhoto(await (await fetch(`demo/${name}.jpg`)).arrayBuffer(), '.jpg'), emb: null, label: null });
     db.observations.push({
       id: crypto.randomUUID(), demo: true, site: DEMO_SITE, lat: 37.905, lon: 23.715, stage: d.stage,
-      date: localIso(Date.now() - d.days * DAY), temp: d.temp, ph: d.ph, litter: d.litter, notes: t(d.notes), photos,
+      date: localIso(Date.now() - d.days * DAY), temp: d.temp, ph: d.ph, litter: d.litter, notes: t(d.notes), photos, ...(d.items && { items: d.items }),
     });
   }
   refresh();
@@ -603,7 +594,7 @@ $('#demo-toggle').onclick = () => (hasDemo() ? clearDemo() : loadDemo());
 
 // ---------- dashboard ----------
 
-let map, charts = {};
+let map;
 const OSM = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, className: 'osm', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 });
@@ -665,6 +656,7 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
   const m = L.map(id, MAP_OPTS);
   m.getContainer().dataset.offline = t('offMap'); // shown by style.css when the connection is gone
   if (view) m.setView(...view);
+  new ResizeObserver(() => m.invalidateSize()).observe(m.getContainer()); // full screen, a turned phone, a card that grew
   baseMap(m);
   if (!tools) return m;
   m.pins = L.layerGroup().addTo(m);
@@ -697,12 +689,11 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
     m.flyTo(e.latlng, 12, { duration: 1.2 });
   });
   m.on('locationerror', () => toast(t('locateFail'), true));
-  m.getContainer().addEventListener('fullscreenchange', () => m.invalidateSize());
   m.on('popupopen', e => {
     const el = e.popup.getElement();
     wirePhotos(el);
     const cmp = el.querySelector('[data-cmp]');
-    if (cmp) cmp.onclick = () => { fillSiteSelect($('#cmp-site')); $('#cmp-site').value = cmp.dataset.cmp; show('compare'); };
+    if (cmp) cmp.onclick = () => openCompare(cmp.dataset.cmp);
   });
 
   // Pin colour and size follow the litter count. Legend in the corner.
@@ -837,6 +828,7 @@ vImg.onpointerup = vImg.onpointercancel = e => {
 // Reference beaches (src/preset/beaches.json, the Community map's published surveys): each one's latest record,
 // to compare a school's count with. Loaded once; the dashboard redraws when they arrive.
 let refBeaches = null;
+const openCompare = site => { fillSiteSelect($('#cmp-site')); $('#cmp-site').value = site; show('compare'); };
 const refReady = fetch('./preset/beaches.json').then(r => r.json())
   .then(rows => { refBeaches = groupBeaches(rows).filter(b => b.latest); })
   .catch(() => { refBeaches = []; });
@@ -859,20 +851,24 @@ function compareRef(n, lat, lon, skip) {
 // `only` limits them to one beach (the printed report).
 function insights(only) {
   const out = [];
-  for (const site of only ? [only] : sites().keys()) {
-    const v = visitsAt(site);
+  // The dashboard speaks of the three beaches visited last, or a school with many beaches gets a wall of text.
+  const names = only ? [only] : [...sites().keys()].slice(0, 3);
+  for (const [i, site] of names.entries()) {
+    const v = visitsAt(site), last = v.findLast(o => o.litter != null);
     const all = rounds(v), { before, after } = all.findLast(complete) ?? {};
     const c = change(before?.litter, after?.litter);
     if (c) {
       const vars = { site: esc(site), a: before.litter, b: after.litter, pct: Math.abs(c.pct ?? 0) };
-      out.push(c.diff < 0 ? { tone: 'good', text: t('insLitterDown', vars), go: 'compare' }
-        : c.diff > 0 ? { tone: 'bad', text: t(before.litter ? 'insLitterUp' : 'insLitterNew', vars), go: 'compare' }
-        : { text: t('insLitterSame', vars), go: 'compare' });
+      out.push({ go: 'compare', site, ...(c.diff < 0 ? { tone: 'good', text: t('insLitterDown', vars) }
+        : c.diff > 0 ? { tone: 'bad', text: t(before.litter ? 'insLitterUp' : 'insLitterNew', vars) } : { text: t('insLitterSame', vars) }) });
     }
+    // Counted again after the clean-up: how fast litter comes back says when the next one is due.
+    if (after?.litter != null && last.date > after.date && last.litter > after.litter) out.push({
+      tone: 'bad', text: t('insBack', { site: esc(site), a: show2(after.litter), b: show2(last.litter), n: Math.max(1, Math.round((new Date(last.date) - new Date(after.date)) / DAY)) }) });
     if (all.at(-1)?.before && !all.at(-1).after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
     const days = Math.floor((Date.now() - new Date(v.at(-1).date)) / DAY);
     if (days >= 30 && !v.at(-1).demo) out.push({ text: t('insStale', { site: esc(site), n: days }) });
-    const last = v.findLast(o => o.litter != null), cmp = last && compareRef(last.litter, last.lat, last.lon);
+    const cmp = last && !i && compareRef(last.litter, last.lat, last.lon);
     if (cmp) out.push({
       tone: cmp.dirtier >= cmp.of / 2 ? 'good' : 'bad', go: 'community',
       text: t('insRef', { site: esc(site), n: last.litter, k: cmp.dirtier, of: cmp.of })
@@ -907,8 +903,8 @@ function renderDashboard() {
   $('#insights').hidden = !found.length;
   $('#insights').innerHTML = `<h2>${t('insights')}</h2><ul>${found.map(f => `
     <li class="${f.tone ?? ''}"><i class="dot"></i><span>${f.text}</span>
-      ${f.go ? `<button data-go="${f.go}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
-  document.querySelectorAll('#insights button').forEach(b => b.onclick = () => show(b.dataset.go));
+      ${f.go ? `<button data-go="${f.go}" data-site="${esc(f.site ?? '')}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
+  document.querySelectorAll('#insights button').forEach(b => b.onclick = () => (b.dataset.site ? openCompare(b.dataset.site) : show(b.dataset.go)));
 
   map ??= newMap('map', true, null); // its first view comes from fitTo below
   map.pins.clearLayers();
@@ -931,57 +927,46 @@ function renderDashboard() {
   if (db.observations.length) renderSiteCharts();
 }
 
-Chart.defaults.maintainAspectRatio = false; // size comes from the .chart box
-function themeCharts() {
-  Chart.defaults.color = css('var(--muted)');
-  Chart.defaults.borderColor = css('var(--line)');
-  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+// The charts of one beach, for the dashboard and for the printed report. Each is { points, draw(width) }, or null without data.
+const dayMonth = d => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+const euLimit = () => ({ value: EU_LIMIT, labels: t('euLimit', { limit: EU_LIMIT }).split(': ') });
+function beachCharts(site) {
+  const obs = visitsAt(site), named = o => (o.stage === 'monitor' ? '' : stage(o.stage));
+  const say = (o, value) => [fmtDay(o.date), named(o), value].filter(Boolean).join(' · ');
+  let year; // written under the first visit of each year
+  const visits = obs.filter(o => o.litter != null || o.stage === 'action').map(o => {
+    const y = new Date(o.date).getFullYear(), under = named(o) || (y === year ? '' : `${y}`);
+    year = y;
+    return { value: o.litter, mark: o.litter == null, stage: o.stage !== 'monitor', labels: [dayMonth(o.date), under], say: say(o, o.litter != null && `${show2(o.litter)} ${t(o.litter === 1 ? 'item' : 'items')}`) };
+  });
+  const over = (key, format, more) => {
+    const points = obs.filter(o => o[key] != null).map(o => ({ value: o[key], at: +new Date(o.date), label: dayMonth(o.date), say: say(o, format(o[key])) }));
+    return points.length ? { points, draw: (width, height) => line(points, { width, height, format: show2, ...more }) } : null;
+  };
+  const last = obs.findLast(o => o.litter != null), refs = last ? (refBeaches ?? []).map(b => b.latest.litter) : [];
+  return {
+    litter: last ? { points: visits, draw: width => columns(visits, { width, limit: euLimit(), format: show2, name: t('chartLitter') }) } : null,
+    place: refs.length ? { cmp: compareRef(last.litter, last.lat, last.lon), draw: width => strip(refs, { value: last.litter, label: site }, { width, limit: euLimit(), format: show2, name: t('chartPlace', { n: refs.length }) }) } : null,
+    temp: over('temp', v => `${show2(v)} °C`, { name: t('temp') }),
+    ph: over('ph', v => `pH ${show2(v)}`, { name: 'pH', band: { from: 7.9, to: 8.3, label: t('phUsual') } }),
+  };
 }
-themeCharts();
-function chart(id, config) {
-  charts[id]?.destroy();
-  charts[id] = new Chart($('#' + id), config);
-}
+// The categories of the photos of some visits: one bar and what each part of it is.
+const classBar = obs => sharesHtml(CLASSES.map(c => classShare(obs).counts[c.id]), ai);
 
 function renderSiteCharts() {
-  const obs = visitsAt($('#dash-site').value);
-  const labels = obs.map(o => new Date(o.date).toLocaleDateString(LOCALE) + (o.stage !== 'monitor' ? ` (${stage(o.stage)})` : ''));
-  const warm = css('var(--warm)'), accent = css('var(--accent)');
-  const legend = { labels: { usePointStyle: true, boxHeight: 6 } };
-  chart('chart-sensors', {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [
-        { label: t('temp'), data: obs.map(o => o.temp), borderColor: warm, backgroundColor: warm, yAxisID: 'y', spanGaps: true, tension: 0.3 },
-        { label: 'pH', data: obs.map(o => o.ph), borderColor: accent, backgroundColor: accent, yAxisID: 'y1', spanGaps: true, tension: 0.3 },
-      ],
-    },
-    options: {
-      plugins: { legend: { ...legend, align: 'end' } },
-      scales: {
-        x: { grid: { display: false } },
-        y: { position: 'left', title: { display: true, text: '°C' } },
-        y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'pH' } },
-      },
-    },
-  });
-  chart('chart-litter', {
-    type: 'bar',
-    data: { labels, datasets: [{ label: t('litterItems'), data: obs.map(o => o.litter), backgroundColor: accent, borderRadius: 6, maxBarThickness: 36 }] },
-    options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } } } },
-  });
-  const share = classShare(obs);
-  $('#classes-count').textContent = `(${share.n})`;
-  chart('chart-classes', {
-    type: 'doughnut',
-    data: {
-      labels: CLASSES.map(cname),
-      datasets: [{ data: CLASSES.map(c => share.counts[c.id]), backgroundColor: CLASSES.map(c => css(c.color)), borderColor: css('var(--surface)'), borderWidth: 2 }],
-    },
-    options: { cutout: '62%', plugins: { legend: { ...legend, position: 'bottom' } } },
-  });
+  const site = $('#dash-site').value, charts = beachCharts(site), n = classShare(visitsAt(site)).n;
+  for (const [key, c] of Object.entries(charts)) {
+    const figure = $('#chart-' + key);
+    figure.hidden = !c;
+    if (c) plot(figure.lastElementChild, c.draw, c.points);
+  }
+  if (charts.place) $('#chart-place figcaption').innerHTML = placeText(charts.place.cmp);
+  $('#chart-classes').hidden = !n;
+  $('#classes-count').textContent = `(${n})`;
+  if (n) $('#chart-classes div').innerHTML = classBar(visitsAt(site));
 }
+const placeText = cmp => t('chartCleaner', { k: `<b>${cmp.dirtier}</b>`, of: cmp.of });
 
 // ---------- observations ----------
 
@@ -1365,10 +1350,11 @@ function renderCompare() {
     pickRound.onchange = () => { cmpRound = +pickRound.value; renderCompare(); };
   }
   // An "after" with an older date than every "before" cannot show a result: say so instead of only showing a gap.
-  const odd = !complete(r) && !r.after && all.length > 1 && all.some(x => x.after && !x.before);
+  const odd = !complete(r) && !r.after && all.length > 1 && all.some(x => x.after && !x.before), items = itemsChange(r);
 
   $('#cmp').innerHTML = `
     ${complete(r) ? outcome(r) : odd ? `<p class="callout" style="--c:var(--warm)"><span class="badge">!</span><span>${t('oddDates')}</span></p>` : ''}
+    ${items ? `<figure class="card chart cmp-items"><figcaption>${t('chartItems')}</figcaption><div id="cmp-items"></div></figure>` : ''}
     <div class="cmp">${['before', 'action', 'after'].map(s => {
       const o = r[s], pct = o && wastePct([o]);
       return `
@@ -1378,13 +1364,16 @@ function renderCompare() {
           <p class="date">${fmtDate(o.date)}</p>
           ${thumbs(o, 'big')}
           <p class="metrics">${metrics(o)}${pct != null ? `<span>${t('pctWaste', { n: pct })}</span>` : ''}</p>
-          ${o.notes ? `<p class="notes">${esc(o.notes)}</p>` : ''}`
+          ${o.notes ? `<p class="notes">${esc(o.notes)}</p>` : ''}
+          ${o.photos.length ? '' : `<button class="btn" data-edit="${s}">${icon('camera')}${t('addPhotosTo')}</button>`}`
         : `<div class="empty"><p>${t('noStage', { stage: stage(s) })}</p>
              <button class="btn" data-add="${s}">${icon('plus')}${t('addStage', { stage: stage(s) })}</button></div>`}
       </div>`;
     }).join('')}
     </div>`;
+  if (items) plot($('#cmp-items'), items);
   document.querySelectorAll('#cmp [data-add]').forEach(b => b.onclick = () => openObs(null, { site, stage: b.dataset.add }));
+  document.querySelectorAll('#cmp [data-edit]').forEach(b => b.onclick = () => openObs(r[b.dataset.edit]));
 }
 const roundName = (r, i) => {
   const ends = [r.before ?? r.action ?? r.after, r.after].map(o => (o ? fmtDay(o.date) : '…'));
@@ -1426,21 +1415,24 @@ function outcome(r) {
   </div>`;
 }
 
+// Photos from the cleanest to the one with the most litter, as the AI sees them; and the photo that shows best what a visit
+// was like: the most litter before the clean-up, the least after it.
+const litterShare = p => { const { probs } = classify(p); return probs[1] + probs[2]; };
+const cleanFirst = photos => photos.sort((a, b) => litterShare(a) - litterShare(b));
+const typical = o => cleanFirst(o.photos.filter(p => p.emb)).at(o.stage === 'before' ? -1 : 0) ?? o.photos[0];
+
 // ---------- presentation ----------
 
 // The slides (present.js) show the school's own photos and results; the example's where there are none yet.
 async function slideData() {
   const real = o => !o.demo, photos = allPhotos().filter(p => p.emb), mine = photos.some(p => !p.obs.demo) ? photos.filter(p => !p.obs.demo) : photos;
-  const litterShare = p => { const { probs } = classify(p.ref); return probs[1] + probs[2]; };
-  const cleanFirst = list => list.sort((a, b) => litterShare(a) - litterShare(b));
-  const example = name => ({ src: `demo/${name}.jpg` }), exampleVisit = d => ({ ...d, demo: true, photos: d.photos.map(example) });
+  const example = name => ({ src: `demo/${name}.jpg` }), exampleRound = Object.fromEntries(['before', 'after'].map(s => { const d = DEMO.find(d => d.stage === s); return [s, { ...d, demo: true, photos: d.photos.map(example) }]; }));
   // The AI reads these in front of everyone. A litter photo with a clean part shows best that it knows where the litter is.
-  const show = (n, names, ...classes) => { const own = cleanFirst(mine.filter(p => classes.includes(classify(p.ref).final))).slice(0, n); return own.length ? own.map(p => p.ref) : names.map(example); };
+  const show = (n, names, ...classes) => { const own = cleanFirst(mine.map(p => p.ref).filter(p => classes.includes(classify(p).final))).slice(0, n); return own.length ? own : names.map(example); };
   // The clean-up to show: a finished one with counts before and after, the school's own before the example's, the latest first.
   const done = [...sites().keys()].flatMap(site => rounds(visitsAt(site)).filter(complete).map(r => ({ site, ...r, c: change(r.before.litter, r.after.litter) }))).filter(r => r.c?.pct)
     .sort((a, b) => real(b.after) - real(a.after) || b.after.date.localeCompare(a.after.date))[0]
-    ?? { site: DEMO_SITE, before: exampleVisit(DEMO[0]), after: exampleVisit(DEMO[2]), c: change(DEMO[0].litter, DEMO[2].litter) };
-  const pick = (o, dirty) => cleanFirst(o.photos.filter(p => p.emb).map(ref => ({ ref }))).at(dirty ? -1 : 0)?.ref ?? o.photos[0];
+    ?? { site: DEMO_SITE, ...exampleRound, c: change(exampleRound.before.litter, exampleRound.after.litter) };
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
   await refReady;
   return {
@@ -1450,7 +1442,7 @@ async function slideData() {
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
-      sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: pick(done[s], s === 'before') })) },
+      sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };
 }
 const present = () => openPresent(ai, slideData());
@@ -1467,46 +1459,39 @@ function qrSvg(text) {
   return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
 
-// Chart.js draws on a canvas, which doesn't print reliably: draw each chart offscreen in print colours and keep a picture.
-function chartImage(config) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 760; canvas.height = 260;
-  const c = new Chart(canvas, { ...config, options: { ...config.options, responsive: false, animation: false, devicePixelRatio: 2,
-    color: '#444', borderColor: '#ddd', scales: Object.fromEntries(Object.entries(config.options.scales ?? {}).map(([k, v]) => [k, { ...v, ticks: { color: '#444' }, grid: { ...v.grid, color: '#e4e4e4' } }])) } });
-  const url = c.toBase64Image();
-  c.destroy();
-  return `<img src="${url}" alt="">`;
+// Which kinds of litter became fewer: only for a round where both visits were counted by type.
+function itemsChange({ before, after }) {
+  if (!before?.items || !after?.items) return null;
+  const n = (o, k) => o.items[k] ?? 0, rows = ITEM_KEYS.map(k => ({ name: t('it_' + k), a: n(before, k), b: n(after, k) })).filter(r => r.a || r.b)
+    .sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b)).slice(0, 8);
+  return rows.length ? (width, row) => dumbbell(rows, { width, row, format: show2, name: t('chartItems'), legend: [stage('before'), stage('after')] }) : null;
 }
 
+// Two pages of A4: the result and its photos first, then what is behind it. The charts are the dashboard's.
 function printReport(site, round) {
-  const obs = visitsAt(site), last = obs.at(-1);
-  const labels = obs.map(o => new Date(o.date).toLocaleDateString(LOCALE) + (o.stage !== 'monitor' ? ` (${stage(o.stage)})` : ''));
-  const blue = '#2563eb', warm = '#ea580c';
-  const withData = k => obs.some(o => o[k] != null);
-  const photos = [round.before, round.after].filter(o => o?.photos.length);
+  const obs = visitsAt(site), last = obs.at(-1), done = complete(round), charts = beachCharts(site), W = 686; // 182 mm of paper
+  const figure = (title, svg, look = '') => `<figure class="chart ${look}"><figcaption>${title}</figcaption>${svg}</figure>`, items = itemsChange(round);
+  const photos = [round.before, round.after].filter(o => o?.photos.length), notes = [round.before, round.action, round.after].filter(o => o?.notes);
+  const findings = insights(site).map(f => f.text.replace(`${esc(site)}: `, '')).map(s => s[0].toLocaleUpperCase(LOCALE) + s.slice(1));
   $('#report').innerHTML = `
     <header>
       <img class="logo" src="${$('.brand img').src}" alt="">
       <div class="grow"><small>BlueGuardian AI · ${t('beachReport')}</small><h1>${esc(site)}</h1>
-        <p>${t('reportMade', { date: new Date().toLocaleDateString(LOCALE, { dateStyle: 'long' }) })}</p></div>
-      <figure>${qrSvg(visitLink(last))}<figcaption>${t('reportQr')}</figcaption></figure>
+        <p>${localStorage.school ? `${esc(localStorage.school)} · ` : ''}${t('reportMade', { date: new Date().toLocaleDateString(LOCALE, { dateStyle: 'long' }) })}</p></div>
+      <figure class="qr">${qrSvg(visitLink(last))}<figcaption>${t('reportQr')}</figcaption></figure>
     </header>
-    <div class="tiles">${tile(obs.length, t('visits'))}${tile(obs.reduce((n, o) => n + o.photos.length, 0), t('photos'))}${tile(last.litter ?? '—', t('litterItems'))}${tile(wastePct(obs) == null ? '—' : wastePct(obs) + '%', t('wastePhotos'))}</div>
-    <h2>${t('insights')}</h2>
-    <ul>${insights(site).map(f => `<li>${f.text}</li>`).join('')}</ul>
-    ${complete(round) ? `<h2>${t('result')}</h2><div class="result">${deltas(round)}</div>` : ''}
-    ${withData('litter') ? `<h2>${t('chartLitter')}</h2>${chartImage({ type: 'bar',
-      data: { labels, datasets: [{ data: obs.map(o => o.litter), backgroundColor: blue, borderRadius: 4, maxBarThickness: 36 }] },
-      options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: {} } } })}` : ''}
-    ${withData('temp') || withData('ph') ? `<h2>${t('chartSensors')}</h2>${chartImage({ type: 'line',
-      data: { labels, datasets: [
-        { label: t('temp'), data: obs.map(o => o.temp), borderColor: warm, backgroundColor: warm, yAxisID: 'y', spanGaps: true },
-        { label: 'pH', data: obs.map(o => o.ph), borderColor: blue, backgroundColor: blue, yAxisID: 'y1', spanGaps: true }] },
-      options: { plugins: { legend: { labels: { color: '#444' } } }, scales: { x: { grid: { display: false } }, y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } } } })}` : ''}
-    ${photos.length ? `<h2>${t('reportPhotos')}</h2>${photos.map(o => `<p><b>${stage(o.stage)}</b> · ${fmtDate(o.date)}</p>${thumbs(o)}`).join('')}` : ''}
+    ${done ? outcome(round) : ''}
+    ${photos.length ? `<div class="pair">${photos.map(o => `<figure><img src="${api.photoUrl(typical(o).file)}" alt=""><figcaption><b>${stage(o.stage)}</b> · ${fmtDay(o.date)}</figcaption></figure>`).join('')}</div>` : ''}
+    ${findings.length ? `<h2>${t('insights')}</h2><ul>${findings.map(s => `<li>${s}</li>`).join('')}</ul>` : ''}
+    ${charts.litter ? figure(t('chartLitter100'), charts.litter.draw(W)) : ''}
+    ${charts.place ? figure(placeText(charts.place.cmp), charts.place.draw(W)) : ''}
+    <div class="two">${charts.temp ? figure(t('temp'), charts.temp.draw(W / 2 - 12, 112), 'warm') : ''}${charts.ph ? figure(`pH <small>${t('phUsual')}</small>`, charts.ph.draw(W / 2 - 12, 112)) : ''}</div>
+    ${items ? figure(t('chartItems'), items(W, 21)) : ''}
+    ${classShare(obs).n ? figure(`${t('chartClasses')} (${classShare(obs).n})`, classBar(obs)) : ''}
+    ${notes.length ? `<h2>${t('fNotes')}</h2><ul>${notes.map(o => `<li><b>${stage(o.stage)}:</b> ${esc(o.notes)}</li>`).join('')}</ul>` : ''}
     <h2>${t('reportVisits')}</h2>
-    <table><thead><tr><th>${t('fDate')}</th><th>${t('fStage')}</th><th>°C</th><th>pH</th><th>${t('fLitter')}</th><th>${t('photos')}</th></tr></thead>
-      <tbody>${obs.map(o => `<tr><td>${fmtDate(o.date)}</td><td>${stage(o.stage)}</td><td>${o.temp ?? ''}</td><td>${o.ph ?? ''}</td><td>${o.litter ?? ''}</td><td>${o.photos.length}</td></tr>`).join('')}</tbody></table>
+    <table><thead><tr><th>${t('fDate')}</th><th>${t('fStage')}</th><th>${t('litterItems')}</th><th>°C</th><th>pH</th><th>${t('photos')}</th></tr></thead>
+      <tbody>${obs.map(o => `<tr><td>${fmtDate(o.date)}</td><td>${stage(o.stage)}</td>${['litter', 'temp', 'ph'].map(k => `<td>${o[k] == null ? '–' : show2(o[k])}</td>`).join('')}<td>${o.photos.length}</td></tr>`).join('')}</tbody></table>
     <footer>${t('reportSource')} · blueguardianai.gr</footer>`;
   // Wait for the photos, or the print preview shows empty boxes.
   Promise.all([...$('#report').querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => print());
@@ -2057,12 +2042,7 @@ fileRestore.onchange = async () => {
 
 // ---------- theme + language ----------
 
-// Charts are canvas: they need their colors re-resolved when the theme changes.
-const syncTheme = () => {
-  $('#theme .swap').classList.toggle('on', document.documentElement.dataset.theme === 'dark');
-  themeCharts();
-  render();
-};
+const syncTheme = () => $('#theme .swap').classList.toggle('on', document.documentElement.dataset.theme === 'dark');
 $('#theme').onclick = () => switchTheme(() => {
   localStorage.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   applyTheme();
@@ -2092,6 +2072,7 @@ if (link) {
 } else if (hash === 'lab' || hash === 'game') { setSub(hash); show('ideas'); } // links from the website
 else if (hash in pages) show(hash); // e.g. app/#community from the website
 else if (hash === 'present') { render(); present(); }
+else if (hash === 'live') show('ai');
 else render();
 document.documentElement.classList.add('started'); // the page is up: see .no-start
 checkOffline().then(() => current === 'dashboard' && renderGuide());
@@ -2113,3 +2094,4 @@ else if (!stored) {
   $('#welcome-empty').onclick = () => { welcome.close(); setTimeout(startTour, 250); };
   $('#welcome-demo').onclick = async () => { welcome.close(); await loadDemo(); setTimeout(startTour, 250); };
 }
+if (hash === 'live' && canLive) openLive(ai); // from the website, on top of the welcome

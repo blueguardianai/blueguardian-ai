@@ -200,13 +200,14 @@
       </header>
       <div class="split">
         <div>
-          <p><span lang="el">Συλλέγουμε φωτογραφίες και εκπαιδεύουμε το μοντέλο ώστε να αναγνωρίζει τέσσερις κατηγορίες. Μετά του δίνουμε μια φωτογραφία που δεν έχει ξαναδεί και περιμένουμε την πρόβλεψή του.</span><span lang="en">We collect photos and train the model to recognise four categories. Then we give it a photo it has never seen and wait for its prediction.</span></p>
+          <p><span lang="el">Της δείχνουμε μια φωτογραφία που δεν έχει ξαναδεί και μας λέει σε ποια από τέσσερις κατηγορίες ταιριάζει, και πόσο σίγουρη είναι. Χρησιμοποιεί ένα έτοιμο μοντέλο, το CLIP, που συγκρίνει εικόνες με περιγραφές. Δεν το εκπαιδεύσαμε από την αρχή: μαθαίνει από τις διορθώσεις μας.</span><span lang="en">We show it a photo it has never seen, and it says which of four categories the photo fits, and how sure it is. It uses a ready-made model, CLIP, which compares pictures with descriptions. We did not train it from scratch: it learns from our corrections.</span></p>
           <ol class="flow">
             <li><span class="ic"><svg class="i"><use href="#i-camera"/></svg></span><span lang="el">Συλλέγουμε φωτογραφίες από τις ακτές μας</span><span lang="en">We collect photos from our shores</span></li>
-            <li><span class="ic"><svg class="i"><use href="#i-brain"/></svg></span><span lang="el">Εκπαιδεύουμε το μοντέλο με τις φωτογραφίες</span><span lang="en">We train the model with the photos</span></li>
-            <li><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><span lang="el">Δίνουμε μια νέα φωτογραφία και περιμένουμε την πρόβλεψη</span><span lang="en">We give it a new photo and wait for the prediction</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-brain"/></svg></span><span lang="el">Η AI τις συγκρίνει με 12 περιγραφές για κάθε κατηγορία</span><span lang="en">The AI compares them with 12 descriptions of each category</span></li>
+            <li><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><span lang="el">Ελέγχουμε την πρόβλεψη: κάθε διόρθωση γίνεται παράδειγμα</span><span lang="en">We check the prediction: every correction becomes an example</span></li>
           </ol>
-          <a class="btn primary" href="app/#ai"><span lang="el">Δοκιμάστε τη BlueVision AI</span><span lang="en">Try BlueVision AI</span><svg class="i"><use href="#i-arrow"/></svg></a>
+          <div class="row"><a class="btn primary" href="app/#ai"><span lang="el">Δοκιμάστε τη BlueVision AI</span><span lang="en">Try BlueVision AI</span><svg class="i"><use href="#i-arrow"/></svg></a>
+            <a class="btn" href="app/#live"><svg class="i"><use href="#i-camera"/></svg><span lang="el">Δείξτε της κάτι στην κάμερα</span><span lang="en">Show it something on camera</span></a></div>
         </div>
         <img class="art" src="img/idea/bv-screen.webp" width="1200" height="900" loading="lazy" alt="Η BlueVision AI σε φορητό υπολογιστή: Πλαστικά Απορρίμματα 92%">
       </div>
@@ -228,6 +229,7 @@
           <p class="bubble"><span lang="el">Αυτό είναι φυσικό υλικό, όχι πλαστικό!</span><span lang="en">That's a natural material, not plastic!</span></p>
         </div>
       </div>
+      <p class="wide center"><!--@measured--></p>
     </section>
 
     <!-- 5. Human in the Loop -->
@@ -242,7 +244,7 @@
         <li class="bad"><span class="ic"><svg class="i"><use href="#i-x"/></svg></span><b><span lang="el">Λανθασμένη πρόβλεψη</span><span lang="en">Wrong prediction</span></b><span lang="el">Η AI μπερδεύει το φυσικό υλικό με σκουπίδι.</span><span lang="en">The AI mistakes a natural material for litter.</span></li>
         <li><img src="img/idea/hitl-check.webp" width="640" height="484" loading="lazy" alt=""><b><span lang="el">Ελέγχουμε: σωστή κατηγορία, Φυσικά Υλικά</span><span lang="en">We check: right category, Natural Materials</span></b></li>
         <li><span class="ic"><svg class="i"><use href="#i-db"/></svg></span><b><span lang="el">Προσθέτουμε το σωστό παράδειγμα στα δεδομένα μας</span><span lang="en">We add the right example to our data</span></b></li>
-        <li><span class="ic"><svg class="i"><use href="#i-gear"/></svg></span><b><span lang="el">Εκπαιδεύουμε ξανά το μοντέλο</span><span lang="en">We train the model again</span></b></li>
+        <li><span class="ic"><svg class="i"><use href="#i-gear"/></svg></span><b><span lang="el">Η AI μαθαίνει αμέσως από το παράδειγμα</span><span lang="en">The AI learns from the example at once</span></b></li>
       </ol>
       <div class="split">
         <div>
@@ -584,7 +586,6 @@
         <li><b>Wikimedia Commons</b><span lang="el">Οι φωτογραφίες του παραδείγματος είναι ελεύθερες (CC0 / δημόσιο κτήμα), από το Εθνικό Αρχείο των ΗΠΑ (NARA) και άλλους φωτογράφους.</span><span lang="en">The example photos are free to use (CC0 / public domain), from the US National Archives (NARA) and other photographers.</span></li>
         <li><b>MIO-ECSDE · HELMEPA</b><span lang="el">Δεδομένα αναφοράς: οι μετρήσεις απορριμμάτων σε 8 ελληνικές παραλίες (2018) από την έκθεση <a class="link" href="https://mio-ecsde.org/wp-content/uploads/2019/03/ML-on-Med-beaches_Report_final-2.pdf">Marine litter on Mediterranean beaches</a>. Εμφανίζονται ως «Preset» στον κοινό χάρτη και η εφαρμογή συγκρίνει τις δικές σας μετρήσεις μαζί τους.</span><span lang="en">Reference data: the litter counts on 8 Greek beaches (2018) from the report <a class="link" href="https://mio-ecsde.org/wp-content/uploads/2019/03/ML-on-Med-beaches_Report_final-2.pdf">Marine litter on Mediterranean beaches</a>. They appear as "Preset" on the common map, and the app compares your own counts with them.</span></li>
         <li><b>Cascafico, Ignotus Homo, Sylva-ae, böhringer friedrich, George Chorafas, C messier, Vadim Indeikin, El Nino</b><span lang="el">Οι φωτογραφίες των παραλιών αναφοράς, από το Wikimedia Commons με άδειες CC BY / CC BY-SA (<a class="link" href="app/preset/CREDITS.txt">λεπτομέρειες</a>).</span><span lang="en">The photos of the reference beaches, from Wikimedia Commons under CC BY / CC BY-SA licences (<a class="link" href="app/preset/CREDITS.txt">details</a>).</span></li>
-        <li><b>Chart.js</b><span lang="el">Τα γραφήματα.</span><span lang="en">The charts.</span></li>
         <li><b>Tinkercad</b><span lang="el">Σχεδιασμός των πρωτοτύπων του 3D Innovation Lab.</span><span lang="en">Designing the 3D Innovation Lab prototypes.</span></li>
         <li><b>Supabase</b><span lang="el">Η βάση δεδομένων του κοινού χάρτη.</span><span lang="en">The database behind the common map.</span></li>
         <li><b>Real-ESRGAN</b><span lang="el">Η αναβάθμιση ανάλυσης των εικόνων από την παρουσίαση της ομάδας.</span><span lang="en">Upscaling the pictures from the team's presentation.</span></li>

@@ -16,7 +16,6 @@ cp('src', 'app');
 cp('build/icon.png', 'build/icon.png');
 cp('build/favicon.png', 'build/favicon.png'); // transparent, cropped tab icon
 for (const f of ['leaflet.js', 'leaflet.css', 'images']) cp(`node_modules/leaflet/dist/${f}`, `app/vendor/leaflet/${f}`);
-cp('node_modules/chart.js/dist/chart.umd.min.js', 'app/vendor/chart.umd.min.js');
 cp('node_modules/qrcode-generator/qrcode.js', 'app/vendor/qrcode.js');
 
 // The AI. The addresses carry the runtime's version and the model's fingerprint, so a stored file is never out of date,
@@ -38,7 +37,6 @@ const model = Array.from({ length: Math.ceil(onnx.length / PART) }, (_, i) => {
 const page = path.join(out, 'app/index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8')
   .replaceAll('../node_modules/leaflet/dist/', 'vendor/leaflet/')
-  .replaceAll('../node_modules/chart.js/dist/', 'vendor/')
   .replaceAll('../node_modules/qrcode-generator/', 'vendor/'));
 
 // The website's Solutions part (#lab, #game) shows every Lab project and event card from the app's own data:
@@ -82,6 +80,10 @@ const years = presets.map(b => +b.visited_at.slice(0, 4));
 const raw = ([el, en]) => `<span lang="el">${el}</span><span lang="en">${en}</span>`; // trusted text with a link
 parts['beaches-more'] = raw([`Στην εφαρμογή θα βρείτε ${new Set(presets.map(b => b.site)).size} παραλίες με ${presets.length} καταγραφές από το ${Math.min(...years)} έως το ${Math.max(...years)} (EMODnet, MIO-ECSDE και HELMEPA), με θερμοκρασία θάλασσας και pH. <a class="link" href="app/#community">Δείτε τον κοινό χάρτη</a> ή <a class="link" href="data.html">τι λένε τα δεδομένα</a>.`,
   `In the app you will find ${new Set(presets.map(b => b.site)).size} beaches with ${presets.length} records from ${Math.min(...years)} to ${Math.max(...years)} (EMODnet, MIO-ECSDE and HELMEPA), with sea temperature and pH. <a class="link" href="app/#community">See the common map</a> or <a class="link" href="data.html">what the data says</a>.`]);
+// How often the AI is right, as npm run measure-ai found it.
+const { all: tested } = JSON.parse(fs.readFileSync('src/ai/measured.json', 'utf8')), of100 = n => Math.round(n / tested.photos * 100);
+parts.measured = raw([`Πόσο σωστά απαντά; Το μετρήσαμε σε <b>${tested.photos} δημόσιες φωτογραφίες</b>: στο <b>${of100(tested.right)}%</b> βρήκε τη σωστή κατηγορία, και στο <b>${of100(tested.litter)}%</b> αν υπάρχουν απορρίμματα ή όχι.`,
+  `How often is it right? We measured it on <b>${tested.photos} public photos</b>: for <b>${of100(tested.right)}%</b> it found the right category, and for <b>${of100(tested.litter)}%</b> whether there is litter or not.`]);
 parts.beaches = beaches.map(b => {
   const [, en, el, region] = b.site.match(/^(.+?) \((.+?)\), (.+)$/);
   const photo = b.shared_photos[0]?.path;

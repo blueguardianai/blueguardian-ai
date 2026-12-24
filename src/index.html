@@ -125,15 +125,17 @@
       <div class="tiles" id="tiles"></div>
       <div id="insights" class="card insights" hidden></div>
       <div class="grid2">
-        <div class="card"><h2 data-t="map"></h2><div id="map" class="map"></div></div>
+        <div class="card fills"><h2 data-t="map"></h2><div id="map" class="map"></div></div>
         <div class="card">
           <h2><span data-t="monitoring"></span> <select id="dash-site"></select></h2>
           <div id="charts">
-            <figure class="chart"><figcaption data-t="chartSensors"></figcaption><div><canvas id="chart-sensors"></canvas></div></figure>
-            <div class="grid2 tight">
-              <figure class="chart"><figcaption data-t="chartLitter"></figcaption><div><canvas id="chart-litter"></canvas></div></figure>
-              <figure class="chart"><figcaption><span data-t="chartClasses"></span> <span id="classes-count"></span></figcaption><div><canvas id="chart-classes"></canvas></div></figure>
+            <figure class="chart" id="chart-litter"><figcaption data-t="chartLitter100"></figcaption><div></div></figure>
+            <figure class="chart" id="chart-place"><figcaption></figcaption><div></div></figure>
+            <div class="two">
+              <figure class="chart warm" id="chart-temp"><figcaption data-t="temp"></figcaption><div></div></figure>
+              <figure class="chart" id="chart-ph"><figcaption>pH <small data-t="phUsual"></small></figcaption><div></div></figure>
             </div>
+            <figure class="chart" id="chart-classes"><figcaption><span data-t="chartClasses"></span> <span id="classes-count"></span></figcaption><div></div></figure>
           </div>
           <p class="empty" id="charts-empty" data-t="noData" hidden></p>
         </div>
@@ -376,7 +378,6 @@
   <input type="file" id="file-restore" accept=".json,application/json" hidden>
 
   <script src="../node_modules/leaflet/dist/leaflet.js"></script>
-  <script src="../node_modules/chart.js/dist/chart.umd.min.js"></script>
   <script src="../node_modules/qrcode-generator/qrcode.js"></script>
   <script type="module" src="app.js"></script>
 </body>
