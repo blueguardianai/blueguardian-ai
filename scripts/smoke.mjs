@@ -101,11 +101,13 @@ const sticksOut = `(() => {
     if ((p === main && box.right > right + 1) || (e.matches('button, h1, h2, h3, th, td') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'))
       wrong.push(e.tagName.toLowerCase() + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
   }
-  // The website: words that leave the card they stand on.
+  // The website: words that leave the card they stand on, which is the nearest box with a border or a colour.
   const texts = document.querySelector('.page.active') ? null : document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
   while (texts?.nextNode()) {
-    const text = texts.currentNode, card = text.parentElement.closest('li, button, .btn, .card, td, th, figure');
-    if (!text.data.trim() || !card?.checkVisibility() || text.parentElement.closest('svg, .vh, [inert]')) continue;
+    const text = texts.currentNode;
+    let card = text.parentElement;
+    if (!text.data.trim() || !card.checkVisibility() || card.closest('svg, .vh, [inert]')) continue;
+    for (let s; card !== document.body && (s = getComputedStyle(card)).borderLeftWidth === '0px' && s.backgroundColor === 'rgba(0, 0, 0, 0)';) card = card.parentElement;
     range.selectNodeContents(text);
     const box = card.getBoundingClientRect();
     if ([...range.getClientRects()].some(r => r.width && (r.right > box.right + 1 || r.left < box.left - 1))) wrong.push('"' + text.data.trim().slice(0, 30) + '"');
