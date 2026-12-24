@@ -3,7 +3,7 @@
 // the AI does not answer on the example photos, cannot say where the litter is, does not learn from the live camera
 // (Chrome plays a moving test picture as the camera), or a slide of the presentation is broken. Then it tries to lose a
 // student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs. Last, it switches the
-// server off: the app and the AI must still work.
+// server off: the app and the AI must still work. In between, every page is tried at ten widths: nothing may stick out.
 // Run after `npm run build:web`: npm run check
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -86,6 +86,41 @@ async function check(page, width, steps) {
     await sleep(wait);
   }
   close();
+}
+
+// From the smallest phone to a wide screen: on no page may anything stick out at the side, or a button's words not fit in it.
+// In the browser's own scrolling boxes (wide tables, the map) that is fine. The example beach is there from the checks before.
+const sticksOut = `(() => {
+  const main = document.querySelector('.page.active') ?? document.body, right = Math.min(innerWidth, (document.querySelector('main') ?? main).getBoundingClientRect().right), wrong = [];
+  if (document.documentElement.scrollWidth > innerWidth) wrong.push('the page scrolls sideways');
+  if (document.querySelector('.page.active')) for (const e of main.querySelectorAll('*')) {
+    const box = e.getBoundingClientRect();
+    if (!box.width || e.closest('.map, svg, details:not([open])') || getComputedStyle(e).position === 'fixed') continue;
+    let p = e.parentElement;
+    while (p !== main && !/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) p = p.parentElement;
+    if ((p === main && box.right > right + 1) || (e.matches('button, h1, h2, h3, th, td') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'))
+      wrong.push(e.tagName.toLowerCase() + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
+  }
+  return wrong.slice(0, 3).join(', ');
+})()`;
+async function checkWidths() {
+  for (const [page, lang] of [['/', 'el'], ['/en/', 'en'], ['/teachers.html', 'el'], ['/privacy.html', 'el'], ['/data.html', 'el'], ['/poster.html', 'el'], ['/app/', 'en'], ['/app/', 'el']]) {
+    const { send, js, close } = await openTab(page, 1280);
+    await send('Page.enable');
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.lang = '${lang}'` });
+    await send('Page.navigate', { url: ORIGIN + page });
+    await sleep(1500);
+    for (const tab of page === '/app/' ? await js("[...document.querySelectorAll('.tab[data-tab]')].map(b => b.dataset.tab)") : ['']) {
+      if (tab) await js(`document.querySelector('.tab[data-tab=${tab}]').click(); new Promise(r => setTimeout(r, 500)).then(() => document.querySelectorAll('.page.active details').forEach(d => d.open = true))`);
+      for (const width of [320, 360, 414, 600, 768, 820, 900, 1024, 1180, 1366]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false });
+        await sleep(100);
+        const wrong = await js(sticksOut);
+        if (wrong) failures.push(`${page}${tab} (${lang}) @${width}px: something does not fit (${wrong})`);
+      }
+    }
+    close();
+  }
 }
 
 // Runs after the app checks, in the same browser profile: the example beach is already there.
@@ -243,12 +278,18 @@ const app = [
   [null, "document.querySelector('#beach').close()", 300],
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
 ];
+await check('/app/#present', 1440, [ // from the website, on a first visit
+  ['the link to the presentation does not open it', until("document.querySelector('#present').open && !document.querySelector('#welcome').open"), 0],
+  [null, "document.querySelector('#present').close()", 600],
+  ['no welcome after the presentation', "document.querySelector('#welcome').open", 0],
+]);
 await check('/app/', 1440, app);
 await check('/app/', 390, app);
 await check('/app/#live', 390, [
   ['the link to the live camera does not open it', until("document.querySelector('#live').open"), 0],
   [null, "document.querySelector('#live').close()", 300],
 ]);
+await checkWidths();
 await checkSaving();
 await checkOffline();
 

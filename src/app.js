@@ -467,8 +467,8 @@ function renderIntro(dlg) {
         <span class="m-tile"><small>${t('beaches')}</small><b>65</b></span><span class="m-tile"><small>${t('overLimit')}</small><b>63/65</b></span>
         <span class="m-row">${icon('pin')}<span><b>${DEMO_SITE}</b><small>${t('introYourSchool')}</small></span><em>18<small>/100 m</small></em></span></div>` },
   ];
-  dlg.innerHTML = `<div class="intro">
-    <div class="intro-track" id="intro-track">${slides.map((s, i) => `
+  dlg.innerHTML = `<div class="intro" tabindex="-1" autofocus>
+    <div class="intro-track" id="intro-track" tabindex="0" role="group" aria-labelledby="intro-title">${slides.map((s, i) => `
       <section class="slide" style="--c: var(--c-${s.c})" aria-label="${i + 1} / ${slides.length}" ${i ? 'inert' : ''}>
         <figure class="art">${s.art}</figure>
         ${i ? `<small class="kicker">${t('introStep', { n: i })}</small>` : ''}
@@ -992,7 +992,7 @@ function renderObservations() {
       <div class="obs card" data-id="${esc(o.id)}" tabindex="0" role="button">
         ${thumbs(o)}
         <div class="grow">
-          <h3>${esc(o.site)} <span class="stage ${o.stage}">${stage(o.stage)}</span>${o.demo ? `<span class="example">${t('example')}</span>` : ''}</h3>
+          <h2>${esc(o.site)} <span class="stage ${o.stage}">${stage(o.stage)}</span>${o.demo ? `<span class="example">${t('example')}</span>` : ''}</h2>
           <p>${fmtDate(o.date)} · ${t('nPhotos', { n: o.photos.length })}</p>
           <p class="metrics">
             ${metrics(o)}
@@ -1314,9 +1314,9 @@ function renderHow(verified) {
   $('#ai-how > div').innerHTML = `
     <ol class="how-steps">${steps.map(([ic, key]) => `<li>${icon(ic)}<div><b>${t(key)}</b><p>${t(key + 'Text', { n: prompts.reduce((a, b) => a + b), each: prompts[0] })}</p></div></li>`).join('')}</ol>
     <h3>${t('howTable', { n: all.photos })}</h3>
-    <div class="how-facts"><table class="how-table"><thead><tr><td></td>${CLASSES.map(c => `<th scope="col" style="--c:${c.color}"><i class="dot"></i><span>${cname(c)}</span></th>`).join('')}</tr></thead>
+    <div class="how-facts"><div class="how-box"><table class="how-table"><thead><tr><td></td>${CLASSES.map(c => `<th scope="col" style="--c:${c.color}"><i class="dot"></i><span>${cname(c)}</span></th>`).join('')}</tr></thead>
       <tbody>${table.map((row, k) => `<tr><th scope="row" style="--c:${CLASSES[k].color}"><i class="dot"></i><span>${cname(CLASSES[k])}</span></th>${row.map((n, j) => `
-        <td class="${j === k ? 'right' : ''}" style="--c:${CLASSES[j].color};--v:${(n / row.reduce((a, b) => a + b)).toFixed(3)}">${n}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        <td class="${j === k ? 'right' : ''}" style="--c:${CLASSES[j].color};--v:${(n / row.reduce((a, b) => a + b)).toFixed(3)}">${n}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div><p class="hint">${t('howTableHint')}</p><p class="hint">${t('howSource', { n: unseen.photos, right: unseen.right })}</p></div></div>`;
 }
 
@@ -1665,7 +1665,7 @@ async function renderCommunity() {
     '<div class="beach-grid" id="com-grid"></div>' +
     (modKey ? schoolVisits.map(v => `
     <div class="obs card static">
-      <div class="grow"><h3>${esc(v.site)} <span class="stage ${v.stage}">${stage(v.stage)}</span></h3>
+      <div class="grow"><h2>${esc(v.site)} <span class="stage ${v.stage}">${stage(v.stage)}</span></h2>
         <p>${esc(v.school)} · ${fmtDate(v.visited_at)}</p><p class="metrics">${metrics(v)}</p>${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ''}</div>
       ${modButtons(v)}
     </div>`).join('') : '');
@@ -2101,10 +2101,12 @@ if (late || (link && !stored)) save();
 else if (!stored) {
   const welcome = $('#welcome');
   renderIntro(welcome);
-  welcome.showModal();
+  // A link that opens the presentation or the camera comes first: with both windows open, one Esc would close the two of them.
+  const before = { present: $('#present'), live: canLive && $('#live') }[hash], open = () => document.querySelector('dialog[open]') || welcome.showModal();
+  if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true }); else open();
   welcome.addEventListener('close', save);
   // Either way in, the tour follows, once the intro has faded out.
   $('#welcome-empty').onclick = () => { welcome.close(); setTimeout(startTour, 250); };
   $('#welcome-demo').onclick = async () => { welcome.close(); await loadDemo(); setTimeout(startTour, 250); };
 }
-if (hash === 'live' && canLive) openLive(ai); // from the website, on top of the welcome
+if (hash === 'live' && canLive) openLive(ai); // from the website

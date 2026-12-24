@@ -49,11 +49,12 @@
     footer { margin-top: 6mm; font-size: 9.5pt; color: var(--muted); text-align: center; }
     @media print { body { background: none; } .bar { display: none; } .sheet { margin: 0; box-shadow: none; } }
     @media screen and (max-width: 840px) { .sheet { zoom: .45; } }
+    @media screen and (max-width: 370px) { .sheet { zoom: .4; } }
   </style>
 </head>
 <body>
-  <div class="bar"><button type="button" onclick="print()">Εκτύπωση / Print</button>
-    <span>A4, χωρίς περιθώρια · A4, no margins</span> <a href="./">blueguardianai.gr</a></div>
+  <header class="bar"><button type="button" onclick="print()">Εκτύπωση / Print</button>
+    <span>A4, χωρίς περιθώρια · A4, no margins</span> <a href="./">blueguardianai.gr</a></header>
   <main class="sheet">
     <div class="banner"><img src="img/idea/hero.webp" alt=""></div>
     <div class="body">

@@ -100,7 +100,8 @@ input, select, textarea {
   transition: border-color .15s;
 }
 input:hover, select:hover, textarea:hover { border-color: color-mix(in oklch, var(--accent) 50%, var(--line-strong)); }
-h2 select, .head select { width: auto; font-weight: 500; }
+h2 select, .head select { width: auto; max-width: 100%; font-weight: 500; }
+h2:has(select) { flex-wrap: wrap; row-gap: 6px; }
 textarea { resize: vertical; }
 
 /* sidebar */
@@ -109,7 +110,7 @@ textarea { resize: vertical; }
 /* Multiply blending: the logo's white box melts into the surface. Dark mode flips it and screens it instead. */
 .brand img { width: 40px; height: 40px; flex: none; } /* transparent logo: no blend tricks needed */
 .brand b { display: block; font-size: 15px; letter-spacing: -.01em; }
-.brand small { display: block; font-size: 12px; font-weight: 550; white-space: nowrap; color: var(--muted); }
+.brand small { display: block; min-height: 1lh; font-size: 12px; font-weight: 550; white-space: nowrap; color: var(--muted); }
 .tab {
   display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; text-align: left;
   color: var(--muted); font-weight: 500; border: 1px solid transparent;
@@ -225,7 +226,7 @@ ul.legend { list-style: none; margin: 8px 0 0; padding: 0; }
 /* observations */
 .obs { display: flex; gap: 16px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s, translate .2s var(--ease-move); }
 .obs:hover { border-color: var(--line-strong); translate: 0 -1px; }
-.obs h3 { margin-bottom: 2px; }
+.obs h2 { flex-wrap: wrap; row-gap: 2px; margin-bottom: 2px; }
 .obs p { color: var(--muted); margin-top: 2px; }
 .thumbs:empty { display: none; }
 .thumbs { display: grid; grid-template-columns: repeat(2, 64px); gap: 4px; align-content: start; }
@@ -298,6 +299,10 @@ dialog .photo { background: var(--raised); }
 .no-start p { max-width: 46ch; }
 @keyframes no-start { to { visibility: visible; } }
 .started .no-start { display: none; }
+/* While the app starts: the team's logo, not a half-built page that jumps into shape. */
+html:not(.started) main > * { visibility: hidden; }
+html:not(.started) main::before { content: ""; position: fixed; inset: 0; margin: auto; width: 88px; height: 88px; background: url(../build/favicon.png) center / contain no-repeat; animation: waiting .9s ease-in-out .15s infinite alternate both; }
+@keyframes waiting { from { opacity: .1; } }
 
 /* Ready for use without internet */
 .ready-list { list-style: none; display: grid; gap: 8px; margin: 14px 0 0; padding: 0; }
@@ -472,7 +477,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .obs .example, .example { font-size: 12px; font-weight: 500; color: var(--muted); }
 
 .form label > span { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.form em { font-style: normal; font-weight: 450; opacity: .75; }
+.form em { font-style: normal; font-weight: 450; }
 .form small { font-size: 12.5px; font-weight: 450; color: var(--muted); }
 .dlg-body h3 .btn { margin-left: auto; padding: 5px 11px; font-size: 13.5px; }
 .dlg-body h3 .loc { font-weight: 450; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
@@ -486,7 +491,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 
 /* First-run intro: a scroll-snap row of slides, so a swipe and the buttons move the same scroll. */
 #welcome { width: min(540px, 100dvw - 24px); }
-.intro { position: relative; display: flex; flex-direction: column; max-height: calc(100dvh - 34px); }
+.intro { outline: none; position: relative; display: flex; flex-direction: column; max-height: calc(100dvh - 34px); }
 .intro-track { display: flex; flex: 1; min-height: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .intro-track::-webkit-scrollbar { display: none; }
 .slide {
@@ -571,9 +576,17 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .intro footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px 20px; }
 #welcome.first #intro-back, #welcome:not(.first) #intro-skip { display: none; }
 #welcome.last #intro-next { visibility: hidden; }
-.intro-dots { display: flex; gap: 6px; }
-.intro-dots button { width: 8px; height: 8px; padding: 0; border-radius: 99px; background: var(--line-strong); transition: width .3s var(--ease-move), background .3s; }
-.intro-dots button[aria-current] { width: 22px; background: var(--accent); }
+.intro-dots { display: flex; }
+.intro-dots button { display: grid; place-items: center; min-width: 24px; height: 28px; padding: 0 3px; background: none; } /* small dots, big enough to tap */
+.intro-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: var(--line-strong); transition: width .3s var(--ease-move), background .3s; }
+.intro-dots button[aria-current]::before { width: 22px; background: var(--accent); }
+@media (max-width: 460px) { /* no room between the two buttons: the dots stand above them */
+  .intro footer { flex-wrap: wrap; row-gap: 4px; padding-top: 4px; }
+  .intro-dots { order: -1; width: 100%; justify-content: center; }
+}
+@media (max-width: 460px) and (max-height: 680px) { .slide:last-child .art { display: none; } }
+@media (max-width: 380px) { .mock { zoom: .84; } }
+@media (max-width: 345px) { .mock { zoom: .76; } }
 
 /* Tour: one spotlight over the page; the dim is the spotlight's own giant shadow. */
 dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; inset: 0; scale: none; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: hidden; }
@@ -586,6 +599,7 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 #tour.moving :is(.tour-hole, .tour-card) { transition: left .35s var(--ease-move), top .35s var(--ease-move), width .35s var(--ease-move), height .35s var(--ease-move); }
 .tour-card .kicker { font-size: 12px; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
 .tour-card h3 { margin: 2px 0 4px; font-size: 16.5px; }
+@media (max-width: 345px) { .tour-card .btn { padding-inline: 10px; } }
 .tour-card p { color: var(--muted); text-wrap: pretty; }
 .tour-card .row { align-items: center; gap: 6px; margin-top: 12px; }
 .btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
@@ -616,7 +630,7 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
   .side-foot { position: fixed; top: calc(9px + env(safe-area-inset-top)); right: 10px; z-index: 6; gap: 4px; }
   .side > .btn.primary { margin: 0 2px 0 0; order: -1; }
   .tab, .side > .btn.primary { flex: 1 1 0; min-width: 0; padding: 6px 0 5px; }
-  .side :is(.tab, .btn.primary) small { font-size: clamp(9px, 2.85vw, 11px); letter-spacing: -.025em; }
+  .side :is(.tab, .btn.primary) small { min-height: 1lh; font-size: clamp(9px, 2.85vw, 11px); letter-spacing: -.025em; } /* the height is there before the words */
   #more-open { display: flex; }
   /* "More": the other pages in a sheet above the bar, each with what it is for. */
   #more:not(:popover-open) { display: none; }
@@ -708,9 +722,9 @@ button, a, .btn { touch-action: manipulation; }
 .lab-hero b { color: var(--c-blue); }
 .protos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .proto { display: flex; flex-direction: column; gap: 8px; --p: 0px; --r: 22px; overflow: hidden; border: 2px solid color-mix(in oklch, var(--c) 45%, transparent); }
-.proto header { display: grid; justify-items: center; padding: 10px 12px; color: #fff; background: var(--c); text-align: center; line-height: 1.25; }
+.proto header { display: grid; justify-items: center; padding: 10px 12px; color: #fff; background: color-mix(in oklab, var(--c) 88%, black); text-align: center; line-height: 1.25; }
 .proto header b { font-size: 16px; }
-.proto header span { font-size: 13.5px; opacity: .92; }
+.proto header span { font-size: 13.5px; }
 .proto header small { font-size: 12px; font-weight: 700; padding: 1px 8px; margin-top: 4px; border-radius: 99px; background: oklch(1 0 0 / .25); }
 .proto > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .proto > :not(img, header) { margin-inline: 14px; }
@@ -1254,6 +1268,15 @@ a.btn { text-decoration: none; color: var(--text); }
 .how-table th .dot { margin-right: 6px; }
 .how-table tbody th { text-align: left; }
 .how-table td:not(:empty) { padding: 10px 6px; text-align: center; font-weight: 600; border-radius: 8px; background: color-mix(in oklch, var(--c) calc(var(--v) * 60%), transparent); border: 1px solid var(--line); }
+/* No room for the names above the columns: their colours are enough, the same ones stand beside the rows' names. */
+.how-box { container-type: inline-size; }
+@container (max-width: 480px) {
+  .how-table thead td { width: 104px; }
+  .how-table thead span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .how-table thead .dot { width: 12px; height: 12px; margin: 0; }
+  .how-table tbody th { padding-inline: 0 4px; }
+}
+@container (max-width: 290px) { .how-table { border-spacing: 2px; } .how-table thead td { width: 92px; } .how-table :is(th, td):not(:empty) { padding-inline: 0; font-size: 11.5px; } }
 .how-table td.right { font-weight: 750; border-color: color-mix(in oklch, var(--c) 60%, transparent); }
 .seg small { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .btn.big { padding: 11px 18px; font-size: 15.5px; border-radius: 13px; }
