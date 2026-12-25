@@ -723,11 +723,17 @@ const app = [
     if (!($('.twin-num b').textContent.length && $('.twin-facts').innerText.includes('EMODnet'))) wrong.push('no beach of the common map');
     return wrong.join(', ') || true;
   })()`, 0],
-  // From the beach up to the satellite, where the line between the two photos moves, on to another beach, and down again.
+  // From the beach up to the satellite (pressed left of its chip), where the line between the two photos moves, on to another beach, and down again.
   ['the view from space is not right', `(async () => {
     const $ = s => document.querySelector('#twin ' + s), wrong = [], until = async (f, what) => { for (let i = 0; i < 80; i++) { if (f()) return; await new Promise(r => setTimeout(r, 100)); } wrong.push(what); };
     const photos = () => [...document.querySelectorAll('#twin .space img')], x = () => +getComputedStyle($('.space')).getPropertyValue('--split');
-    $('.twin-up').click();
+    const canvas = $('.twin-view canvas'), chip = $('.twin-chip[data-at=sky]').getBoundingClientRect(), y = chip.top + chip.height / 2;
+    const mouse = (kind, on, x) => on.dispatchEvent(new PointerEvent(kind, { clientX: x, clientY: y, bubbles: true }));
+    let far = chip.left;
+    for (let i = 0; i < 60 && canvas.style.cursor !== 'pointer'; i++) mouse('pointermove', canvas, far -= 3);
+    if ($('.twin-tip').hidden) wrong.push('the satellite is not found');
+    mouse('pointerdown', $('.twin-view'), far);
+    mouse('pointerup', canvas, far);
     await until(() => $('.twin-view.up'), 'it does not go up');
     if (photos().length !== 2 || photos().some(p => p.naturalWidth < 700) || photos()[0].src === photos()[1].src) wrong.push('photos: ' + photos().map(p => p.src + ' ' + p.naturalWidth));
     if (!$('.twin-facts').innerText.includes('Sentinel')) wrong.push('no word about the photos');

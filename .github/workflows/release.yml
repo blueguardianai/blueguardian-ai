@@ -17,15 +17,15 @@ jobs:
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
       - run: npm run prepare-model
       - run: npm run build:web
       - run: npm run check # headless Chrome: no errors, no sideways scroll, app tabs and community list render
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with: { path: dist/web }
       - run: sleep 15 # GitHub needs a moment to list what was just uploaded; a release once failed without it
       - id: deploy

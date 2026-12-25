@@ -87,7 +87,7 @@ export const sum = fx => Object.values(fx).reduce((a, b) => a + b, 0);
 
 export const weakest = m => METERS.map(([k]) => k).reduce((a, b) => (m[b] < m[a] ? b : a));
 
-// The eight event cards of the board game. `hit` happens as the card is drawn; then the team picks one option.
+// The event cards: the eight of the board game, then eight more. `hit` happens as the card is drawn; then the team picks one option.
 // A negative cost is income (tourism, tours). Balance (simulated on random decks): each mode can be won on 95%+ of decks; random choices save the bay about 1 in 10 games.
 export const EVENTS = [
   { id: 'plastic', title: ['Έκτακτη Εμφάνιση Πλαστικών', 'Plastic Surge'], hit: { ocean: -1 },

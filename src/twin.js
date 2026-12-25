@@ -225,14 +225,17 @@ export function twinIn(box, beach, options = {}) {
   $('[data-rest]').onclick = () => { pic.rest(); canvas.focus({ preventScroll: true }); }; // the button goes away
   $('[data-full]')?.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()));
 
-  // What is this thing on the sand? The mouse over it, or a tap, says so.
+  // What is this thing on the sand? The mouse over it, or a tap, says so. And whoever presses the satellite flies up to it.
   let down = [0, 0];
   const ask = e => {
     const r = scene.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, far = e.pointerType === 'touch' ? 26 : 15;
     const turned = e.type === 'pointermove' ? e.buttons : Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8, kind = e.target === canvas && !turned && pic.under(x / r.width, y / r.height, far);
-    tip.hidden = !kind;
-    if (!kind) return;
-    tip.textContent = kindName(kind);
+    const high = kind === 'satellite', open = high && lift && !lift.hidden, press = e.type === 'pointerup';
+    canvas.style.cursor = open ? 'pointer' : '';
+    tip.hidden = !kind || (high && (press || !open));
+    if (open && press) fly(true);
+    if (tip.hidden) return;
+    tip.textContent = high ? t('spaceUp') : kindName(kind);
     const half = tip.offsetWidth / 2 + 6;
     tip.style.translate = `${Math.min(r.width - half, Math.max(half, x)).toFixed()}px ${Math.max(tip.offsetHeight + 8, y - 14).toFixed()}px`;
   };

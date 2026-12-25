@@ -35,7 +35,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. Turn every model in 3D with a finger and watch it being printed, layer by layer. A phone puts it on your own table, as big as the print. |
 | **Save Symphonia Bay** | A strategy game for the classroom: four roles, few resources and 16 event cards. Three sizes (Mini 5, Classic 8, Big 12 rounds) and three difficulty levels. Data helps, but people decide. At the end you see how the bay did in every round and what each decision changed. |
 | **Quiz** | Ten questions about litter in the sea, some of them from the data of the Greek beaches. At the end, what is worth remembering. |
-| **Community** | If you want, you share a visit under your school's name. Every shared visit appears on one common map. |
+| **Community** | If you want, you share a visit under your school's name. Every shared visit appears on one common map. If you correct it later, you can update it there too, or take it down. |
 | **PDF report** | A printable report per beach, with charts, findings, before/after and a QR code that opens a new visit there. Litter counts are compared with 65 Greek beaches from the EMODnet and MIO-ECSDE & HELMEPA surveys. |
 | **Open data** | Export every visit to CSV, and back everything up to one file. |
 

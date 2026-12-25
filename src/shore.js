@@ -362,13 +362,15 @@ export function shore(look) {
     only(kind) { only = kind ? KINDS.indexOf(kind) : -1; wake(); },
     space(yes) { beamed = yes; wake(); }, // the satellite: is there something to see from space?
     rest: () => view.back(),
-    // What lies nearest to this place in the picture (0 to 1), at most `far` away from it.
+    // What lies nearest to this place in the picture (0 to 1), at most `far` away from it. Or is it the satellite?
     under(x, y, far) {
-      const { clientWidth: w, clientHeight: h } = canvas;
+      if (!eyeAt || !beach) return null;
+      const from = p => { const [px, py] = eyeAt(p); return Math.hypot((px - x) * canvas.clientWidth, (py - y) * canvas.clientHeight); };
+      if (beamed && from(over()) < far * 2) return 'satellite';
       let best = null, least = far;
-      if (eyeAt && beach) beach.pieces.forEach((p, n) => {
+      beach.pieces.forEach((p, n) => {
         if (!beach.there[now][n]) return;
-        const [a, b] = beach.at[p.spot], [px, py] = eyeAt([a, b, ground(a, b) + .6]), d = Math.hypot((px - x) * w, (py - y) * h);
+        const [a, b] = beach.at[p.spot], d = from([a, b, ground(a, b) + .6]);
         if (d < least) [best, least] = [p.kind, d];
       });
       return best;

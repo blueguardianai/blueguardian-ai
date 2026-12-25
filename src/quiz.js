@@ -65,7 +65,7 @@ const BANK = [
     why: f => [`Στις καταγραφές μας ο μέσος όρος είναι ${f.ph.replace('.', ',')}. Πέφτει σιγά σιγά, καθώς η θάλασσα απορροφά διοξείδιο του άνθρακα.`, `In our records the average is ${f.ph}. It is slowly falling as the sea absorbs carbon dioxide.`] },
   { q: ['Γιατί μετράμε στα ίδια 100 m της παραλίας κάθε φορά;', 'Why do we count on the same 100 m of beach every time?'],
     a: [['Για να συγκρίνονται σωστά οι μετρήσεις', 'So the counts compare fairly'], ['Γιατί είναι πιο γρήγορο', 'Because it is quicker'], ['Γιατί το ζητά η AI', 'Because the AI asks for it'], ['Δεν έχει σημασία', 'It does not matter']],
-    why: () => ['Με την ίδια μέθοδο και το ίδιο κομμάτι, μια αλλαγή στον αριθμό σημαίνει αλλαγή στην παραλία.', 'With the same method and stretch, a change in the number means a change on the beach.'] },
+    why: () => ['Με την ίδια μέθοδο και στο ίδιο κομμάτι, μια αλλαγή στον αριθμό σημαίνει αλλαγή στην παραλία.', 'With the same method and stretch, a change in the number means a change on the beach.'] },
   { q: ['Βρίσκετε μια σύριγγα στην παραλία. Τι κάνετε;', 'You find a syringe on the beach. What do you do?'],
     a: [['Δεν την αγγίζω και ειδοποιώ τον εκπαιδευτικό', 'Leave it and tell the teacher'], ['Τη μαζεύω με γάντια', 'Pick it up with gloves'], ['Τη θάβω στην άμμο', 'Bury it in the sand'], ['Την πετάω στη θάλασσα', 'Throw it in the sea']],
     why: () => ['Τα αιχμηρά αντικείμενα τα μαζεύουν μόνο ενήλικες με ειδικό εξοπλισμό.', 'Only adults with the right equipment pick up sharp objects.'] },
