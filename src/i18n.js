@@ -97,7 +97,7 @@ const T = {
   // community + sharing
   communityHint: ['Ό,τι επέλεξαν να μοιραστούν τα σχολεία, σε έναν κοινό χάρτη.', 'What schools chose to share, on one common map.'],
   schools: ['Σχολεία', 'Schools'],
-  clear: ['Καθαρισμός', 'Clear'],
+  clear: ['Σβήσιμο', 'Clear'],
   sharedToast: ['Η καταγραφή κοινοποιήθηκε', 'Visit shared'],
   beaches: ['Παραλίες', 'Beaches'],
   comPresetHint: ['Οι παραλίες αναφοράς έρχονται από δημοσιευμένες έρευνες: ο αριθμός είναι αντικείμενα ανά 100 m ακτής. Πατήστε μια παραλία για λεπτομέρειες. Μοιραστείτε μια δική σας καταγραφή από τις «Καταγραφές» για να εμφανιστεί δίπλα τους.', 'Reference beaches come from published surveys: the number is items per 100 m of shore. Tap a beach for details. Share a visit of your own from "Visits" to see it next to them.'],

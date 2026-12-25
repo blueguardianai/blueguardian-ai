@@ -12,7 +12,7 @@ const SCREENS = { '': { width: 1280, height: 800, scale: 1.5 }, 'm-': { width: 3
 const to = (s, gap) => `(() => { const m = $('main'); m.scrollTop += $('${s}').getBoundingClientRect().top - m.getBoundingClientRect().top - ${gap}; })()`;
 const tab = name => `$('.tab[data-tab=${name}]').click()`;
 const why = [tab('ai'), `$('#ai-grid .why-btn').click()`, { until: `$('#why .see-bar')` }];
-const paper = { width: 794, height: 496, scale: 2.4 }; // the upper half of a printed A4 page
+const paper = { width: 794, height: 496, scale: 2.4 }, large = { width: 1200, height: 750, scale: 1.6 }; // the upper half of a printed A4 page, and of the poster
 const PICTURES = {
   '': {
     dash: [tab('dashboard'), to('#dashboard .grid2', 24), 2500],
@@ -20,12 +20,14 @@ const PICTURES = {
     why,
     compare: [`$('#why').close()`, tab('compare')],
     twin: [{ calm: true }, tab('twin'), { until: `$('.twin-facts .card')` }, `$('[data-visit="2"]').click()`, 1500], // a sea that moves is drawn coarser on a computer without a graphics card
+    plan: [`$('.twin-days .soon').click()`, { until: `$('.twin-plan .plan-chart svg')` }, 2500],
     space: [`$('.twin-up').click()`, { until: `$('.twin-view.up') && !$('.twin-view.flying')` }, 500],
     community: [{ calm: false }, tab('community'), { until: `$$('#com-map path.pin').length > 60` }, 3500],
     game: [`app.Math.random = () => .3`, tab('ideas'), `$('[data-sub=game]').click()`, 900, `$('.game-start').click()`, 1500],
     lab: [tab('ideas'), `$('[data-sub=lab]').click()`, `$('#lab-view [data-model=river-gate]').click()`, { until: `$('#model .turn.ready') && +$('#model input').value > $('#model input').max * .34` }],
     present: [`$('#model').close()`, `$('#present-open').click()`, { until: `$('#present').open` }, 500, `$('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`, 3500],
     report: [`$('#present').close()`, tab('compare'), `app.print = () => { app.document.body.style.padding = '26px 38px'; }`, `$('#cmp-report').click()`, { until: `app.document.body.style.padding` }, { paper }],
+    poster: [`['afterprint', 'keydown'].forEach(what => app.dispatchEvent(new app.Event(what)))`, `app.print = () => { app.document.body.style.padding = 0; }`, `$('#poster-go').click()`, { until: `app.document.body.style.padding === '0px'` }, { paper: large }],
   },
   'm-': {
     dash: [tab('dashboard'), 2500],
