@@ -91,7 +91,7 @@ export async function start({ port, debug, flags = [], pages = {} }) {
       await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.lang = '${lang}'` });
     }
     if (readOnly) await send('Fetch.enable', { patterns: [{ urlPattern: '*supabase.co*' }, ...(process.env.TILES ? [{ urlPattern: '*services.arcgisonline.com*' }] : [])] });
-    return { send, js, close: () => ws.close() };
+    return { send, js, close: () => { send('Page.close'); } };
   }
   return { origin, server, openTab, stop };
 }

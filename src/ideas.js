@@ -61,6 +61,7 @@ export function renderLab() {
     s.done = s.done === n ? n - 1 : n;
     saveLab();
     renderLab();
+    box.querySelector(`[data-proto="${b.dataset.proto}"][data-step="${b.dataset.step}"]`).focus({ preventScroll: true }); // drawn again: the keyboard goes on from here
   });
   box.querySelectorAll('[data-again]').forEach(b => b.onclick = () => {
     const s = lab[b.dataset.again];
@@ -75,10 +76,16 @@ export function renderLab() {
 
 const letter = i => L([['Α', 'Β'][i], ['A', 'B'][i]]);
 
-
 let mode = 'classic', level = 'normal';
 const setup = () => ({ rounds: MODES[mode].rounds, coins: MODES[mode].coins + LEVELS[level].coins, start: MODES[mode].start + LEVELS[level].start });
-let game = null; // null: start screen
+
+// null: no game. deck: the names of its event cards, log: which option was chosen in each round. Kept in this tab: a
+// reload, the other language or a phone that puts the page to sleep goes on with the same game.
+let game = null;
+try { game = JSON.parse(sessionStorage.game ?? 'null'); } catch {}
+const event = n => EVENTS.find(e => e.id === game.deck[n]);
+if (game && !game.deck.every((_, n) => event(n))) game = null; // from another version of the app
+const keep = () => { try { sessionStorage.game = JSON.stringify(game); } catch {} };
 
 const clamp = v => Math.max(0, Math.min(10, v));
 const apply = fx => { for (const k in fx) game.m[k] = clamp(game.m[k] + fx[k]); };
@@ -92,25 +99,31 @@ const fxChips = (fx, cost) => [
 
 function startGame() {
   const { rounds, coins, start } = setup();
-  game = { deck: shuffle([...EVENTS]).slice(0, rounds), round: 0, coins, m: { ocean: start, bio: start, community: start, economy: start }, log: [] };
+  game = { deck: shuffle(EVENTS.map(e => e.id)).slice(0, rounds), round: 0, coins, m: { ocean: start, bio: start, community: start, economy: start }, log: [] };
   drawCard();
 }
 function drawCard() {
   if (game.round) game.coins += INCOME;
-  game.card = game.deck[game.round];
   game.picked = null;
-  apply(game.card.hit);
+  apply(event(game.round).hit);
   game.over = lost();
-  renderGame();
+  show();
 }
 function choose(i) {
-  const o = game.card.options[i];
+  const o = event(game.round).options[i];
   game.picked = i;
   game.coins -= o.cost;
   apply(o.fx);
-  game.log.push({ card: game.card, i });
+  game.log.push(i);
   game.over = lost() || game.round === game.deck.length - 1;
+  if (game.over) return show();
   renderGame();
+  $('#game-next').focus(); // below the choices: comes into view
+}
+// Draws the game from its top: on a phone the button that was pressed is far below it.
+function show() {
+  renderGame();
+  $('#game-view').firstElementChild.scrollIntoView({ block: 'nearest' });
 }
 
 const meters = () => `<div class="meters">${METERS.map(([k, name, c]) =>
@@ -125,13 +138,18 @@ const agree = () => `<div class="callout agree" style="--c:var(--c-pink)"><span 
 
 export function renderGame() {
   const box = $('#game-view');
-  if (!game) {
+  keep();
+  if (!game || game.paused) {
     const { rounds, coins, start } = setup();
-    const seg = (id, list, cur) => `<div class="seg" id="${id}">${Object.entries(list).map(([k, v]) => `<button data-k="${k}" class="${k === cur ? 'active' : ''}">${L(v.name)}${v.rounds ? ` · ${v.rounds}` : ''}</button>`).join('')}</div>`;
+    const seg = (id, list, cur) => `<div class="seg" id="${id}">${Object.entries(list).map(([k, v]) => `<button data-k="${k}" class="${k === cur ? 'active' : ''}" aria-pressed="${k === cur}">${L(v.name)}${v.rounds ? ` · ${v.rounds}` : ''}</button>`).join('')}</div>`;
+    const go = game
+      ? `<button class="btn primary big game-go">${L(['Συνέχεια', 'Continue'])} · ${L(['γύρος', 'round'])} ${game.round + 1} / ${game.deck.length}${icon('arrow')}</button><button class="btn big game-start">${L(['Νέο παιχνίδι', 'New game'])}</button>`
+      : `<button class="btn primary big game-start">${L(['Έναρξη παιχνιδιού', 'Start the game'])}${icon('arrow')}</button>`;
     box.innerHTML = `
       <div class="card game-hero">
         <div class="game-title"><img class="banner-art" src="img/game-banner.jpg" alt=""><h2>Save<br>Symphonia<br><b>Bay</b></h2></div>
         <p class="tagline">${L(['Ένα παιχνίδι στρατηγικής για καθαρότερες θάλασσες και πιο υγιείς κοινωνίες', 'A strategy game for cleaner seas and healthier communities'])}</p>
+        <div class="row">${go}</div>
       </div>
       <p class="callout" style="--c:var(--c-blue)"><span class="badge">?</span><span>${L(['Όμως υπάρχει και ένα ακόμη ερώτημα. Ακόμη κι αν έχουμε όλα τα δεδομένα, <b>ποιος αποφασίζει τι πρέπει να κάνουμε;</b>', 'But there is one more question. Even when we have all the data, <b>who decides what we should do?</b>'])}</span></p>
       <div class="game-how">
@@ -155,17 +173,18 @@ export function renderGame() {
       <h3 class="sub">${L(['Έχουμε περιορισμένους πόρους και πρέπει να πάρουμε αποφάσεις που επηρεάζουν:', 'We have limited resources and must make decisions that affect:'])}</h3>
       <div class="inds">${METERS.map(([k, name, c]) => `<span style="--c:var(--c-${c})"><img src="img/ind-${k}.svg" alt="">${L(name)}</span>`).join('')}</div>
       ${agree()}
-      <div class="row"><button class="btn primary big" id="game-start">${L(['Έναρξη παιχνιδιού', 'Start the game'])}${icon('arrow')}</button></div>`;
-    $('#game-start').onclick = startGame;
-    box.querySelectorAll('#game-mode button').forEach(b => b.onclick = () => { mode = b.dataset.k; renderGame(); });
-    box.querySelectorAll('#game-level button').forEach(b => b.onclick = () => { level = b.dataset.k; renderGame(); });
+      <div class="row">${go}</div>`;
+    box.querySelectorAll('.game-start').forEach(b => b.onclick = startGame);
+    box.querySelectorAll('.game-go').forEach(b => b.onclick = () => { game.paused = false; show(); });
+    const pick = (id, set) => box.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { set(b.dataset.k); renderGame(); $(`#${id} .active`).focus({ preventScroll: true }); });
+    pick('game-mode', k => mode = k);
+    pick('game-level', k => level = k);
     return;
   }
 
   if (game.over) return renderEnd(box);
 
-  const c = game.card, done = game.picked != null;
-  const next = c.peek && game.deck[game.round + 1];
+  const c = event(game.round), done = game.picked != null, next = c.peek && event(game.round + 1);
   const budget = done ? game.coins + c.options[game.picked].cost : game.coins; // advice as it stood before the pick
   const advice = ROLES.map(r => {
     const ok = c.options.map(o => o.cost <= budget);
@@ -173,7 +192,7 @@ export function renderGame() {
     return { r, i: s[1] > s[0] ? 1 : 0 };
   });
   box.innerHTML = `
-    <p class="round">${L(['Γύρος', 'Round'])} ${game.round + 1} / ${game.deck.length}</p>
+    <p class="round"><span>${L(['Γύρος', 'Round'])} ${game.round + 1} / ${game.deck.length}</span><button class="btn ghost" id="game-pause">${L(['Παύση', 'Pause'])}</button></p>
     ${meters()}
     <div class="card event">
       <img src="img/ev-${c.id}.jpg" alt="">
@@ -192,6 +211,7 @@ export function renderGame() {
         ${o.cost > game.coins && !done ? `<small>${L(['Δεν φτάνουν οι πόροι', 'Not enough resources'])}</small>` : ''}
       </button>`).join('')}</div>
     ${done ? `<div class="row"><button class="btn primary" id="game-next">${L(['Επόμενος γύρος', 'Next round'])}${icon('arrow')}</button></div>` : ''}`;
+  $('#game-pause').onclick = () => { game.paused = true; show(); };
   box.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => choose(+b.dataset.choice));
   if (done) $('#game-next').onclick = () => { game.round++; drawCard(); };
 }
@@ -208,13 +228,13 @@ function renderEnd(box) {
     <div class="card end ${result[2]}">
       <h2>${result[0]}</h2><p>${result[1]}</p>
       <p class="score">${L(['Βαθμολογία', 'Score'])} <b>${score}</b> / 40</p>
+      <div class="row"><button class="btn primary" id="game-again">${L(['Νέο παιχνίδι', 'Play again'])}</button></div>
     </div>
     ${meters()}
     <div class="card">
       <h2>${L(['Οι αποφάσεις σας', 'Your decisions'])}</h2>
-      <ol class="log">${game.log.map(e => `<li><b>${L(e.card.title)}</b> · ${L(e.card.options[e.i].text)}</li>`).join('')}</ol>
+      <ol class="log">${game.log.map((i, n) => `<li><b>${L(event(n).title)}</b> · ${L(event(n).options[i].text)}</li>`).join('')}</ol>
     </div>
-    ${agree()}
-    <div class="row"><button class="btn primary big" id="game-again">${L(['Νέο παιχνίδι', 'Play again'])}</button></div>`;
+    ${agree()}`;
   $('#game-again').onclick = startGame;
 }

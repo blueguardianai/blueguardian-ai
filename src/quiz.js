@@ -74,21 +74,23 @@ const BANK = [
     why: () => ['Οι περισσότερες τσίχλες, τα υγρά μαντηλάκια και τα φίλτρα έχουν πλαστικό μέσα τους.', 'Most chewing gum, wet wipes and filters have plastic in them.'] },
 ];
 
-let quiz = null; // { qs, i, score, picked }
+// { i: question, score, picked, qs: [{ n: its place in the bank, order }] }. Kept in this tab, as the game is (ideas.js).
+let quiz = null;
+try { quiz = JSON.parse(sessionStorage.quiz ?? 'null'); } catch {}
 const shuffle = xs => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const val = (x, f) => (typeof x === 'function' ? x(f) : x);
+const needsFacts = q => [q.q, q.a, q.why].some(x => typeof x === 'function' && x.length);
 function start() {
-  const bank = BANK.filter(q => facts || ![q.q, q.a, q.why].some(x => typeof x === 'function' && x.length)); // without data, skip data questions
-  quiz = {
-    i: 0, score: 0, picked: null,
-    qs: shuffle(bank).slice(0, ROUND).map(q => ({ ...q, order: shuffle([0, 1, 2, 3]) })),
-  };
+  const bank = [...BANK.keys()].filter(n => facts || !needsFacts(BANK[n])); // without data, skip data questions
+  quiz = { i: 0, score: 0, picked: null, qs: shuffle(bank).slice(0, ROUND).map(n => ({ n, order: shuffle([0, 1, 2, 3]) })) };
   renderQuiz();
 }
 
 export async function renderQuiz() {
   const box = $('#quiz-view');
   await factsReady;
+  if (quiz?.qs.some(({ n }) => !BANK[n] || (!facts && needsFacts(BANK[n])))) quiz = null; // from another version of the app
+  try { sessionStorage.quiz = JSON.stringify(quiz); } catch {}
   if (!quiz) {
     let best = 0;
     try { best = +(localStorage.quizBest ?? 0); } catch {}
@@ -118,13 +120,13 @@ export async function renderQuiz() {
     $('#quiz-again').onclick = start;
     return;
   }
-  const q = quiz.qs[quiz.i], opts = val(q.a, facts), done = quiz.picked != null;
+  const { n, order } = quiz.qs[quiz.i], q = BANK[n], opts = val(q.a, facts), done = quiz.picked != null;
   box.innerHTML = `
     <div class="card quiz-q">
       <p class="round">${L(['Ερώτηση', 'Question'])} ${quiz.i + 1} / ${quiz.qs.length} · ${L(['Σωστές', 'Correct'])}: ${quiz.score}</p>
       <div class="quiz-bar" style="--v:${(quiz.i / quiz.qs.length).toFixed(3)}"><i></i></div>
       <h2>${L(val(q.q, facts))}</h2>
-      <div class="quiz-opts">${q.order.map(k => `<button type="button" class="quiz-opt${done && k === 0 ? ' right' : ''}${done && k === quiz.picked && k ? ' wrong' : ''}" data-k="${k}"${done ? ' disabled' : ''}>
+      <div class="quiz-opts">${order.map(k => `<button type="button" class="quiz-opt${done && k === 0 ? ' right' : ''}${done && k === quiz.picked && k ? ' wrong' : ''}" data-k="${k}"${done ? ' disabled' : ''}>
         ${done && k === 0 ? icon('check') : done && k === quiz.picked ? icon('x') : ''}<span>${L(opts[k])}</span></button>`).join('')}</div>
       ${done ? `<p class="quiz-why ${quiz.picked === 0 ? 'right' : 'wrong'}" role="status"><b>${L(quiz.picked === 0 ? ['Σωστά!', 'Right!'] : ['Όχι ακριβώς.', 'Not quite.'])}</b> ${L(q.why(facts))}</p>
         <div class="row"><button class="btn primary" id="quiz-next">${L(quiz.i + 1 < quiz.qs.length ? ['Επόμενη', 'Next'] : ['Το σκορ μου', 'My score'])}${icon('arrow')}</button></div>` : ''}

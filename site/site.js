@@ -140,7 +140,7 @@ addEventListener('DOMContentLoaded', () => {
       for (const [k, v] of Object.entries(totals)) {
         const dd = document.querySelector(`[data-stat="${k}"]`);
         dd.classList.remove('skel');
-        popNumber(dd, v.toLocaleString('el-GR'));
+        popNumber(dd, v.toLocaleString('en-US').replace(/,/g, '\u202f')); // a narrow space is right in both languages
       }
       // Nothing shared yet: an invitation instead of a row of zeros.
       stats.hidden = !rows.length;

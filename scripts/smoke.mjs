@@ -269,6 +269,20 @@ const app = [
   ['the beach sheet did not open', "document.querySelector('#beach').open && !!document.querySelector('#beach-body .b-hero')", 0],
   [null, "document.querySelector('#beach').close()", 300],
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
+  // The game and the quiz: a reload in the middle, then on to the end.
+  [null, "document.querySelector('.tab[data-tab=ideas]').click(), document.querySelector('[data-sub=game]').click(), document.querySelector('.game-start').click()", 300],
+  ['the next round of the game is not in view', `(() => {
+    document.querySelector('.choice:enabled').click();
+    document.querySelector('#game-next').click();
+    sessionStorage.check = document.querySelector('#game-view').innerText;
+    const { top, bottom } = document.querySelector('.round').getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight;
+  })()`, 0],
+  [null, 'window.before = true, location.reload()', 2500],
+  ['a reload ends the running game', "!window.before && document.querySelector('#game-view').innerText === sessionStorage.check", 0],
+  ['the game does not come to its end', "(() => { for (let i = 0; i < 40 && !document.querySelector('.end'); i++) document.querySelector('#game-next, .choice:enabled').click(); return !!document.querySelector('.end #game-again'); })()", 0],
+  [null, "document.querySelector('[data-sub=quiz]').click()", 300],
+  ['the quiz does not come to its end', "(async () => { for (let i = 0; i < 40 && !document.querySelector('.quiz-end'); i++) { document.querySelector('#quiz-start, #quiz-again, #quiz-next, .quiz-opt:enabled').click(); await new Promise(r => setTimeout(r, 40)); } return !!document.querySelector('.quiz-end'); })()", 0],
   // The other language, and back: the same page each time.
   ...[1, 2].flatMap(() => [
     [null, "document.querySelector('.tab[data-tab=compare]').click()", 500],

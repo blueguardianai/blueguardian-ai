@@ -112,7 +112,7 @@ const yearRows = [...yearsOf.entries()].sort().map(([y, rs]) => [y, median(rs.ma
 const temps = presets.map(r => r.temp).filter(x => x != null), phs = presets.map(r => r.ph).filter(x => x != null);
 const name = r => r.name ?? [r.site, r.site], area = r => r.area ?? ['', ''];
 const bars = (rows, max, cls = '') => `<ul class="bars ${cls}">${rows.map(([label, x, note = '', c]) => `
-      <li style="--v:${(x / max).toFixed(3)}${c ? `;--c:var(--${c})` : ''}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, ' ')}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
+      <li style="--v:${(x / max).toFixed(3)}${c ? `;--c:var(--${c})` : ''}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, '\u202f')}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
 const beachRow = r => [`${t(name(r))} <small>${t(area(r))}, ${r.visited_at.slice(0, 4)}</small>`, r.litter, '', colour(r.litter)];
 const [y0, y1] = [Math.min(...years), Math.max(...years)];
 const mid = median(latest.map(r => r.litter));

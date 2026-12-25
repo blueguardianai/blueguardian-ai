@@ -9,7 +9,7 @@ const OUT = '.github/assets/', only = process.argv.slice(2), wanted = name => !o
 const SCREENS = { '': { width: 1280, height: 800, scale: 1.5 }, 'm-': { width: 390, height: 844, scale: 2, mobile: true } };
 
 // What to press before each picture. to(): scrolls something to the top of the page.
-const to = (s, gap = 20) => `(() => { const m = $('main'); m.scrollTop += $('${s}').getBoundingClientRect().top - m.getBoundingClientRect().top - ${gap}; })()`;
+const to = (s, gap) => `(() => { const m = $('main'); m.scrollTop += $('${s}').getBoundingClientRect().top - m.getBoundingClientRect().top - ${gap}; })()`;
 const tab = name => `$('.tab[data-tab=${name}]').click()`;
 const why = [tab('ai'), `$('#ai-grid .why-btn').click()`, { until: `$('#why .see-bar')` }];
 const PICTURES = {
@@ -19,12 +19,13 @@ const PICTURES = {
     why,
     compare: [`$('#why').close()`, tab('compare')],
     community: [tab('community'), { until: `$$('#com-map path.pin').length > 60` }, 3500],
+    game: [`app.Math.random = () => .3`, tab('ideas'), `$('[data-sub=game]').click()`, 900, `$('.game-start').click()`, 1500],
     present: [`$('#present-open').click()`, { until: `$('#present').open` }, 500, `$('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight' }))`, 3500],
   },
   'm-': {
     dash: [tab('dashboard'), 2500],
     observations: [tab('observations')],
-    ai: [tab('ai'), to('#ai-grid', 76)],
+    ai: [tab('ai'), to('#ai-grid', 68)],
     compare: [tab('compare')],
     why, // for the banner only
   },
@@ -37,6 +38,7 @@ try {
   for (const lang of ['el', 'en']) {
     for (const [kind, screen] of Object.entries(SCREENS)) {
       const page = await chrome.openTab({ ...screen, lang, readOnly: true }), { app, until, example } = inApp(page);
+      await page.send('Storage.clearDataForOrigin', { origin: chrome.origin, storageTypes: 'all' }); // the example in this language, not the one from before
       await page.send('Page.navigate', { url: `${chrome.origin}/app/` });
       await example();
       for (const [name, steps] of Object.entries(PICTURES[kind])) {
@@ -51,7 +53,7 @@ try {
       }
       page.close();
     }
-    await poster(`banner-${lang}`, lang, 1280, 440, 2);
+    await poster(`banner-${lang}`, lang, 1280, 440, 1.6); // GitHub shows it 1012 wide
   }
   await poster('social-preview', 'el', 1280, 640, 1);
 } catch (e) { console.error(e); failed = 1; }
@@ -93,7 +95,7 @@ async function poster(name, lang, width, height, scale) {
   <div class="name"><img src="/build/favicon.png" alt="">BlueGuardian AI</div>
   <h1>${say('Από τη γνώση<br>στη δράση, για πιο<br><b>καθαρές θάλασσες.</b>', 'From knowledge<br>to action, for<br><b>cleaner seas.</b>')}</h1>
   <p>${say('Καταγράψτε μια παραλία. Η AI βρίσκει τα απορρίμματα.<br>Μετρήστε τι άλλαξε ο καθαρισμός σας.', 'Record a beach. The AI finds the litter.<br>Measure what your clean-up changed.')}</p>
-  <ul>${say(['Δωρεάν, στον browser', 'Χωρίς λογαριασμό', 'Και χωρίς ίντερνετ', 'Ελληνικά / English'], ['Free, in the browser', 'No account', 'Works offline', 'Ελληνικά / English']).map(s => `<li>${s}</li>`).join('')}</ul>
+  <ul>${say(['Δωρεάν', 'Χωρίς λογαριασμό', 'Και χωρίς ίντερνετ', 'Ελληνικά / English'], ['Free, in the browser', 'No account', 'Works offline', 'Ελληνικά / English']).map(s => `<li>${s}</li>`).join('')}</ul>
 </div>
 <img class="laptop" src="${shots[`dash-${lang}`]}" alt=""><img class="phone" src="${shots[`m-why-${lang}`]}" alt="">`;
   const page = await chrome.openTab({ width, height, scale });

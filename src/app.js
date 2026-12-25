@@ -287,6 +287,7 @@ addEventListener('beforetoggle', e => {
 
 // Segmented control: the knob slides to the active button and stretches 12% on the way.
 function placeKnob(seg, move) {
+  for (const b of seg.children) b.setAttribute('aria-pressed', b.classList.contains('active')); // for a screen reader
   const a = seg.querySelector('.active');
   if (!a?.offsetWidth) return;
   seg.style.setProperty('--x', a.offsetLeft + 'px');

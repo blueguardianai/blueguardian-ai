@@ -304,7 +304,7 @@ async function film(chrome, lang) {
       await move('[data-sub=game]', 750);
       await click('[data-sub=game]', 100);
       await wait(1300);
-      await blink(async () => { await app(`app.Math.random = () => .3, $('#game-start').click()`); await sleep(900); });
+      await blink(async () => { await app(`app.Math.random = () => .3, $('.game-start').click()`); await sleep(900); });
       await wait(1100);
       await scroll('main', '.choice', 700);
       await click('.choice', 500, .3);
