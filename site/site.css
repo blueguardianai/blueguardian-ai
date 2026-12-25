@@ -713,11 +713,11 @@ html[lang="en"] [data-tip-el]::after { content: attr(data-tip-en); }
 .swap.on .check-draw { animation: draw .4s .12s var(--ease) forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 /* Toast: slides up from the bottom edge and back down. */
-.toast { inset: auto auto max(20px, env(safe-area-inset-bottom)) 50%; translate: -50% 0; margin: 0; display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 12px;
+.toast { inset: auto 16px max(20px, env(safe-area-inset-bottom)); margin: 0 auto; width: fit-content; display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 12px;
   border: 1px solid var(--line-strong); border-radius: 14px; font-weight: 600; color: var(--text); background: var(--overlay); box-shadow: 0 16px 36px -14px oklch(0.2 0.08 255 / .45), var(--elev);
   transition: opacity .2s var(--ease), translate .28s var(--ease), scale .2s var(--ease), display .28s allow-discrete, overlay .28s allow-discrete; }
-.toast:popover-open { @starting-style { opacity: 0; translate: -50% 18px; scale: .97; } }
-.toast:not(:popover-open) { opacity: 0; translate: -50% 10px; scale: .97; transition-duration: .18s; }
+.toast:popover-open { @starting-style { opacity: 0; translate: 0 18px; scale: .97; } }
+.toast:not(:popover-open) { opacity: 0; translate: 0 10px; scale: .97; transition-duration: .18s; pointer-events: none; }
 .toast .i { width: 22px; height: 22px; padding: 3px; border-radius: 50%; color: #fff; background: var(--green); --iw: 3; box-shadow: 0 4px 10px -4px var(--green); }
 
 /* Data story (data.html): numbers built from the reference surveys. */

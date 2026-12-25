@@ -72,8 +72,17 @@ const sticksOut = `(() => {
   }
   return wrong.slice(0, 3).join(', ');
 })()`;
-async function screen(send, width) { // a phone's screen is touched: buttons are bigger there
-  await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false });
+// What nobody can see must not lie over the page and catch the clicks: a message whose time is over, say.
+const inTheWay = `(() => {
+  for (const a of document.getAnimations()) try { a.finish(); } catch {} // still fading in, or without an end
+  return [...document.querySelectorAll('body *')].filter(e => {
+    if (getComputedStyle(e).opacity !== '0' || e.matches('input')) return false;
+    const box = e.getBoundingClientRect(), at = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    return box.width > 12 && box.height > 12 && at && e.contains(at);
+  }).map(e => e.tagName.toLowerCase() + '#' + e.id + '.' + e.className).slice(0, 3).join(', ');
+})()`;
+async function screen(send, width, height = 800) { // a phone's screen is touched: buttons are bigger there
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setTouchEmulationEnabled', { enabled: width < 600 });
   await sleep(100);
 }
@@ -91,8 +100,9 @@ async function checkWidths() {
       if (tab) await js(`document.querySelector('.tab[data-tab=${tab}]').click(); new Promise(r => setTimeout(r, 500)).then(() => document.querySelectorAll('.page.active details').forEach(d => d.open = true))`);
       for (const width of [320, 360, 414, 600, 768, 820, 900, 1024, 1180, 1366]) {
         await screen(send, width);
-        const wrong = await js(sticksOut);
+        const wrong = await js(sticksOut), over = await js(inTheWay);
         if (wrong) failures.push(`${page}${tab} (${lang}) @${width}px: something does not fit (${wrong})`);
+        if (over) failures.push(`${page}${tab} (${lang}) @${width}px: something invisible is in the way (${over})`);
       }
     }
     if (page === '/app/') await checkWindows({ send, js }, lang);
@@ -100,7 +110,8 @@ async function checkWidths() {
   }
 }
 
-// The same for the app's windows, each opened as people do: nothing runs out of one or slides sideways in it.
+// The same for the app's windows, each opened as people do: nothing runs out of one or slides sideways in it. On a low screen
+// (a small phone, or one held sideways) everything in it is there or can be scrolled to.
 const windowSticksOut = id => `(() => {
   for (const a of document.getAnimations()) try { a.finish(); } catch {} // on its way to a new place, or without an end
   const dlg = document.querySelector('#${id}'), wrong = [], frame = dlg.getBoundingClientRect();
@@ -109,6 +120,9 @@ const windowSticksOut = id => `(() => {
     const box = e.getBoundingClientRect(), s = getComputedStyle(e), fold = e.parentElement.closest('details')?.getBoundingClientRect() ?? frame; // it cuts off what runs out of it
     if (!box.width || s.clipPath !== 'none' || e.closest('.map, svg, details:not([open])')) continue;
     const words = e.matches('button, .btn, h2, h3, li > b') && s.display !== 'inline';
+    let up = e.parentElement;
+    while (up !== dlg && !/auto|scroll/.test(getComputedStyle(up).overflowY)) up = up.parentElement;
+    if (up === dlg && e.matches('button, a, input, p, li, h2, h3, small') && (box.top < frame.top - 1 || box.bottom > frame.bottom + 1)) wrong.push('out of reach: "' + (e.textContent.trim() || e.id).slice(0, 30) + '"');
     if (box.right > Math.min(frame.right, fold.right) + 1 || box.left < Math.max(frame.left, fold.left) - 1 || (e.scrollWidth > e.clientWidth + 1 && (words || /auto|scroll/.test(s.overflowX))))
       wrong.push(e.tagName.toLowerCase() + '#' + e.id + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
   }
@@ -124,10 +138,10 @@ async function checkWindows({ send, js }, lang) {
     await screen(send, 390);
     await js(`(async () => { const pause = ms => new Promise(r => setTimeout(r, ms)); ${open} })()`);
     await js(until(`document.querySelector('#${id}').open`)); // a picture takes a moment
-    for (const width of [320, 390, 600, 1180]) {
-      await screen(send, width);
+    for (const [width, height] of [[320, 480], [390, 800], [600, 800], [844, 390], [1180, 800]]) {
+      await screen(send, width, height);
       const wrong = await js(windowSticksOut(id));
-      if (wrong) failures.push(`/app/ window ${id} (${lang}) @${width}px: something does not fit (${wrong})`);
+      if (wrong) failures.push(`/app/ window ${id} (${lang}) @${width}x${height}: something does not fit (${wrong})`);
     }
     await js(`(async () => { // the one on top first; a form that was not touched closes without a question
       for (const d of [...document.querySelectorAll('dialog[open]')].reverse()) { if (d.id === 'obs-dialog') document.querySelector('#obs-cancel').click(); else d.close(); await new Promise(r => setTimeout(r, 100)); }
@@ -231,7 +245,7 @@ async function checkSaving() {
   // shared visit that is deleted without internet: its public copy goes as soon as there is a connection again.
   await one.js(`(async () => {
     const list = new DataTransfer(), input = document.querySelector('#file-restore'), save = api.saveFile;
-    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'shared', site: 'Check Seven', date: '2026-05-06T10:00', temp: 18.4, notes: 'one; "two"', photos: [], shared: { id: 'copy', key: 'key' } }, { id: 'long', site: 'Check Nine', date: '2026-05-07T10:00', notes: 'x'.repeat(600), photos: [] }] } })], 'backup.json'));
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'shared', site: 'Check Seven', date: '2026-05-06T10:00', temp: 18.4, notes: 'one; "two"', photos: [], shared: { id: 'copy', key: 'key' } }, { id: 'long', site: 'Check Nine', date: '2026-05-07T10:00', notes: 'x'.repeat(600), photos: [] }, { id: 'wrong', site: 'Check Ten', date: '2026-05-08T10:00', litter: 70, photos: [], shared: { id: 'first', key: 'mine' } }] } })], 'backup.json'));
     input.files = list.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise(r => setTimeout(r, 600));
@@ -266,6 +280,31 @@ async function checkSaving() {
     await pause(500);
     window.fetch = real;
     return (kept.includes('copy') && asked.length === 1 && asked[0].action === 'delete' && asked[0].editKey === 'key' && localStorage.leaving === '[]') || JSON.stringify([kept, asked, localStorage.leaving]);
+  })()`);
+
+  // A shared visit is corrected: the map gets the new one, then the old one goes.
+  await one.expect('the map keeps the old numbers of a corrected visit', `(async () => {
+    const real = fetch, asked = [], pause = ms => new Promise(r => setTimeout(r, ms)), button = () => ${card('Check Ten')}.querySelector('[data-share], [data-unshare]');
+    window.fetch = async (url, o) => {
+      if (!String(url).includes('/functions/')) return real(url, o);
+      asked.push(JSON.parse(o.body));
+      return new Response(asked.length === 1 ? '{"id":"second","photos":"none"}' : '{}');
+    };
+    const before = !!button().dataset.unshare;
+    ${card('Check Ten')}.click();
+    await pause(300);
+    document.querySelector('#obs-form').elements.litter.value = 7;
+    document.querySelector('#obs-form [type=submit]').click();
+    await pause(400);
+    const between = !!button().dataset.share;
+    button().click();
+    await pause(300);
+    document.querySelector('#share-form').elements.school.value = 'Check';
+    document.querySelector('#share-send').click();
+    for (let i = 0; i < 30 && asked.length < 2; i++) await pause(100);
+    await pause(1500);
+    window.fetch = real;
+    return (before && between && !!button().dataset.unshare && asked[0].visit.litter === 7 && asked[1]?.action === 'delete' && asked[1].id === 'first' && asked[1].editKey === 'mine') || JSON.stringify([before, between, asked]);
   })()`);
 
   // The map takes notes of 500 characters: longer ones are shortened. And what it refuses is not blamed on the connection.

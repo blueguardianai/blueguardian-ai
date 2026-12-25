@@ -336,7 +336,7 @@
   <dialog id="share-dialog">
     <form id="share-form" method="dialog">
       <h2 data-t="shareTitle"></h2>
-      <div class="dlg-body">
+      <div class="dlg-body scroll-fade">
         <p class="hint" id="share-what"></p>
         <div class="form">
           <label class="wide"><span data-t="fSchool"></span><span class="clear-wrap"><input name="school" required minlength="2" maxlength="80" data-t-placeholder="fSchoolPh" autocomplete="organization"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span>
@@ -357,6 +357,7 @@
         <p class="note" id="share-note" role="status"></p>
       </div>
       <div class="actions">
+        <button type="button" id="share-stop" class="btn danger" hidden><svg class="i"><use href="#i-trash"/></svg><span data-t="unshareBtn"></span></button>
         <div class="grow"></div>
         <button type="button" id="share-cancel" class="btn" data-t="cancel"></button>
         <button type="submit" class="btn primary" id="share-send"><svg class="i"><use href="#i-share"/></svg><span data-t="shareSend"></span></button>
@@ -366,7 +367,7 @@
 
   <dialog id="ask" aria-labelledby="ask-text">
     <form method="dialog">
-      <div class="dlg-body"><p id="ask-text"></p><input id="ask-input" type="password" autocomplete="off" aria-labelledby="ask-text" hidden></div>
+      <div class="dlg-body scroll-fade"><p id="ask-text"></p><input id="ask-input" type="password" autocomplete="off" aria-labelledby="ask-text" hidden></div>
       <div class="actions"><div class="grow"></div><button type="button" class="btn" id="ask-no"></button><button class="btn" id="ask-ok" value="ok"></button></div>
     </form>
   </dialog>

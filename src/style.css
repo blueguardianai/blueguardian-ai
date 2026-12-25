@@ -515,8 +515,8 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 @media (max-width: 480px) {
   .dlg-body h3:has(.btn + .btn) > span { flex-basis: 100%; } /* two buttons: below the heading, side by side */
   .dlg-body h3:has(.btn + .btn) > .btn { flex: 1; margin: 0; }
-  #obs-delete { padding-inline: 12px; } /* only its picture, so that all three stand in one row */
-  #obs-delete span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :is(#obs-delete, #share-stop) { padding-inline: 12px; } /* only its picture, so that all three stand in one row */
+  :is(#obs-delete, #share-stop) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .drop { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; border-radius: var(--inner); color: var(--muted); border: 1.5px dashed var(--line-strong); transition: border-color .15s, background .15s, color .15s; }
 .drop .i { width: 26px; height: 26px; --iw: 1.6; }
@@ -1098,20 +1098,18 @@ details[open]::details-content { block-size: auto; }
 @keyframes more-in { from { opacity: 0; translate: 0 14px; } }
 
 /* Toast: slides up from the bottom edge and back down; an error one shakes once. */
-.toast { inset: auto auto max(20px, calc(env(safe-area-inset-bottom) + 76px)) 50%; translate: -50% 0; margin: 0; display: flex; align-items: center; gap: 10px; max-width: min(460px, 100dvw - 32px);
+.toast { inset: auto 16px max(20px, calc(env(safe-area-inset-bottom) + 76px)); margin: 0 auto; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 460px;
   padding: 11px 16px 11px 12px; border: 1px solid var(--line-strong); border-radius: 14px; font-weight: 600; color: var(--text); background: var(--overlay);
   box-shadow: 0 16px 36px -14px oklch(0.2 0.08 255 / .45), var(--elev);
   transition: opacity .2s var(--ease), translate .28s var(--ease), scale .2s var(--ease), display .28s allow-discrete, overlay .28s allow-discrete; }
 @media (min-width: 561px) { .toast { bottom: max(20px, env(safe-area-inset-bottom)); } }
-.toast:popover-open { @starting-style { opacity: 0; translate: -50% 18px; scale: .97; } }
-.toast:not(:popover-open) { opacity: 0; translate: -50% 10px; scale: .97; transition-duration: .18s; }
+.toast:popover-open { @starting-style { opacity: 0; translate: 0 18px; scale: .97; } }
+.toast:not(:popover-open) { opacity: 0; translate: 0 10px; scale: .97; transition-duration: .18s; pointer-events: none; } /* not `display: none`: a screen reader would not read out what is written into it */
 .toast .i { width: 22px; height: 22px; padding: 3px; border-radius: 50%; flex: none; color: #fff; background: var(--good); --iw: 3; box-shadow: 0 4px 10px -4px var(--good); }
 .toast.bad .i { background: var(--bad); box-shadow: 0 4px 10px -4px var(--bad); }
 /* Shake on error. */
 .shake { animation: shake .42s var(--ease-move); }
 @keyframes shake { 18% { translate: -7px 0; } 36% { translate: 6px 0; } 54% { translate: -4px 0; } 72% { translate: 2px 0; } }
-.toast.bad.shake { animation-name: shake-x; }
-@keyframes shake-x { 18% { translate: calc(-50% - 7px) 0; } 36% { translate: calc(-50% + 6px) 0; } 54% { translate: calc(-50% - 4px) 0; } 72% { translate: calc(-50% + 2px) 0; } }
 input:user-invalid, textarea:user-invalid { border-color: var(--bad); animation: shake .42s var(--ease-move); }
 
 /* Checkbox: a box that fills and draws its tick. */
@@ -1188,10 +1186,10 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .b-photos { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; scrollbar-width: thin; }
 .b-photos button { flex: none; padding: 0; border: 0; background: none; border-radius: var(--inner); cursor: zoom-in; }
 .b-photos img { display: block; height: 96px; border-radius: var(--inner); outline: 1px solid var(--img-edge); outline-offset: -1px; }
-.b-hero { --c: var(--muted); display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 12px; border-radius: calc(var(--r) - var(--p));
+.b-hero { --c: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 16px; margin-bottom: 12px; border-radius: calc(var(--r) - var(--p));
   background: color-mix(in oklch, var(--c) 10%, transparent); border: 1px solid color-mix(in oklch, var(--c) 28%, transparent); }
 .b-hero > b { font-size: 40px; line-height: 1; font-weight: 750; letter-spacing: -.03em; color: color-mix(in oklab, var(--c) 80%, var(--text)); font-variant-numeric: tabular-nums; }
-.b-hero p { margin: 0; color: var(--muted); font-size: 14px; }
+.b-hero p { flex: 1 1 180px; margin: 0; color: var(--muted); font-size: 14px; }
 .b-hero strong { color: var(--text); font-weight: 600; }
 .b-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
 .b-tiles .tile { padding: 10px 12px; box-shadow: none; }
@@ -1451,6 +1449,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .shutter:active { scale: .9; }
 .live-note { position: absolute; inset: 0; display: grid; place-content: center; padding: 32px; text-align: center; font-size: 18px; font-weight: 600; text-wrap: balance; z-index: 1; background: oklch(0.13 0.015 255); }
 .live-note:empty { display: none; }
+.live-note:not(:empty) ~ .live-foot :is(#live-shoot, #live-why) { visibility: hidden; } /* without a picture there is nothing to press them for */
 .live-say { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: clamp(18px, 2.4vw, 40px); overflow-y: auto; border-top: 6px solid var(--c); transition: border-color .25s; }
 .live-say .kicker { font-size: clamp(13px, 1.1vw, 17px); }
 /* Every name is two words, one under the other: nothing moves when the answer changes. */

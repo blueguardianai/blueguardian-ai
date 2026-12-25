@@ -369,8 +369,9 @@ function toast(text, bad = false) {
   el.showPopover();
   if (bad) { el.classList.remove('shake'); requestAnimationFrame(() => el.classList.add('shake')); navigator.vibrate?.([10, 40, 10]); }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.hidePopover(), bad ? 4000 : 2600);
+  toastTimer = setTimeout(() => el.hidePopover(), Math.max(bad ? 4000 : 2600, text.length * 60)); // as long as it takes to read
 }
+$('#toast').onclick = () => $('#toast').hidePopover();
 // A question in the app's own look and language: the browser's confirm() box speaks the browser's language and names
 // the web address. Resolves to true or false; with `input`, to what was typed, or null.
 const askDlg = $('#ask');
@@ -1069,9 +1070,9 @@ function renderObservations() {
           </p>
           ${o.notes ? `<p class="notes">${esc(o.notes)}</p>` : ''}
         </div>
-        ${o.demo ? '' : o.shared
-          ? `<button class="btn shared" data-unshare="${esc(o.id)}" title="${t('unshare')}">${icon('check')}${t('shared')}</button>`
-          : `<button class="btn" data-share="${esc(o.id)}">${icon('share')}${t('share')}</button>`}
+        ${o.demo ? '' : !o.shared || o.shared.old
+          ? `<button class="btn" data-share="${esc(o.id)}">${icon(o.shared ? 'refresh' : 'share')}${t(o.shared ? 'shareNew' : 'share')}</button>`
+          : `<button class="btn shared" data-unshare="${esc(o.id)}" title="${t('unshare')}">${icon('check')}${t('shared')}</button>`}
       </div>`;
   }).join('') : emptyState(`<b>${t('visitsEmpty')}</b>${t('stepVisitText')}`, icon('plus') + t('newVisit'), 'empty-new', 'list');
   moreButton($('#obs-list'), 'visits', list.length);
@@ -1352,6 +1353,7 @@ $('#draft-drop').onclick = async () => {
 $('#obs-form').onsubmit = () => {
   const visit = readForm();
   delete visit.demo; // an edited example becomes the student's own visit
+  if (visit.shared && (!original || onTheMap(visit) !== onTheMap(original))) visit.shared.old = true;
   const kept = new Set(visit.photos.map(p => p.file));
   api.removePhotos([...(original?.photos ?? []).map(p => p.file), ...addedFiles].filter(f => !kept.has(f)));
   const at = db.observations.findIndex(o => o.id === visit.id); // by id: another tab may have replaced the object
@@ -1359,6 +1361,7 @@ $('#obs-form').onsubmit = () => {
   chooseSite(visit.site);
   endDraft();
   refresh();
+  if (visit.shared?.old) toast(t('shareOld'));
   navigator.storage?.persist?.(); // now there is something to keep. Firefox asks the visitor about it, so not before
 };
 
@@ -1424,7 +1427,11 @@ function renderAi() {
 
   const grid = $('#ai-grid');
   grid.replaceChildren(...shown.slice(0, pageSize.ai).map(p => {
-    const card = photoCard(p.ref, { onChange: refresh });
+    const was = classify(p.ref)?.final;
+    const card = photoCard(p.ref, { onChange: () => {
+      if (p.obs.shared && classify(p.ref)?.final !== was) p.obs.shared.old = true; // corrected: the map still shows the AI's mistake
+      refresh();
+    } });
     card.insertAdjacentHTML('beforeend', `<small class="from">${esc(p.obs.site)} · ${fmtDate(p.obs.date)}</small>`);
     return card;
   }));
@@ -1716,17 +1723,21 @@ const MAX_SHARED = 8, upTo = (s, n) => (s.length > n ? `${s.slice(0, n - 1).repl
 const shareDlg = $('#share-dialog');
 const shareForm = $('#share-form').elements;
 let sharing; // the visit in the share dialog
+// What others see of a visit. Its copy on the map stays as it was shared: once one of these is changed here, that copy is `old`.
+const onTheMap = o => JSON.stringify([o.site, o.lat, o.lon, o.date, o.stage, o.temp, o.ph, o.litter, o.notes || '', ITEM_KEYS.map(k => o.items?.[k] ?? 0), o.photos.map(p => [p.file, classify(p)?.final])]);
 
 function openShare(o) {
   sharing = o;
   $('#share-what').textContent = t('shareWhat', { site: o.site, date: fmtDate(o.date) });
+  if (o.shared) $('#share-what').append(document.createElement('br'), t('shareNewWhat'));
   shareForm.school.value = localStorage.school ?? '';
   shareForm.photos.checked = true;
   shareForm.photos.closest('label').hidden = !o.photos.length;
   $('#share-photos-label').textContent = t(o.photos.length > MAX_SHARED ? 'sharePhotosMost' : 'sharePhotos', { n: o.photos.length, most: MAX_SHARED });
   $('#share-note').textContent = '';
   $('#share-send').disabled = false;
-  $('#share-send span').textContent = t('shareSend'); // after a share it read "Shared"
+  $('#share-send span').textContent = t(o.shared ? 'shareNewSend' : 'shareSend'); // after a share it read "Shared"
+  $('#share-stop').hidden = !o.shared;
   shareForm.people.checked = false;
   peopleCheck = checkPeople(o);
   shareDlg.showModal();
@@ -1746,6 +1757,7 @@ async function checkPeople(o) {
   box.hidden = false;
 }
 $('#share-cancel').onclick = () => shareDlg.close();
+$('#share-stop').onclick = async () => { if (await unshare(sharing)) shareDlg.close(); };
 
 // Shared photos are smaller than the stored ones: 1024px is plenty for a public map.
 async function photoForSharing(p) {
@@ -1767,7 +1779,9 @@ $('#share-form').onsubmit = async e => {
     const key = crypto.randomUUID() + crypto.randomUUID(); // proves later that this device shared it
     const visit = { site: upTo(o.site, 80), lat: o.lat, lon: o.lon, date: new Date(o.date).toISOString(), stage: o.stage, temp: o.temp, ph: o.ph, litter: o.litter, notes: upTo(o.notes ?? '', 500), items: o.items };
     const res = await shareVisit(school, visit, photos, key);
-    (db.observations.find(x => x.id === o.id) ?? o).shared = { id: res.id, key };
+    const mine = db.observations.find(x => x.id === o.id) ?? o, old = mine.shared;
+    mine.shared = { id: res.id, key };
+    if (old) takeBack(old); // the new one is there: now the old one goes
     refresh();
     toast(t('sharedToast'));
     if (sharing !== o) return; // the window shows another visit by now
@@ -1792,6 +1806,7 @@ async function unshare(o) {
   try { await unshareVisit(o.shared.id, o.shared.key).catch(goneBy); } catch { return toast(t('err_other'), true); }
   delete (db.observations.find(x => x.id === o.id) ?? o).shared;
   refresh();
+  return true;
 }
 
 // The key to a shared copy lives in the visit. Once that is deleted here, it is kept until the copy is gone too: without
@@ -2258,7 +2273,7 @@ fileRestore.onchange = async () => {
         temp: num(o.temp), ph: num(o.ph), litter: num(o.litter), notes: String(o.notes ?? ''), photos, ...(o.demo && { demo: true }),
         ...Object.fromEntries(MORE.map(k => [k, num(o[k])]).filter(([, n]) => n != null)),
         ...(o.items && typeof o.items === 'object' && { items: cleanItems(o.items) }),
-        ...(typeof o.shared?.id === 'string' && typeof o.shared?.key === 'string' && { shared: { id: o.shared.id, key: o.shared.key } }),
+        ...(typeof o.shared?.id === 'string' && typeof o.shared?.key === 'string' && { shared: { id: o.shared.id, key: o.shared.key, ...(o.shared.old && { old: true }) } }),
       });
     }
     db.observations.push(...visits);
