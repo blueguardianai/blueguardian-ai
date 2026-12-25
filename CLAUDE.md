@@ -17,6 +17,7 @@ A school project against beach litter. Website only: no desktop apps.
 - `src/why.js` shows what the AI sees in a photo and why (`src/ai/scan.js` cuts the photo into pieces). `src/live.js` is the live camera.
 - `src/kit.js` takes the readings of the Smart Monitoring Kit straight into a visit, and onto their slide of the presentation, over USB (Web Serial) or Bluetooth. Its table `SENSORS` says what a kit may measure and how a board may call it; each has its field in the visit's form. The programs for its boards are in `src/kit/`. The smoke test uses a pretend board: try a real one after changing it.
 - `src/exif.js` reads when and where a photo was taken, and `fillFromPhotos()` in `src/app.js` puts it into the visit's form. The stored photo no longer has it.
+- `src/heic.js` opens the photos. An iPhone's HEIC opens only in Safari: elsewhere libheif does it, in `src/heic-worker.js`.
 - `src/card.js` draws the pictures to share: a beach of the community map, or the result of an action.
 - `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists.
 - `supabase/` holds the shared community map: the `share` edge function and the `shared_visits` table.

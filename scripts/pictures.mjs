@@ -20,6 +20,7 @@ const PICTURES = {
     why,
     compare: [`$('#why').close()`, tab('compare')],
     twin: [{ calm: true }, tab('twin'), { until: `$('.twin-facts .card')` }, `$('[data-visit="2"]').click()`, 1500], // a sea that moves is drawn coarser on a computer without a graphics card
+    space: [`$('.twin-up').click()`, { until: `$('.twin-view.up') && !$('.twin-view.flying')` }, 500],
     community: [{ calm: false }, tab('community'), { until: `$$('#com-map path.pin').length > 60` }, 3500],
     game: [`app.Math.random = () => .3`, tab('ideas'), `$('[data-sub=game]').click()`, 900, `$('.game-start').click()`, 1500],
     lab: [tab('ideas'), `$('[data-sub=lab]').click()`, `$('#lab-view [data-model=river-gate]').click()`, { until: `+$('#model input')?.value > $('#model input').max * .34` }],

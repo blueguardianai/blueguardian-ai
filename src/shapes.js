@@ -1,5 +1,5 @@
 // The things on the Digital Twin's beach (shore.js), made of simple solids: every kind of litter that the app counts, the
-// team's own devices from the 3D Lab, a satellite, trees and stones. No DOM here: test/shapes.test.mjs runs it in Node.
+// team's own devices from the 3D Lab, a satellite, trees and stones. No DOM here: test/twin.test.mjs runs it in Node.
 
 // Always the same numbers between 0 and 1 for the same word: a beach looks the same every time it is opened.
 export function dice(word) {

@@ -28,6 +28,9 @@ const sizeOf = f => fs.statSync(path.join(out, 'app', f)).size;
 const runtime = `vendor/ort-${JSON.parse(fs.readFileSync(path.join(root, 'node_modules/onnxruntime-web/package.json'), 'utf8')).version}/`;
 const runtimeFiles = ['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.wasm'].map(f => runtime + f);
 for (const f of runtimeFiles) cp(`node_modules/onnxruntime-web/dist/${path.basename(f)}`, `app/${f}`);
+// Opens iPhone photos (heic.js) where the browser cannot. LGPL: a file of its own, as its authors made it, with its licence.
+const heif = `vendor/heif-${JSON.parse(fs.readFileSync(path.join(root, 'node_modules/libheif-js/package.json'), 'utf8')).version}/`;
+for (const f of ['libheif.js', 'libheif.wasm', 'LICENSE']) cp(`node_modules/libheif-js/libheif-wasm/${f}`, `app/${heif}${f}`);
 const onnx = fs.readFileSync(path.join(root, 'models/vision-web.onnx')), PART = 8 << 20;
 const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
 const modelDir = `models/${fingerprint(onnx)}/`;
@@ -272,8 +275,9 @@ fs.writeFileSync(page, must(fs.readFileSync(page, 'utf8'), /<\/head>/, `${[...mo
 // What the app needs without internet: read by the app (offline.json) and by its service worker (sw.js).
 const list = (dir, keep = () => true) => fs.readdirSync(path.join(out, 'app', dir)).filter(keep).map(f => [`${dir}/${f}`, sizeOf(`${dir}/${f}`)]);
 const ai = [...model, ...runtimeFiles.map(f => [f, sizeOf(f)])];
-const media = [...list('img'), ...list('lab'), ...list('kit'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg')), ...list('space')];
-fs.writeFileSync(path.join(out, 'app/offline.json'), JSON.stringify({ runtime, model, ai, media }));
+const media = [...list('img'), ...list('lab'), ...list('kit'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg')), ...list('space'),
+  ...['libheif.js', 'libheif.wasm'].map(f => [heif + f, sizeOf(heif + f)])];
+fs.writeFileSync(path.join(out, 'app/offline.json'), JSON.stringify({ runtime, model, heif, ai, media }));
 const sw = path.join(out, 'app/sw.js');
 fs.writeFileSync(sw, must(fs.readFileSync(sw, 'utf8'), /const BUILD = .*/, `const BUILD = ${JSON.stringify({ version,
   app: [...[...code].map(f => `${f}?v=${version}`), 'manifest.webmanifest', '../build/favicon.png', '../build/icon.png'], ai, media })};`));

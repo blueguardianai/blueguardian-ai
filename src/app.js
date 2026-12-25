@@ -6,6 +6,7 @@ import { renderLab, renderGame } from './ideas.js';
 import { openModel, apple } from './model.js';
 import { qrSvg } from './qr.js';
 import { taken } from './exif.js';
+import { openPhoto } from './heic.js';
 import { renderQuiz } from './quiz.js';
 import { beachPicture, resultPicture, openCard } from './card.js';
 import { canKit, openKit, SENSED, SENSORS } from './kit.js';
@@ -226,8 +227,9 @@ function photoCard(photo, { onChange, onRemove } = {}) {
 }
 
 const errors = new WeakMap(); // photo -> what went wrong
+const noNet = e => /fetch|load|import/i.test(e.message); // Safari says "Load failed"
 const aiProblem = e => (/decod/i.test(e.message) ? t('badFiles', { n: 1 }) // not a photo, or of a kind that this browser cannot open
-  : t(/fetch|load|import/i.test(e.message) ? 'aiNoNet' : 'aiError', { msg: e.message })); // Safari says "Load failed"
+  : t(noNet(e) ? 'aiNoNet' : 'aiError', { msg: e.message }));
 // The AI reads the photos one after the other. New ones go to the front: somebody has just added them and is waiting.
 let queue = new Map(), reading = false; // photo -> what to draw again once it is read
 async function analyzeAll(photos, redraw = photoRead) {
@@ -255,7 +257,7 @@ const photoRead = () => ['dashboard', 'observations', 'ai', 'compare', 'twin'].i
 // Phone photos are several MB each: shrink to 1600px JPEG before storing, so backups and browser storage stay small.
 const storePhoto = async blob => api.savePhoto(await (await shrunk(blob, 1600, 0.85)).arrayBuffer(), '.jpg');
 async function shrunk(blob, size, quality) {
-  const bmp = await createImageBitmap(blob); // throws for files that are not images
+  const bmp = await openPhoto(blob); // throws for files that are not images
   const s = Math.min(1, size / Math.max(bmp.width, bmp.height));
   const canvas = new OffscreenCanvas(Math.round(bmp.width * s), Math.round(bmp.height * s)), draw = canvas.getContext('2d');
   draw.imageSmoothingQuality = 'medium'; // else Chrome skips pixels: rough edges, and bigger files
@@ -1245,7 +1247,7 @@ function comes(n) {
 }
 async function addFiles(files) {
   const mine = draft, photos = []; // the dialog may be closed or reopened while photos are still being stored
-  let bad = 0, full = false;
+  let bad = 0, full = false, away = false;
   comes(files.length);
   for (const f of files) {
     try {
@@ -1257,17 +1259,19 @@ async function addFiles(files) {
       draft.photos.push(photo);
       $('#obs-photos').append(draftCard(photo));
       keepDraft();
-    } catch (e) { if (e.name === 'QuotaExceededError') full = true; else bad++; }
+    } catch (e) { if (e.name === 'QuotaExceededError') full = true; else if (noNet(e)) away = true; else bad++; }
     if (mine !== draft) return;
     comes(-1);
   }
   const found = fillFromPhotos();
-  $('#photo-note').textContent = [full ? t('saveFull') : bad && t('badFiles', { n: bad }), found.length && t('photoFilled', { what: found.join(' · ') })].filter(Boolean).join(' ');
+  $('#photo-note').textContent = [full ? t('saveFull') : away ? t('heicNoNet') : bad && t('badFiles', { n: bad }), found.length && t('photoFilled', { what: found.join(' · ') })].filter(Boolean).join(' ');
   keepDraft();
   await analyzeAll(photos, renderDraftPhotos);
 }
 
 const filePhotos = $('#file-photos');
+// So that the file window of a computer shows an iPhone's photos too. Phones count them as pictures anyway, and Safari opens them itself.
+if (!navigator.vendor.startsWith('Apple') && !/Android/.test(navigator.userAgent)) for (const input of document.querySelectorAll('[accept="image/*"]')) input.accept += ',.heic,.heif';
 $('#obs-add-photos').onclick = $('#obs-drop').onclick = () => filePhotos.click();
 filePhotos.onchange = () => { addFiles([...filePhotos.files]); filePhotos.value = ''; };
 dlg.ondragover = e => { e.preventDefault(); dlg.classList.add('dragging'); };
@@ -1379,13 +1383,19 @@ document.querySelectorAll('#ai-filter button').forEach(b => b.onclick = () => {
 });
 
 // Quick check: one photo in, the AI's answer out. Runs on the device; nothing is stored in the visits.
-let quickUrl;
+let quickUrl, quickLast;
 async function quickCheck(file) {
-  if (!file?.type.startsWith('image/')) return toast(t('quickDrop'), true);
+  if (!file) return toast(t('quickDrop'), true);
+  quickLast = file;
+  const result = $('#quick-result'), slow = setTimeout(() => { result.innerHTML = `<p class="hint">${t('quickOpens')}</p>`; }, 300);
+  const small = await shrunk(file, 1600, 0.85).catch(e => e); // the size of a visit's photos: the answer is the same there
+  clearTimeout(slow);
+  if (quickLast !== file) return; // the next one is here already
+  result.replaceChildren();
+  if (!(small instanceof Blob)) return toast(t(noNet(small) ? 'heicNoNet' : 'quickBad'), true);
   URL.revokeObjectURL(quickUrl);
-  const photo = { src: (quickUrl = URL.createObjectURL(file)) };
-  const card = photoCard(photo);
-  $('#quick-result').replaceChildren(card);
+  const photo = { src: (quickUrl = URL.createObjectURL(small)) }, card = photoCard(photo);
+  result.append(card);
   await analyzeAll([photo], card.render);
 }
 const quickFile = $('#quick-file');
@@ -2250,7 +2260,7 @@ fileRestore.onchange = async () => {
       });
     }
     db.observations.push(...visits);
-    note.textContent = t('restored', { n: visits.length });
+    note.textContent = t(visits.length ? 'restored' : 'restoredNone', { n: visits.length });
     refresh();
   } catch (e) {
     api.removePhotos(files);

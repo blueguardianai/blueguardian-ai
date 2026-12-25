@@ -22,7 +22,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 | | |
 |---|---|
-| **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. If the photos know when and where they were taken, they fill in the form. |
+| **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. If the photos know when and where they were taken, they fill in the form. An iPhone's photos (HEIC) open in every browser too. |
 | **Smart Monitoring Kit** | The Arduino or the micro:bit connects by USB or Bluetooth, and the readings go into the visit by themselves, or show live in the presentation: temperature and pH and, with the sensors for them, salinity, turbidity, light and sound. A micro:bit V2 on its own already measures light and sound. The programs for both boards are in [`src/kit/`](src/kit/). |
 | **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. |
 | **Live camera** | Point the camera at something and the AI says what it sees, several times a second, on the device itself. If it is wrong, press the right category and it learns on the spot. |
@@ -47,9 +47,8 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 <img src=".github/assets/dash-en.jpg" alt="Dashboard: findings in plain language, a map and charts">
 
-<img src=".github/assets/twin-en.jpg" alt="Digital Twin: a beach in miniature with the litter that was counted there, the team's buoy and a satellite, and next to it the kinds of litter">
-
 <table>
+<tr><td align="center" width="50%"><img src=".github/assets/twin-en.jpg" alt="Digital Twin: a beach in miniature with the litter that was counted there, the team's buoy and a satellite, and next to it the kinds of litter"><br><sub><b>Digital Twin</b></sub></td><td align="center" width="50%"><img src=".github/assets/space-en.jpg" alt="The coast from Faliro to Voula from a satellite, on the left as it was in 2017 and on the right as it is in 2026"><br><sub><b>The same coast from space, 2017 and 2026</b></sub></td></tr>
 <tr><td align="center" width="50%"><img src=".github/assets/ai-en.jpg" alt="BlueVision AI: photos with a confidence per category"><br><sub><b>BlueVision AI</b></sub></td><td align="center" width="50%"><img src=".github/assets/why-en.jpg" alt="At which spots of the photo it sees litter, and which descriptions the photo fits"><br><sub><b>What the AI sees, and why</b></sub></td></tr>
 <tr><td align="center" width="50%"><img src=".github/assets/compare-en.jpg" alt="Before, Action, After comparison"><br><sub><b>Before / After</b></sub></td><td align="center" width="50%"><img src=".github/assets/report-en.jpg" alt="The top of the printed report: 85% less litter, with a QR code for the next visit"><br><sub><b>Printed report</b></sub></td></tr>
 <tr><td align="center" width="50%"><img src=".github/assets/community-en.jpg" alt="A map with 65 Greek reference beaches"><br><sub><b>Community</b></sub></td><td align="center" width="50%"><img src=".github/assets/present-en.jpg" alt="A slide with the problem on the map of Greece"><br><sub><b>Presentation</b></sub></td></tr>
@@ -138,6 +137,7 @@ Maps: [OpenStreetMap](https://www.openstreetmap.org/copyright).
 Satellite imagery: Esri, Maxar, Earthstar Geographics.
 Usual sea temperatures: contains modified Copernicus Climate Change Service information 2016–2025 ([ERA5](https://doi.org/10.24381/cds.adbb2d47), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Photos from space: contain modified Copernicus Sentinel data 2017, 2026 ([Sentinel-2](https://sentiwiki.copernicus.eu/web/s2-mission)).
 Model: OpenAI's [CLIP](https://github.com/openai/CLIP), in ONNX form from [Transformers.js](https://github.com/huggingface/transformers.js).
+iPhone photos (HEIC): [libheif](https://github.com/strukturag/libheif) (LGPL), built by [libheif-js](https://github.com/catdad-experiments/libheif-js).
 
 ## License
 

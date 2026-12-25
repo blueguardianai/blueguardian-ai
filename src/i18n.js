@@ -363,6 +363,7 @@ const T = {
   locateFail: ['Δεν ήταν δυνατός ο εντοπισμός της θέσης σας.', 'Could not get your location.'],
   locating: ['Αναζήτηση…', 'Searching…'],
   addPhotos: ['Προσθήκη', 'Add'],
+  heicNoNet: ['Για φωτογραφίες HEIC χρειάζεται ίντερνετ την πρώτη φορά.', 'HEIC photos need internet the first time.'],
   photosComing: ['Μένουν {n} φωτογραφίες…', '{n} photos to go…'],
   photosComing1: ['Μένει 1 φωτογραφία…', '1 photo to go…'],
   dropHint: ['Σύρετε φωτογραφίες εδώ ή πατήστε για επιλογή', 'Drag photos here or click to choose'],
@@ -518,6 +519,8 @@ const T = {
   quickTitle: ['Γρήγορος έλεγχος', 'Quick check'],
   quickHint: ['Βάλτε μια φωτογραφία και η AI λέει τι βλέπει, πού και γιατί. Η ανάλυση γίνεται στη συσκευή σας και τίποτα δεν αποθηκεύεται.',
     'Add a photo and the AI says what it sees, where and why. It runs on your device and nothing is saved.'],
+  quickOpens: ['Ανοίγουμε τη φωτογραφία…', 'Opening the photo…'],
+  quickBad: ['Αυτό το αρχείο δεν ανοίγει ως φωτογραφία.', 'This file does not open as a photo.'],
   quickDrop: ['Σύρετε μια φωτογραφία εδώ ή πατήστε για επιλογή', 'Drag a photo here or click to choose'],
   quickTap: ['Πατήστε για να τραβήξετε ή να διαλέξετε μια φωτογραφία', 'Tap to take or choose a photo'],
   aiEmpty: ['Δεν υπάρχουν φωτογραφίες ακόμα. Προσθέστε μερικές σε μια καταγραφή.', 'No photos yet. Add some to a visit.'],
@@ -616,13 +619,14 @@ const T = {
   restoreBtn: ['Επαναφορά από αρχείο', 'Restore from file'],
   restored: ['Προστέθηκαν {n} καταγραφές από το αντίγραφο.', '{n} visits were added from the backup.'],
   restored1: ['Προστέθηκε 1 καταγραφή από το αντίγραφο.', '1 visit was added from the backup.'],
+  restoredNone: ['Όλες οι καταγραφές αυτού του αντιγράφου υπάρχουν ήδη εδώ.', 'Every visit in this backup is already here.'],
   restoreBad: ['Το αρχείο δεν είναι αντίγραφο ασφαλείας του BlueGuardian AI.', 'That file is not a BlueGuardian AI backup.'],
   demoTitle: ['Παράδειγμα', 'Example'],
   demoText: ['Μια φανταστική παραλία με πέντε καταγραφές, για να δείτε πώς λειτουργεί η εφαρμογή. Τις φωτογραφίες της τις έχει διαβάσει από πριν η ίδια AI.',
     'A fictional beach with five visits, to see how the app works. The same AI has read its photos beforehand.'],
   aboutTitle: ['Σχετικά', 'About'],
-  aboutText: ['Το BlueGuardian AI είναι έργο της μαθητικής ομάδας BlueGuardian AI του 3ου Γυμνασίου Αργυρούπολης. Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel.',
-    'BlueGuardian AI is a project by the BlueGuardian AI student team of the 3rd Junior High School of Argyroupoli. Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel.'],
+  aboutText: ['Το BlueGuardian AI είναι έργο της μαθητικής ομάδας BlueGuardian AI του 3ου Γυμνασίου Αργυρούπολης. Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel. Φωτογραφίες HEIC: libheif (άδεια LGPL).',
+    'BlueGuardian AI is a project by the BlueGuardian AI student team of the 3rd Junior High School of Argyroupoli. Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel. HEIC photos: libheif (LGPL licence).'],
 };
 
 // "{n} photos" with n = 1 uses the row called nPhotos1, if there is one.

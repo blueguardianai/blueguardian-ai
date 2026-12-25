@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "leaflet": "^1.9.4",
+    "libheif-js": "^1.23.7",
     "qrcode-generator": "^1.4.4"
   },
   "devDependencies": {

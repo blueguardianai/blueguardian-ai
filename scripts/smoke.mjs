@@ -6,6 +6,7 @@
 // picker, a reload, two open tabs, a full disk, a broken photo in a backup. Last, it switches the server off: the app and
 // the AI must still work. In between, every page is tried at ten widths: nothing may stick out.
 // Run after `npm run build:web`: npm run check
+import fs from 'node:fs';
 import { sleep, start } from './chrome.mjs';
 import { exif } from '../test/exif-photo.mjs';
 
@@ -193,6 +194,13 @@ async function checkSaving() {
   await one.expect('the time and place in a photo do not fill the form', "filled === 'Check Four 2026-06-12T10:32 37.903428, 23.715' || filled");
   const card = site => `[...document.querySelectorAll('.page.active :is(.photo, .obs)')].find(c => c.textContent.includes('${site}'))`;
   await one.expect('a photo saved before the AI had read it gets no answer', until(`${card('Check Four')}?.querySelector('.verdict')`));
+  // An iPhone's photo, which this browser cannot open by itself; and a file that is no photo.
+  const quick = bytes => `(() => { const input = document.querySelector('#quick-file'), list = new DataTransfer(); list.items.add(new File([Uint8Array.from(atob('${bytes}'), c => c.charCodeAt())], 'IMG_0412.HEIC'));
+    input.files = list.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()`;
+  await one.js(quick(fs.readFileSync('test/photo.heic', 'base64')));
+  await one.expect('an iPhone photo (HEIC) gets no answer', until("document.querySelector('#quick-result .verdict')"));
+  await one.js(quick('AAAAGGZ0eXBoZWljAAAAAA=='));
+  await one.expect('a file that is no photo is not refused', until("!document.querySelector('#quick-result').firstChild && document.querySelector('#toast.bad:popover-open')"));
   await one.js("document.querySelector('.tab[data-tab=observations]').click()");
   await sleep(500);
   await one.expect('a backup with one broken photo is not restored', `${card('Check Three')}?.querySelectorAll('.thumbs img').length === 1`);
@@ -429,15 +437,16 @@ const charts = (box, n) => `(() => {
 // A pretend board of the Smart Monitoring Kit on the USB port: at the first speed it gives only noise, at the second its
 // lines, in pieces. warm: somebody is holding the thermometer. all: it has six sensors, not two.
 const board = `const wait = async (what, s) => { for (let i = 0; i < s * 10; i++) { if (what()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
-    let speed, timer, stream, n = 0;
+    let speed, timer, stream, n = 0, line = []; // line: what is still to come of it
+    const next = () => { if (!line.length) line = port.warm ? ['temp:' + n++ % 20 + '\\n'] : port.all ? ['temp:18.4 ph:8.05 salt:38.5 ', 'turb:10\\r\\nlight:6', '3 sound:20\\r\\n'] : ['temp:18', '.4 ph:8.0', '5\\r\\n']; return line.shift(); };
     const port = {
       getInfo: () => ({}),
       open: async o => { speed = o.baudRate; port.isOpen = true; },
       close: async () => { port.isOpen = false; },
       get readable() {
         return stream ??= new ReadableStream({
-          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed !== 115200 ? '\\u0001x~\\n' : port.warm ? 'temp:' + n++ % 20 + '\\n' : (port.all ? ['temp:18.4 ph:8.05 salt:38.5 ', 'turb:10\\r\\nlight:6', '3 sound:20\\r\\n'] : ['temp:18', '.4 ph:8.0', '5\\r\\n'])[n++ % 3])), 40); },
-          cancel() { clearInterval(timer); stream = null; },
+          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed !== 115200 ? '\\u0001x~\\n' : next())), 40); },
+          cancel() { clearInterval(timer); [stream, line] = [null, []]; },
         });
       },
     };`;
