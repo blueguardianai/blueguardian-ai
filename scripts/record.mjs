@@ -255,7 +255,7 @@ async function film(chrome, lang) {
       caption('charts');
       js(`stage.scroll('main', '#chart-litter', 1300)`);
       await wait(1000);
-      await zoom('#chart-litter', 1.45, 900);
+      await zoom('#chart-litter', 1.9, 900);
       await move('#chart-litter svg', 600, .3, .5);
       await wait(700);
       await move('#chart-litter svg', 700, .85, .5);
