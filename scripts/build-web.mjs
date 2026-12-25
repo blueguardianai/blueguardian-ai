@@ -61,6 +61,12 @@ for (const p of PROTOTYPES) {
 // index.html marks each spot with <!--@name-->.
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const t = ([el, en]) => `<span lang="el">${esc(el)}</span><span lang="en">${esc(en)}</span>`;
+// A long Greek word may be cut on a narrow card, with a hyphen, at the syllable that begins nearest to its middle.
+const VOWELS = 'αεηιουωάέήίόύώϊϋΐΰ', soft = html => html.replace(/[\u0370-\u03ff]{13,}/g, word => {
+  const cuts = [...word.matchAll(new RegExp(`(?<=[${VOWELS}])(?=[^${VOWELS}][${VOWELS}])`, 'g'))].map(m => m.index), far = i => Math.abs(i - word.length / 2);
+  const at = cuts.reduce((best, i) => far(i) < far(best) ? i : best, 0);
+  return at ? `${word.slice(0, at)}&shy;${word.slice(at)}` : word;
+});
 const meter = Object.fromEntries(METERS.map(([k, name, c]) => [k, { name, c }]));
 const coins = n => t(n === 1 ? ['1 νόμισμα', '1 coin'] : [`${n} νομίσματα`, `${n} coins`]);
 const fx = (effects, cost = 0) => [
@@ -81,7 +87,7 @@ const parts = {
     .map(([n, label]) => `<li><b data-pop>${n}</b>${t(label)}</li>`).join(''),
   roles: ROLES.map(r => `<li data-tilt style="--c:var(--${r.c})"><img src="app/img/role-${r.n}.jpg" width="640" height="500" loading="lazy" alt=""><b>${t(r.name)}</b><span>${t(r.why)}</span></li>`).join('\n        '),
   inds: METERS.map(([k, name, c]) => `<li style="--c:var(--${c})"><img src="app/img/ind-${k}.svg" width="24" height="24" alt="">${t(name)}</li>`).join(''),
-  deck: EVENTS.map(e => `<li><button type="button" data-tilt popovertarget="ev-${e.id}"><img src="app/img/ev-${e.id}.jpg" width="480" height="480" loading="lazy" alt="">${t(e.title)}</button>
+  deck: EVENTS.map(e => `<li><button type="button" data-tilt popovertarget="ev-${e.id}"><img src="app/img/ev-${e.id}.jpg" width="480" height="480" loading="lazy" alt="">${soft(t(e.title))}</button>
           <div popover id="ev-${e.id}" class="ev-card"><img src="app/img/ev-${e.id}.jpg" width="480" height="480" loading="lazy" alt="">
             <h3>${t(e.title)}</h3><p>${t(e.text)}</p>${Object.keys(e.hit).length ? `<p class="fx"><small>${t(['Μόλις τραβηχτεί:', 'When drawn:'])}</small>${fx(e.hit)}</p>` : ''}
             <ol>${e.options.map(o => `<li><b>${t(o.text)}</b><p class="fx">${fx(o.fx, o.cost) || t(['Καμία αλλαγή', 'No change'])}</p></li>`).join('')}</ol>
@@ -128,6 +134,7 @@ const ranked = [...latest].sort((a, b) => b.litter - a.litter);
 const yearsOf = Map.groupBy(presets, r => r.visited_at.slice(0, 4));
 const yearRows = [...yearsOf.entries()].sort().map(([y, rs]) => [y, median(rs.map(r => r.litter)), rs.length]);
 const temps = presets.map(r => r.temp).filter(x => x != null), phs = presets.map(r => r.ph).filter(x => x != null);
+const comma = x => String(x).replace('.', ','); // decimals in Greek
 const name = r => r.name ?? [r.site, r.site], area = r => r.area ?? ['', ''];
 const bars = (rows, max, cls = '', unit = '') => `<ul class="bars ${cls}">${rows.map(([label, x, note = '', c]) => `
       <li style="--v:${(x / max).toFixed(3)}${c ? `;--c:var(--${c})` : ''}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, '\u202f')}${unit}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
@@ -149,26 +156,26 @@ parts.story = `
     <section>
       <h2>${t(['Τι βρίσκουμε', 'What we find'])}</h2>
       <p>${t([`Τα 10 πιο συχνά αντικείμενα: μέσος όρος ανά 100 m στις ${withItems} καταγραφές που τα μετρούν ένα ένα.`, `The 10 most common items: average per 100 m over the ${withItems} records that count them one by one.`])}</p>
-      ${bars(topItems.map(([k, x]) => [t(names['it_' + k] ?? [k, k]), Math.round(x / withItems)]), topItems[0][1] / withItems)}
+      <div class="plot">${bars(topItems.map(([k, x]) => [t(names['it_' + k] ?? [k, k]), Math.round(x / withItems)]), topItems[0][1] / withItems)}</div>
     </section>
     <section>
       <h2>${t(['Από πού έρχονται', 'Where it comes from'])}</h2>
       <p>${t([`Κάθε είδος έχει έναν συνηθισμένο δρόμο ως την παραλία. Εδώ είναι ο μέσος όρος ${from.beaches} παραλιών: κάθε παραλία μετρά το ίδιο, όσο βρώμικη κι αν είναι. Για το υπόλοιπο ${pct(from.other, 1)} ο δρόμος δεν είναι γνωστός.`,
         `Each type has a usual way to the beach. This is the average of ${from.beaches} beaches: each counts the same, however dirty it is. For the other ${pct(from.other, 1)} the way is unknown.`])}</p>
-      ${bars(from.ways.map(s => [t(s.name), Math.round(s.share * 100), t(s.way)]), from.ways[0].share * 100, '', '%')}
+      <div class="plot">${bars(from.ways.map(s => [t(s.name), Math.round(s.share * 100), t(s.way)]), from.ways[0].share * 100, '', '%')}</div>
       <p class="ctas"><a class="btn" href="app/#ways">${t(['Τι μπορεί να τα σταματήσει', 'What can stop it'])}</a></p>
     </section>
     <section>
       <h2>${t(['Από τι είναι φτιαγμένα', 'What they are made of'])}</h2>
-      <div class="mats" role="img" aria-label="${mats.map(([k, x]) => `${(names['mat_' + k] ?? [k, k])[1]} ${pct(x, matAll)}`).join(', ')}">${mats.map(([k, x]) => `<i class="m-${k}" style="flex:${(x / matAll).toFixed(4)}"></i>`).join('')}</div>
-      <ul class="legend">${mats.filter(([, x]) => x / matAll >= 0.005).map(([k, x]) => `<li><i class="m-${k}"></i>${t(names['mat_' + k] ?? [k, k])} <b>${pct(x, matAll)}</b></li>`).join('')}</ul>
+      <div class="plot"><div class="mats" role="img" aria-label="${mats.map(([k, x]) => `${(names['mat_' + k] ?? [k, k])[1]} ${pct(x, matAll)}`).join(', ')}">${mats.map(([k, x]) => `<i class="m-${k}" style="flex:${(x / matAll).toFixed(4)}"></i>`).join('')}</div>
+      <ul class="legend">${mats.filter(([, x]) => x / matAll >= 0.005).map(([k, x]) => `<li><i class="m-${k}"></i>${t(names['mat_' + k] ?? [k, k])} <b>${pct(x, matAll)}</b></li>`).join('')}</ul></div>
       <p>${t(['Το πλαστικό δεν εξαφανίζεται: σπάει σε όλο και μικρότερα κομμάτια, τα μικροπλαστικά, που τα τρώνε τα ψάρια.', 'Plastic does not go away: it breaks into ever smaller pieces, microplastics, which fish eat.'])}</p>
     </section>
     <section>
       <h2>${t(['Οι πιο βρώμικες και οι πιο καθαρές', 'The dirtiest and the cleanest'])}</h2>
       <p>${t(['Η τελευταία μέτρηση κάθε παραλίας. Πράσινο: έως 20, το όριο της ΕΕ. Πορτοκαλί: έως 300. Κόκκινο: περισσότερα.',
         'The latest record of each beach. Green: up to 20, the EU limit. Orange: up to 300. Red: more.'])}</p>
-      <div class="two">
+      <div class="plot two">
         <div><h3>${t(['Πιο πολλά απορρίμματα', 'Most litter'])}</h3>${bars(ranked.slice(0, 5).map(beachRow), ranked[0].litter)}</div>
         <div><h3>${t(['Πιο λίγα απορρίμματα', 'Least litter'])}</h3>${bars(ranked.slice(-5).reverse().map(beachRow), Math.max(...ranked.slice(-5).map(r => r.litter)))}</div>
       </div>
@@ -177,19 +184,19 @@ parts.story = `
       <h2>${t(['Χρονιά με τη χρονιά', 'Year by year'])}</h2>
       <p>${t(['Η τυπική (διάμεση) καταγραφή κάθε χρονιάς. Κάθε χρονιά μετρήθηκαν άλλες παραλίες, οπότε δεν είναι τάση: δείχνει όμως ότι το πρόβλημα δεν έφυγε.',
         'The typical (median) record of each year. Different beaches were counted each year, so this is not a trend: it does show that the problem has not gone away.'])}</p>
-      ${bars(yearRows.map(([y, m, n]) => [y, m, t([`${n} καταγραφές`, `${n} records`])]), Math.max(...yearRows.map(r => r[1])), 'years')}
+      <div class="plot">${bars(yearRows.map(([y, m, n]) => [y, m, t([`${n} καταγραφές`, `${n} records`])]), Math.max(...yearRows.map(r => r[1])), 'years')}</div>
     </section>
-    <section>
+    <section class="words">
       <h2>${t(['Η θάλασσα', 'The sea'])}</h2>
-      <p>${t([`Τις μέρες των καταγραφών η θάλασσα είχε από ${Math.min(...temps).toFixed(1)} έως ${Math.max(...temps).toFixed(1)} °C και pH γύρω στο ${median(phs.map(x => x * 100)) / 100}. Η θάλασσα απορροφά διοξείδιο του άνθρακα από τον αέρα και το pH της πέφτει σιγά σιγά: η οξίνιση των ωκεανών.`,
+      <p>${t([`Τις μέρες των καταγραφών η θάλασσα είχε από ${comma(Math.min(...temps).toFixed(1))} έως ${comma(Math.max(...temps).toFixed(1))} °C και pH γύρω στο ${comma(median(phs.map(x => x * 100)) / 100)}. Η θάλασσα απορροφά διοξείδιο του άνθρακα από τον αέρα και το pH της πέφτει σιγά σιγά: η οξίνιση των ωκεανών.`,
         `On the days of the records the sea was ${Math.min(...temps).toFixed(1)} to ${Math.max(...temps).toFixed(1)} °C, with a pH of about ${median(phs.map(x => x * 100)) / 100}. The sea absorbs carbon dioxide from the air and its pH slowly falls: ocean acidification.`])}</p>
     </section>
-    <section>
+    <section class="words">
       <h2>${t(['Η δική σας παραλία', 'Your own beach'])}</h2>
       <p>${t(['Μετρήστε 100 m της παραλίας σας ανά είδος, με την εφαρμογή, και δείτε πώς συγκρίνεται με αυτές τις παραλίες.', 'Count 100 m of your own beach by type, with the app, and see how it compares with these beaches.'])}</p>
       <p class="ctas"><a class="btn primary" href="app/#community">${t(['Ο κοινός χάρτης', 'The common map'])}</a> <a class="btn" href="teachers.html">${t(['Για εκπαιδευτικούς', 'For teachers'])}</a></p>
     </section>
-    <section>
+    <section class="words">
       <h2>${t(['Πηγές και μέθοδος', 'Sources and method'])}</h2>
       <ul>
         <li>${t(['Απορρίμματα', 'Litter'])}: <a class="link" href="https://emodnet.ec.europa.eu/geonetwork/srv/api/records/7789d2d1-5076-47ab-bf23-c37661a37468">EMODnet Chemistry, Beach litter Mediterranean 2024</a> ${t(['(παρακολούθηση της ΕΕ και εθελοντικοί καθαρισμοί) και', '(EU monitoring and volunteer clean-ups) and'])} <a class="link" href="https://mio-ecsde.org/wp-content/uploads/2019/03/ML-on-Med-beaches_Report_final-2.pdf">MIO-ECSDE & HELMEPA (2019)</a>.</li>
@@ -239,6 +246,13 @@ const poster = path.join(out, 'poster.html');
 fs.writeFileSync(poster, fs.readFileSync(poster, 'utf8').replace('<!--@qr-->',
   `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="QR: blueguardianai.gr"><path fill="oklch(0.24 0.03 255)" d="${cells}"/></svg>`));
 
+// A number and its unit stay on one line: "100 m" gets a space at which a line cannot end. Only in the texts: in the 3D
+// code "vec3 m" is something else.
+for (const f of ['index.html', 'data.html', 'teachers.html', 'privacy.html', 'app/i18n.js', 'app/quiz.js', 'app/ideas-data.js']) {
+  const file = path.join(out, f);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/([\d}]) (m|km|cm|MB|°C|μέτρα|metres)(?!\w)/g, '$1\u00a0$2'));
+}
+
 // English address /en/: the same page with English first and English titles, so search engines and
 // link previews show it in English. Every local link is made absolute, as on the not-found page.
 const must = (s, re, to) => {
@@ -246,7 +260,7 @@ const must = (s, re, to) => {
   return s.replace(re, to);
 };
 const enText = 'From knowledge to action for cleaner seas. A student ecosystem of the 3rd Junior High School of Argyroupoli.';
-const enAlt = 'BlueGuardian AI: students, a beach and the app that recognizes litter';
+const enAlt = 'BlueGuardian AI: a sea turtle and seven steps, from Observe to Inspire. 3rd Junior High School of Argyroupoli';
 let en = must(fs.readFileSync(home, 'utf8'), /<html lang="el">/, '<html lang="en">');
 en = must(en, /(<link rel="canonical" href=")[^"]*"/, '$1https://blueguardianai.gr/en/"');
 for (const [k, v] of Object.entries({

@@ -270,11 +270,13 @@ async function shrunk(blob, size, quality) {
 // ---------- tabs ----------
 
 const pages = { dashboard: renderDashboard, observations: renderObservations, ai: renderAi, compare: renderCompare, twin: renderTwin, ideas: renderIdeas, community: renderCommunity, data: renderData };
-let current = 'dashboard';
+let current = 'dashboard', next = current; // `next`: already on its way
 const TABS = [...document.querySelectorAll('.tab[data-tab]')];
 let waiting = null; // { on, then }: what comes once somebody leaves the page `on`
 function show(tab) {
-  const tabs = TABS.map(b => b.dataset.tab);
+  if (tab === next && tab !== current) return; // a double click
+  const again = tab === current && tab === next, tabs = TABS.map(b => b.dataset.tab);
+  next = tab;
   document.documentElement.dataset.dir = tabs.indexOf(tab) < tabs.indexOf(current) ? 'up' : 'down'; // directional slide (style.css)
   const swap = () => {
     document.querySelectorAll('.tab, .page').forEach(x => x.classList.remove('active', 'entering'));
@@ -290,7 +292,8 @@ function show(tab) {
     render();
     if (waiting && waiting.on !== tab) { setTimeout(waiting.then, 400); waiting = null; }
   };
-  if (document.startViewTransition && !document.hidden) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
+  // The open page once more goes to its top without a transition: from a long page to itself, Safari would show nothing afterwards.
+  if (!again && document.startViewTransition && !document.hidden) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
   else swap();
 }
 TABS.forEach(b => b.onclick = () => show(b.dataset.tab));
@@ -500,7 +503,7 @@ function renderIntro(dlg) {
   const cls = CLASSES.map(c => ({ ...c, p: p[c.id] ?? 1 })).sort((a, b) => b.p - a.p);
   const slides = [
     { c: 'blue', title: t('welcomeTitle'), text: t('introText'),
-      art: `<img class="art-bg" src="img/game-banner.jpg" alt="">
+      art: `<img class="art-beach" src="img/beach.webp" alt=""><img class="art-beach" src="img/beach-litter.webp" alt="">
         <span class="m-brand"><img src="../build/favicon.png" alt=""><span><b>BlueGuardian AI</b><small>${t('tagline')}</small></span></span>` },
     { c: 'blue', title: t('stepVisit'), text: t('stepVisitText'),
       art: `<div class="mock m-visit"><img src="img/ev-cleanup.jpg" alt="">
@@ -536,6 +539,8 @@ function renderIntro(dlg) {
       <span class="intro-dots">${slides.map((_, i) => `<button aria-label="${i + 1} / ${slides.length}"></button>`).join('')}</span>
       <button class="btn primary" id="intro-next">${t('introNext')}${icon('arrow')}</button>
     </footer></div>`;
+  const beach = [...dlg.querySelectorAll('.art-beach')]; // both pictures at once, and only then it is swept (style.css)
+  Promise.allSettled(beach.map(img => img.decode())).then(() => beach[0].parentNode.classList.add('ready'));
   const track = $('#intro-track'), all = [...track.children], dots = [...dlg.querySelectorAll('.intro-dots button')];
   const at = () => Math.round(Math.abs(track.scrollLeft) / (track.clientWidth || 1)); // 0 wide until the dialog opens
   const go = i => track.scrollTo({ left: Math.max(0, Math.min(i, all.length - 1)) * track.clientWidth, behavior: 'smooth' });
@@ -1064,10 +1069,10 @@ function renderObservations() {
   $('#obs-list').innerHTML = list.length ? list.slice(0, pageSize.visits).map(o => {
     const share = classShare([o]);
     return `
-      <div class="obs card" data-id="${esc(o.id)}" tabindex="0" role="button">
+      <div class="obs card" data-id="${esc(o.id)}">
         ${thumbs(o)}
         <div class="grow">
-          <h2>${esc(o.site)} <span class="stage ${o.stage}">${stage(o.stage)}</span>${o.demo ? `<span class="example">${t('example')}</span>` : ''}</h2>
+          <h2><button type="button" class="obs-open">${esc(o.site)}</button> <span class="stage ${o.stage}">${stage(o.stage)}</span>${o.demo ? `<span class="example">${t('example')}</span>` : ''}</h2>
           <p>${fmtDate(o.date)} · ${t('nPhotos', { n: o.photos.length })}</p>
           <p class="metrics">
             ${metrics(o)}
@@ -1083,11 +1088,9 @@ function renderObservations() {
   moreButton($('#obs-list'), 'visits', list.length);
   $('#empty-new')?.addEventListener('click', () => openObs(null));
   const byId = id => db.observations.find(o => o.id === id);
-  document.querySelectorAll('#obs-list .obs').forEach(el => {
-    el.onclick = () => openObs(byId(el.dataset.id));
-    el.onkeydown = e => { if (e.key === 'Enter' && e.target === el) el.click(); };
-  });
-  // The buttons sit inside the clickable card: stop the click from also opening the editor.
+  // The mouse may press anywhere on the card; its name is a button, for the keyboard and for a screen reader.
+  document.querySelectorAll('#obs-list .obs').forEach(el => { el.onclick = () => openObs(byId(el.dataset.id)); });
+  // The other buttons sit inside the clickable card: stop the click from also opening the editor.
   document.querySelectorAll('[data-share]').forEach(b => b.onclick = e => { e.stopPropagation(); openShare(byId(b.dataset.share)); });
   document.querySelectorAll('[data-unshare]').forEach(b => b.onclick = e => { e.stopPropagation(); unshare(byId(b.dataset.unshare)); });
 }
@@ -1908,8 +1911,7 @@ async function renderCommunity() {
   slider.max = comYears.length;
   slider.value = comYears.length; // the last stop is "all years": each beach's latest record
   $('#com-years').hidden = comYears.length < 2;
-  drawPins();
-  fitNew(comMap, comBeaches.filter(b => b.lat != null).map(b => [b.lat, b.lon]));
+  mapFound();
 
   list.innerHTML = (schoolVisits.length ? '' : `<p class="callout" style="--c:var(--c-blue)"><span class="badge">i</span><span>${t('comPresetHint')}</span></p>`) +
     '<div class="beach-grid" id="com-grid"></div>' +
@@ -1936,7 +1938,7 @@ function drawPins() {
   comMap.pins.clearLayers();
   comPins.clear();
   let shown = 0;
-  for (const b of comBeaches.filter(b => b.lat != null).sort((x, y) => (y.latest?.litter ?? 0) - (x.latest?.litter ?? 0))) { // the small pins last, on top
+  for (const b of comFound().filter(b => b.lat != null).sort((x, y) => (y.latest?.litter ?? 0) - (x.latest?.litter ?? 0))) { // the small pins last, on top
     const of = year ? b.visits.filter(v => v.litter != null && +v.visited_at.slice(0, 4) === year) : null;
     if (of && !of.length) continue;
     const litter = of ? Math.round(of.reduce((s, v) => s + v.litter, 0) / of.length) : b.latest?.litter;
@@ -2009,10 +2011,18 @@ function beachCard(b) {
   </button>`;
 }
 
+// What the search has found, for the list and for the map.
+function comFound() {
+  const q = fold($('#com-search').value.trim());
+  return comBeaches.filter(b => !q || b.text.includes(q));
+}
+function mapFound() {
+  drawPins();
+  fitNew(comMap, comFound().filter(b => b.lat != null).map(b => [b.lat, b.lon]));
+}
 function renderBeachList() {
   const grid = $('#com-grid');
   if (!grid) return;
-  const q = fold($('#com-search').value.trim());
   const last = b => b.latest?.litter;
   const order = {
     litter: (a, b) => (last(b) ?? -1) - (last(a) ?? -1),
@@ -2020,12 +2030,31 @@ function renderBeachList() {
     recent: (a, b) => b.visits[0].visited_at.localeCompare(a.visits[0].visited_at),
     name: (a, b) => a.name.localeCompare(b.name, LOCALE),
   }[$('#com-sort').value];
-  const shown = comBeaches.filter(b => !q || b.text.includes(q)).sort(order);
+  const shown = comFound().sort(order);
   grid.innerHTML = shown.length ? shown.slice(0, pageSize.beaches).map(beachCard).join('') : `<p class="hint">${t('noMatch')}</p>`;
   moreButton(grid, 'beaches', shown.length, renderBeachList);
 }
-$('#com-search').oninput = $('#com-sort').onchange = () => { pageSize.beaches = PER_PAGE.beaches; renderBeachList(); };
+let searching;
+$('#com-search').oninput = $('#com-sort').onchange = e => {
+  pageSize.beaches = PER_PAGE.beaches;
+  renderBeachList();
+  if (e.target.id !== 'com-search' || !comMap) return;
+  clearTimeout(searching);
+  searching = setTimeout(mapFound, 350); // the map goes there once the typing pauses
+};
 $('#com-list').addEventListener('click', e => { const c = e.target.closest('.beach-card'); if (c) openBeach(c.dataset.site); });
+// On a big screen the map stays beside the list (style.css). It names the beach that the mouse, or the keyboard, is at.
+let named;
+function nameOnMap(card) {
+  const site = card?.dataset.site;
+  if (site === named) return;
+  comPins.get(named)?.closeTooltip();
+  comPins.get(named = site)?.openTooltip();
+}
+$('#com-list').addEventListener('pointerover', e => { if (e.pointerType === 'mouse') nameOnMap(e.target.closest('.beach-card')); });
+$('#com-list').addEventListener('pointerleave', () => nameOnMap());
+$('#com-list').addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) nameOnMap(e.target.closest('.beach-card')); });
+$('#com-list').addEventListener('focusout', () => nameOnMap());
 
 // The beach sheet: latest number against the EU limit, history, materials, top items, sea values, school visits.
 const beachDlg = $('#beach');
@@ -2096,6 +2125,11 @@ function openBeach(site) {
   const fly = body.querySelector('[data-fly]');
   if (fly) fly.onclick = () => {
     beachDlg.close();
+    if (!comPins.has(b.site)) { // nothing was counted there in the year of the slider
+      stopYears();
+      $('#years').value = comYears.length;
+      drawPins();
+    }
     $('#com-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
     comMap.flyTo([b.lat, b.lon], Math.max(comMap.getZoom(), 12), { duration: 0.8 });
     comMap.once('moveend', () => comPins.get(b.site)?.openTooltip());

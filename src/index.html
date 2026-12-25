@@ -139,9 +139,11 @@
       </div>
       <div id="guide" class="card guide" hidden></div>
       <div class="tiles" id="tiles"></div>
-      <div id="insights" class="card insights" hidden></div>
       <div class="grid2">
-        <div class="card fills"><h2 data-t="map"></h2><div id="map" class="map"></div></div>
+        <div class="stack">
+          <div id="insights" class="card insights" hidden></div>
+          <div class="card fills"><h2 data-t="map"></h2><div id="map" class="map"></div></div>
+        </div>
         <div class="card">
           <h2><span data-t="monitoring"></span> <select id="dash-site" data-t-aria-label="fBeach"></select></h2>
           <div id="charts">
@@ -167,16 +169,18 @@
     <section id="ai" class="page">
       <header class="head"><div><h1>BlueVision AI</h1><p class="hint" data-t="aiHint"></p></div>
         <button type="button" class="btn primary big" id="live-open"><svg class="i"><use href="#i-camera"/></svg><span data-t="liveOpen"></span></button></header>
-      <div class="card quick" id="quick">
-        <div>
-          <h2 data-t="quickTitle"></h2>
-          <p class="hint" data-t="quickHint"></p>
-          <button type="button" class="drop" id="quick-drop"><svg class="i"><use href="#i-scan"/></svg><span class="mouse" data-t="quickDrop"></span><span class="touch" data-t="quickTap"></span></button>
-          <input type="file" id="quick-file" accept="image/*" hidden>
+      <div class="ai-top">
+        <div class="card quick" id="quick">
+          <div>
+            <h2 data-t="quickTitle"></h2>
+            <p class="hint" data-t="quickHint"></p>
+            <button type="button" class="drop" id="quick-drop"><svg class="i"><use href="#i-scan"/></svg><span class="mouse" data-t="quickDrop"></span><span class="touch" data-t="quickTap"></span></button>
+            <input type="file" id="quick-file" accept="image/*" hidden>
+          </div>
+          <div id="quick-result" aria-live="polite"></div>
         </div>
-        <div id="quick-result" aria-live="polite"></div>
+        <div class="tiles" id="ai-tiles"></div>
       </div>
-      <div class="tiles" id="ai-tiles"></div>
       <details class="card how" id="ai-how"><summary><h2 data-t="howTitle"></h2></summary><div></div></details>
       <div class="seg" id="ai-filter">
         <button class="active" data-filter="todo"><span data-t="fTodo"></span> <small></small></button>

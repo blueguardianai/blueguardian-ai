@@ -23,6 +23,7 @@ const { translate } = browser(), one = (css, how = translate) => how(` a { ${css
 // The real ones
 const plain = css => css.replace(/\/\*[^]*?\*\//g, ''), count = (css, c) => css.split(c).length;
 for (const [file, css] of [['src/style.css', read('src/style.css')], ['site/site.css', read('site/site.css')], ['site/poster.html', read('site/poster.html').match(/<style>([^]*?)<\/style>/)[1]]]) {
+  assert.doesNotMatch(plain(css), /@supports[^{]*:has\(/, `${file}: :has() needs no @supports, older.js brings it`);
   const out = translate(css, 'https://x.gr/app/');
   for (const what of [/oklch\([^)]*\)/, /color-mix\([^;]*/, /light-dark\([^;]*/, /\bin okl[^;]*/, /:has\([^{]*/, /@container[^{]*/, /\dcq\w+/, /\d[sld]vh/, /:popover-open/, /overflow(?:-x)?: clip/, /undefined|NaN/])
     assert.equal(out.match(what)?.[0], undefined, `${file}: an older browser does not know this`);
@@ -52,6 +53,8 @@ assert.doesNotMatch(translate(':root { --a: light-dark(oklch(1 0 0), oklch(0 0 0
 // Boxes and menus
 assert.match(translate('.b:has(> i, .x) .c { top: 0; }', ''), / \.b\.has-\d+ \.c \{ top: 0; \}/);
 assert.equal(one('width: max(100cqw, 150cqh)'), 'width: max(100vw, 150vh)');
+assert.match(translate('@container (max-width: 480px) { a { top: 0; } }\n@container (min-height: 350px) or ((min-height: 285px) and (max-width: 330px)) { b { top: 0; } }', ''), /@media \(max-width: 520px\) \{ a [^]*@media not all \{ b/);
+assert.match(translate('@keyframes a { to { mask-position: 0 0; } }', ''), /-webkit-mask-position: 0 0; mask-position: 0 0/);
 assert.match(translate('@font-face { src: url(fonts/a.woff2); } a { background: url("data:image/svg+xml,x"); } b { background: url("img/a.webp") 0 / 2px; }', 'https://x.gr/'), /url\(https:\/\/x\.gr\/fonts\/a\.woff2\).*url\("data:.*url\("https:\/\/x\.gr\/img\/a\.webp"\) 0/s);
 
 // A browser that only does not know light-dark() keeps everything else as it is

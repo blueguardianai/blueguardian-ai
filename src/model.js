@@ -234,8 +234,14 @@ export const turnHtml = (p, more = '') => `<figure class="turn" style="--c:var(-
 let turnNo = 0;
 export async function showModel(box, id, say) {
   const mine = ++turnNo;
-  if (view === undefined) {
-    try { view = start(); } catch { view = null; } // a graphics card that cannot do it
+  for (let i = 0; view === undefined; i++) {
+    let made = null;
+    try { made = start(); } catch {}
+    if (!made && i < 2) { // a graphics card that cannot do it, or is only busy: it is asked three times
+      await new Promise(done => setTimeout(done, 1000 * 3 ** i));
+      continue;
+    }
+    view = made;
     view?.canvas.addEventListener('webglcontextlost', e => { // a phone took the memory back: the photo, and a new picture next time
       e.target.parentElement?.classList.remove('ready');
       e.target.remove();

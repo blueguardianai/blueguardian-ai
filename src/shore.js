@@ -399,11 +399,11 @@ export function shore(look) {
       if (eyeAt) draw(kept); // or it would be empty until the next picture
       return out;
     },
-    // The beach at one of the visits as a picture that a printer can take: as at first, or as it is seen now.
+    // The beach at one of the visits as a picture that a printer can take: as at first, from somewhere else ({ tilt }), or as it is seen now.
     photo(i, width, height, rest = true) {
       const kept = [now, view.turn, view.tilt, view.zoom, canvas.width, canvas.height];
       this.to(i, false);
-      if (rest) Object.assign(view, REST);
+      if (rest) Object.assign(view, REST, rest);
       Object.assign(canvas, { width, height });
       draw([width, height]);
       const out = Object.assign(document.createElement('canvas'), { width, height });

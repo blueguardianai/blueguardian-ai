@@ -79,7 +79,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
           <figcaption>${s.name}<b>${s.litter}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
     ways && { stay: 16, html: `<section class="ps ps-ways"><div class="ps-head">${head(app.esc(ways.name), t('prWays'))}<p class="ps-lead">${t('prWaysText')}</p></div>${waysHtml(ways.from, ways.greece)}
         <p class="ps-source">${t('wayNote')}</p></section>`,
-      soon: litter, print: litter, enter: el => el.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => { first = PROTOTYPES.findIndex(p => p.id === b.dataset.model); go(at + 1); }; }) },
+      soon: litter, print: litter, enter: el => el.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => { first = PROTOTYPES.findIndex(p => p.id === b.dataset.model) - round; go(at + 1); }; }) },
     { stay: 17, html: `<section class="ps ps-two ps-lab"><div class="ps-model">${modelHtml(first)}</div>
         <div>${head('3D Innovation Lab', t('prLab', { n: PROTOTYPES.length }))}<div class="ps-models">${PROTOTYPES.map((p, i) => `<button type="button" data-model="${i}" style="--i:${i}" aria-label="${L(p.name)}"><img src="img/lab-${p.id}.jpg" alt=""></button>`).join('')}</div>
         <p>${t('prGame')}</p></div></section>`,

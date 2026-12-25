@@ -118,8 +118,9 @@ const T = { // what the captions say: [Greek, English]
   share: [['Το αποτέλεσμα', 'μια εικόνα έτοιμη για κοινοποίηση'], ['The result', 'a picture, ready to be shared']],
   twin: [['Ψηφιακό Δίδυμο', 'η παραλία σε μικρογραφία, από όσα μετρήσατε'], ['Digital Twin', 'the beach in miniature, from what you counted']],
   clean: [['Μετά τη δράση', '46 απορρίμματα έγιναν 7'], ['After the clean-up', '46 pieces of litter became 7']],
-  lab: [['3D Innovation Lab', '12 πρωτότυπα για 3D εκτυπωτή'], ['3D Innovation Lab', '12 prototypes for a 3D printer']],
-  print: [['Μοντέλα 3D', 'δείτε τα να τυπώνονται, στρώση στρώση'], ['3D models', 'watch them being printed, layer by layer']],
+  space: [['Από το διάστημα', 'η ίδια ακτή το 2017 και το 2026, από το Copernicus'], ['From space', 'the same coast in 2017 and in 2026, from Copernicus']],
+  lab: [['3D Innovation Lab', 'από πού έρχονται τα απορρίμματα, και τι τα σταματά'], ['3D Innovation Lab', 'where the litter comes from, and what stops it']],
+  print: [['12 πρωτότυπα σε 3D', 'δείτε τα να τυπώνονται, στρώση στρώση'], ['12 prototypes in 3D', 'watch them being printed, layer by layer']],
   table: [['Στο τραπέζι σας', 'σκανάρετε, και το κινητό το βάζει μπροστά σας'], ['On your table', 'scan it, and your phone puts it in front of you']],
   game: [['Save Symphonia Bay', 'παιχνίδι στρατηγικής για την τάξη'], ['Save Symphonia Bay', 'a strategy game for the classroom']],
   map: [['Κοινότητα', '65 ελληνικές παραλίες, οι 63 πάνω από το όριο'], ['Community', '65 Greek beaches, 63 of them over the limit']],
@@ -321,27 +322,41 @@ async function film(chrome, lang) {
       await wait(300);
       await click('[data-visit="2"]', 600);
       await zoom('.twin-card', 1.2, 900);
-      await wait(2300);
+      await wait(1800);
       caption('clean');
       await click('[data-visit="4"]', 500);
-      await wait(3200); // it flies into the bin
-      await drag('.twin-view canvas', .3, .62, { x: 330, y: -45 });
+      await wait(2900); // it flies into the bin
+      await drag('.twin-view canvas', .42, .62, { x: -150, y: -30 });
+      await wait(300);
+    },
+    async space() {
+      caption('space');
+      js(`stage.zoom('.twin-card', 1.2, 600)`);
+      await wait(200);
+      await click('.twin-up', 600);
+      await until('the photos from space', `$('.twin-view.up') && !$('.twin-view.flying')`);
+      await wait(300);
+      await drag('.twin-view .space', .62, .5, { x: 250, y: 0 }); // 2017
       await wait(500);
+      await drag('.twin-view .space', .94, .5, { x: -665, y: 0 }); // 2026
+      await wait(700);
       await zoom(null, 1, 500);
     },
     async lab() {
       caption('lab');
       await tab('ideas');
-      await wait(500);
-      await scroll('main', '[data-model=turtle-guard]', 1300);
+      await wait(300);
+      await scroll('main', '.ways-list > li:nth-child(2)', 1100);
+      await zoom('.ways-list > li:nth-child(2)', 1.14, 700);
+      await wait(2300);
       await app(`void Object.defineProperty(app, 'devicePixelRatio', { value: 2 })`);
-      await click('[data-model=turtle-guard]', 500, .5, .5);
+      await click('.ways [data-model=river-gate]', 600, .5, .5);
       await until('the 3D model', `$('#model .turn.ready canvas')`);
       caption('print');
       await zoom('#model .turn', 1.5, 1000);
-      await wait(4300);
+      await wait(3300);
       await drag('#model canvas', .22, .55, { x: 460, y: 50 });
-      await wait(700);
+      await wait(400);
       caption('table');
       js('stage.hide()');
       await zoom('#model .on-table', 2.1, 1000); // so near that a phone can scan it from the film
@@ -381,7 +396,7 @@ async function film(chrome, lang) {
       await click('#present-open', 600);
       js('stage.hide()');
       await wait(1500);
-      for (const [n, ms] of [[1, 2700], [4, 4000], [3, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
+      for (const [n, ms] of [[1, 2400], [4, 3300], [4, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
     },
     async end() {
       caption();

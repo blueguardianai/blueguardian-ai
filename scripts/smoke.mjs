@@ -4,7 +4,7 @@
 // (Chrome plays a moving test picture as the camera), a slide of the presentation is broken, on the screen or as a PDF, or
 // the card for installing the app is. Then it tries to lose a student's work: Esc in a half-filled form, a closed photo
 // picker, a reload, two open tabs, a full disk, a broken photo in a backup. Last, it switches the server off: the app and
-// the AI must still work. In between, every page is tried at ten widths: nothing may stick out. And in a browser that
+// the AI must still work. In between, every page is tried at twelve widths: nothing may stick out. And in a browser that
 // says it is an older one: it gets the same colours, through older.js.
 // Run after `npm run build:web`: npm run check
 import fs from 'node:fs';
@@ -13,6 +13,7 @@ import { exif } from '../test/exif-photo.mjs';
 
 const { origin: ORIGIN, server, openTab: newTab, stop } = await start({ port: 8799, debug: 9339, flags: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const failures = [];
+const LIMIT = 180; // seconds for one step: whatever waits longer has failed, and says so
 async function openTab(label, width) {
   const tab = await newTab({ width, mobile: width < 600, on: (method, { exceptionDetails: d, entry }) => {
     if (method === 'Log.entryAdded' && entry.source === 'security' && entry.level === 'error') failures.push(`${label}: ${entry.text}`); // its own Content-Security-Policy stops something
@@ -21,9 +22,13 @@ async function openTab(label, width) {
     if (!url || url.startsWith(ORIGIN)) failures.push(`${label}: ${d.exception?.description ?? d.text}`); // not third-party scripts
   } });
   await tab.send('Log.enable');
-  const js = expression => tab.js(expression).catch(e => { failures.push(`${label}: ${e.message}, at ${expression.slice(0, 100)}`); });
+  const ask = expression => {
+    let late;
+    return Promise.race([tab.js(expression), new Promise((_, no) => { late = setTimeout(() => no(new Error(`no answer in ${LIMIT} seconds`)), LIMIT * 1000); })]).finally(() => clearTimeout(late));
+  };
+  const js = expression => ask(expression).catch(e => { failures.push(`${label}: ${e.message}, at ${expression.slice(0, 100)}`); });
   const expect = async (what, expression) => { // false is a failure; so is a text, which says more about it
-    const v = await tab.js(expression).catch(e => e.message);
+    const v = await ask(expression).catch(e => e.message);
     if (!v || typeof v === 'string') failures.push(`${label}: ${what}${v ? ` (${v})` : ''}`);
   };
   return { ...tab, js, expect };
@@ -34,7 +39,7 @@ const press = async (tab, key, code) => { for (const type of ['keyDown', 'keyUp'
 // A click on this link does what links do: nothing on its way up cancels it.
 const works = link => `(() => { let off; addEventListener('click', e => { off = e.defaultPrevented; e.preventDefault(); }, { once: true }); document.querySelector('${link}').click(); return off === false; })()`;
 // Waits up to 30 seconds for something to become true.
-const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { if (${condition}) return done(true); await new Promise(r => setTimeout(r, 200)); } done(false); })`;
+const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { try { if (${condition}) return done(true); } catch { /* what it asks about is not there yet */ } await new Promise(r => setTimeout(r, 200)); } done(false); })`;
 
 async function check(page, width, steps) {
   const { send, js, expect, close } = await openTab(`${page} @${width}px`, width);
@@ -49,7 +54,7 @@ async function check(page, width, steps) {
   close();
 }
 
-// From the smallest phone to a wide screen: on no page may anything stick out at the side, or a button's words not fit in it.
+// From the smallest phone to a projector: on no page may anything stick out at the side, or a button's words not fit in it.
 // In the browser's own scrolling boxes (wide tables, the map) that is fine. The example beach is there from the checks before.
 const sticksOut = `(() => {
   const main = document.querySelector('.page.active') ?? document.body, right = Math.min(innerWidth, (document.querySelector('main') ?? main).getBoundingClientRect().right), wrong = [];
@@ -101,7 +106,7 @@ async function checkWidths() {
     if (page === '/app/') await js("document.head.append(Object.assign(document.createElement('style'), { textContent: ':is(.photo .x, .why-btn, .clear, .link)::after { display: none }' }))");
     for (const tab of page === '/app/' ? await js("[...document.querySelectorAll('.tab[data-tab]')].map(b => b.dataset.tab)") : ['']) {
       if (tab) await js(`document.querySelector('.tab[data-tab=${tab}]').click(); new Promise(r => setTimeout(r, 500)).then(() => document.querySelectorAll('.page.active details').forEach(d => d.open = true))`);
-      for (const width of [320, 360, 414, 600, 768, 820, 900, 1024, 1180, 1366]) {
+      for (const width of [320, 360, 414, 600, 768, 820, 900, 1024, 1180, 1366, 1600, 1920]) {
         await screen(send, width);
         const wrong = await js(sticksOut), over = await js(inTheWay);
         if (wrong) failures.push(`${page}${tab} (${lang}) @${width}px: something does not fit (${wrong})`);
@@ -219,9 +224,9 @@ async function checkSaving() {
   await two.expect('a visit was lost with two tabs open or a quick reload', `${saved}.then(s => s.includes('Check One') && s.includes('Check Two'))`);
   await one.expect('the first tab does not show what the second one saved', "(document.querySelector('.tab[data-tab=observations]').click(), new Promise(r => setTimeout(() => r(document.querySelector('#obs-list').textContent.includes('Check Two')), 800)))");
   await one.send('Page.bringToFront');
-  await one.js("document.querySelector('#obs-list .obs').focus()");
+  await one.js("document.querySelector('#obs-list .obs-open').focus()");
   await press(one, 'Tab', 9);
-  await one.expect('the Tab key does not get past a visit', "document.activeElement !== document.querySelector('#obs-list .obs')");
+  await one.expect('the Tab key does not get past a visit', "document.activeElement !== document.querySelector('#obs-list .obs-open')");
 
   // A visit that is saved before the AI has read its photo, and a backup in which one of two photos is broken. The photo
   // knows its day and its spot: they fill the form, and the next time the beach's name too.
@@ -833,6 +838,14 @@ const app = [
     }
     return wrong.join(', ') || true;
   })()`, 0],
+  ['the button of the open page does not go to its top at once', `(() => { // with a transition Safari would show an empty page afterwards
+    const main = document.querySelector('main'); let changes = 0;
+    document.startViewTransition = change => { changes++; change(); return { ready: Promise.resolve() }; };
+    main.scrollTop = 200;
+    document.querySelector('.tab.active').click();
+    delete document.startViewTransition;
+    return changes === 0 && main.scrollTop === 0;
+  })()`, 0],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
   ['the community list is empty', "document.querySelectorAll('#com-list .beach-card').length > 0", 0],
   [null, "document.querySelector('#com-list .beach-card').click()", 800],
@@ -864,15 +877,34 @@ const app = [
     ['the other language does not come back to the same page', "!window.before && document.querySelector('.page.active').id === 'compare'", 0],
   ]),
 ];
+// The welcome window: its words end where its buttons begin, and the beach in its first picture is clean in the end.
+const welcome = [
+  ['the welcome window has an empty strip, or more in it than it shows', `(() => {
+    const page = document.querySelector('.slide.on'), free = page.getBoundingClientRect().bottom - page.lastElementChild.getBoundingClientRect().bottom;
+    return page.scrollHeight <= page.clientHeight && free < 10 || free + ' px';
+  })()`, 0],
+  ['the beach of the welcome window does not get clean', until("[...document.querySelectorAll('.art-beach')].every(img => img.naturalWidth) && getComputedStyle(document.querySelector('.ready > .art-beach + .art-beach')).opacity === '0'"), 0],
+];
 await check('/app/#present', 1440, [ // from the website, on a first visit
   ['the link to the presentation does not open it', until("document.querySelector('#present').open && !document.querySelector('#welcome').open"), 0],
   [null, "document.querySelector('#present').close()", 600],
   ['no welcome after the presentation', "document.querySelector('#welcome').open", 0],
+  ...welcome,
 ]);
 await check('/app/#twin', 390, [ // a page: the welcome waits until they go to another one
   ['the link to the digital twin does not show it', until("document.querySelector('.twin-facts .card') && !document.querySelector('dialog[open]')"), 0],
   [null, "document.querySelector('.tab[data-tab=dashboard]').click()", 1500],
   ['no welcome after the digital twin', "document.querySelector('#welcome').open", 0],
+  ...welcome,
+]);
+await check('/app/#twin', 1180, [ // a graphics card that says no at first: the beach is drawn flat, and in 3D as soon as it answers
+  [null, async ({ send }) => {
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let no = 2; const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === 'webgl2' && no-- > 0 ? null : get.call(this, kind, ...more); }; }` });
+    await send('Page.reload');
+    await sleep(1500);
+  }],
+  ['a beach that was drawn flat at first does not come back in 3D', until("document.querySelector('#twin .twin-view canvas')"), 0],
 ]);
 await check('/app/#space', 1440, [
   ['the link to the view from space does not show it', until("document.querySelector('.twin-view.up .space img')?.naturalWidth && !document.querySelector('dialog[open]')"), 0],
@@ -894,6 +926,18 @@ await check('/app/#space', 1440, [
 ]);
 await check('/app/', 1440, app);
 await check('/app/', 390, app);
+await check('/app/#community', 1920, [ // on a projector: the map beside its list, both on the first screen, and the search moves both
+  ['the map is not beside its list', until(`(() => {
+    const [map, card] = ['#com-map', '.beach-card'].map(s => document.querySelector(s)?.getBoundingClientRect());
+    return card && map.right < card.left && Math.max(map.bottom, card.bottom) < innerHeight;
+  })()`), 0],
+  ['the map does not show what the search has found', `(async () => {
+    const search = document.querySelector('#com-search'), many = what => document.querySelectorAll(what).length;
+    const type = async text => { search.value = text; search.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 800)); return many('#com-map .pin'); };
+    const few = await type('Χίος'), cards = many('.beach-card');
+    return few > 1 && few === cards && await type('') > few * 5;
+  })()`, 0],
+]);
 await check('/app/#live', 390, [
   ['the link to the live camera does not open it', until("document.querySelector('#live').open"), 0],
   [null, "document.querySelector('#live').close()", 300],

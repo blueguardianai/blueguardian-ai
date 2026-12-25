@@ -47,17 +47,18 @@ function flat(look) {
 
 // ---------- the beach with its time line ----------
 
-let pic = null; // one picture for the whole app: a browser allows only a few
+let pic = null, asked = 0; // one picture for the whole app: a browser allows only a few
 let on = null; // where it is now
 const look = (where, spots) => on?.look(where, spots);
-function picture() {
-  if (pic) return pic;
-  try { pic = shore(look); } catch {} // a graphics card that cannot do it
-  pic?.canvas.addEventListener('webglcontextlost', () => { // a phone took the memory back: a new picture
-    pic = null;
-    if (on) twinIn(on.box, on.beach, { ...on.options, from: undefined });
-  });
-  return pic ??= flat(look);
+const picture = () => pic ??= solid() ?? flat(look);
+const anew = made => { pic = made; if (on) twinIn(on.box, on.beach, { ...on.options, from: undefined }); };
+// The beach in 3D, or null. Then the graphics card cannot do it, or it is only busy: it is asked three more times.
+function solid() {
+  let made = null;
+  try { made = shore(look); } catch {}
+  made?.canvas.addEventListener('webglcontextlost', () => anew(null)); // a phone took the memory back: a new picture
+  if (!made && asked < 3) setTimeout(() => { const next = solid(); if (next) anew(next); }, 1000 * 3 ** asked++);
+  return made;
 }
 
 // Was the beach cleaned between these two visits? Then the litter went into the bin, and not back to the sea.

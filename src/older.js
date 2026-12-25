@@ -91,8 +91,10 @@
     }
     if (!can('background-image', 'linear-gradient(in oklab, red, red)')) css = css.replace(/(gradient\([^(),]*?)\s*\bin okl(?:ab|ch)(,\s*)/g, (_, start, comma) => start + (start.slice(-1) === '(' ? '' : comma));
     if (!can('color', 'oklch(0 0 0)')) css = plainly(css);
-    if (!can('mask-image', 'none')) css = css.replace(/([\s;{])(mask(?:-image)?:[^;}]*)/g, '$1-webkit-$2; $2');
-    if (!can('container-type', 'inline-size')) css = css.replace(/@container \(max-width: (\d+)px\)/g, (_, px) => `@media (max-width: ${+px + 40}px)`).replace(/(\d)cq(h|min)?[wi]?\b/g, (_, n, side) => `${n}v${side || 'w'}`);
+    if (!can('mask-image', 'none')) css = css.replace(/([\s;{])(mask(?:-image|-position)?:[^;}]*)/g, '$1-webkit-$2; $2');
+    if (!can('container-type', 'inline-size')) css = css.replace(/@container \(max-width: (\d+)px\)/g, (_, px) => `@media (max-width: ${+px + 40}px)`)
+      .replace(/@container \([^{]*height[^{]*/g, '@media not all ') // how high a box is, nothing else can ask: without these rules
+      .replace(/(\d)cq(h|min)?[wi]?\b/g, (_, n, side) => `${n}v${side || 'w'}`);
     if (!can('height', '1svh')) css = css.replace(/(\d)[sld]vh\b/g, '$1vh');
     if (!can('overflow', 'clip')) css = css.replace(/(overflow(?:-x)?): clip/g, '$1: hidden');
     if (!can('width', 'calc(cos(0deg) * 1px)')) css += [0, 1, 2, 3, 4, 5, 6].map(i => { // the website's seven steps around a circle
