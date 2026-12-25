@@ -406,6 +406,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
   #obs-form .form { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #obs-form .form > label:not(.wide) { grid-column: span 3; }
   #obs-form .form > label:has(> small):not(.wide) { display: grid; grid-template-rows: subgrid; grid-area: auto / auto / span 3 / span 2; gap: 12px; align-items: end; }
+  #obs-form #obs-more .form > label { grid-column: span 3; }
   #obs-form .form > label:has(> small):not(.wide) > :is(input, small) { align-self: start; margin-top: -7px; } /* 5px, like everywhere. (Its own gap in a subgrid: Firefox adds to it) */
 }
 .loc { margin-bottom: 8px; }
@@ -1351,7 +1352,17 @@ a.btn { text-decoration: none; color: var(--text); }
 .kit-scale { position: relative; height: 6px; margin: 14px 0 22px; border-radius: 99px; background: color-mix(in oklab, var(--text) 12%, var(--surface)); }
 .kit-scale::before { content: ""; position: absolute; inset: 0 calc((1 - var(--to)) * 100%) 0 calc(var(--from) * 100%); border-radius: 99px; background: color-mix(in oklab, var(--good) 70%, var(--surface)); }
 .kit-scale i { position: absolute; left: calc(var(--at) * 100%); top: 50%; width: 4px; height: 16px; translate: -50% -50%; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
-.kit-scale small { position: absolute; top: 14px; left: calc((var(--from) + var(--to)) * 50%); translate: -50%; white-space: nowrap; font-size: 12px; line-height: 1.2; color: var(--muted); }
+.kit-scale small { --mid: calc((var(--from) + var(--to)) / 2); position: absolute; top: 14px; left: calc(var(--mid) * 100%); translate: calc(var(--mid) * -100%); white-space: nowrap; font-size: 12px; line-height: 1.2; color: var(--muted); }
+.kit-scale.ends::before { display: none; }
+.kit-scale.ends small { left: 0; translate: none; }
+.kit-scale.ends small:last-child { left: auto; right: 0; }
+/* More than two sensors: two next to each other, and in the window each name next to its number. */
+.kit-now:has(.tile:nth-child(3)) { grid-template-columns: 1fr 1fr; }
+#kit .kit-now:has(.tile:nth-child(3)) .tile { grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; }
+#kit .kit-now:has(.tile:nth-child(3)) .tile > :is(svg, .kit-scale) { grid-column: 1 / -1; }
+#kit .kit-now:has(.tile:nth-child(3)) .tile > svg { height: 30px; margin: 0; }
+#kit .kit-now:has(.tile:nth-child(3)) .tile b { font-size: 26px; }
+@media (max-width: 560px) { #kit .kit-now:has(.tile:nth-child(3)) .tile { grid-template-columns: 1fr; padding: 10px 14px 2px; } #kit .kit-now:has(.tile:nth-child(3)) .tile > svg { height: 20px; } }
 #kit details { margin-top: 18px; }
 #kit details .hint { margin: 8px 0 12px; }
 
@@ -1591,6 +1602,17 @@ a.btn { text-decoration: none; color: var(--text); }
 .ps-kit .kit-scale { height: calc(var(--u) * .8); margin: calc(var(--u) * 1.3) 0 calc(var(--u) * 3); }
 .ps-kit .kit-scale i { width: calc(var(--u) * .4); height: calc(var(--u) * 2.2); box-shadow: 0 0 0 calc(var(--u) * .22) var(--surface); }
 .ps-kit .kit-scale small { top: calc(var(--u) * 1.8); font-size: calc(var(--u) * 1.5); font-weight: 600; }
+/* More than two sensors: two next to each other. Up to four have the curve under the number, six next to it. */
+.ps-kit .kit-now:has(.tile:nth-child(3)) { gap: calc(var(--u) * 1.2); }
+.ps-kit .kit-now:has(.tile:nth-child(3)) .tile { grid-template-columns: 1fr; padding: calc(var(--u) * 1.3) calc(var(--u) * 1.8) calc(var(--u) * .6); border-radius: calc(var(--u) * 1.7); }
+.ps-kit .kit-now:has(.tile:nth-child(3)) .tile > span { padding-right: calc(var(--u) * 2.7); font-size: calc(var(--u) * 1.5); line-height: 1.25; }
+.ps-kit .kit-now:has(.tile:nth-child(3)) .tile b { font-size: calc(var(--u) * 5.2); }
+.ps-kit .kit-now:has(.tile:nth-child(3)) .tile b .i { top: calc(var(--u) * 1.2); right: calc(var(--u) * 1.5); width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); }
+.ps-kit .kit-now:has(.tile:nth-child(3)) .tile > svg { height: calc(var(--u) * 3.4); }
+.ps-kit .kit-now:has(.tile:nth-child(3)) .kit-scale { margin: calc(var(--u) * 1) 0 calc(var(--u) * 2.4); }
+.ps-kit .kit-now:has(.tile:nth-child(3)) .kit-scale small { top: calc(var(--u) * 1.5); font-size: calc(var(--u) * 1.3); }
+.ps-kit .kit-now:has(.tile:nth-child(5)) .tile { grid-template-columns: auto minmax(0, 1fr); column-gap: calc(var(--u) * 1.2); padding-block: calc(var(--u) * 1) calc(var(--u) * .4); }
+.ps-kit .kit-now:has(.tile:nth-child(5)) .tile b { font-size: calc(var(--u) * 4.2); }
 .ps-kit-do { display: grid; align-content: center; gap: calc(var(--u) * 1); min-height: calc(var(--u) * 6.4); } /* the buttons, and in their place what the board does: nothing jumps */
 .ps-kit .kit-ways { gap: calc(var(--u) * 1); margin: 0; }
 #present .ps-kit .btn { font-size: calc(var(--u) * 1.6); padding: .65em .85em; border-radius: calc(var(--u) * 1.1); }
@@ -1643,6 +1665,7 @@ a.btn { text-decoration: none; color: var(--text); }
   .ps-strip img { width: calc(var(--u) * 5.6); height: calc(var(--u) * 4); }
   #present .ps-live .btn { font-size: calc(var(--u) * 2.5); }
   #present .ps-kit .btn { font-size: calc(var(--u) * 1.75); }
+  .ps-kit:has(.tile:nth-child(5)) > div > p:not([class]) { display: none; } /* room for six sensors */
   .ps-qr { width: calc(var(--u) * 26); }
 }
 @media (hover: none) { .ps-keys, .ps kbd { display: none; } } /* no keyboard: a swipe or a tap moves the slides */

@@ -302,6 +302,15 @@
             <p class="hint" data-t="countByTypeHint"></p>
             <div class="tally" id="obs-tally"></div>
           </details>
+          <details class="wide count-by" id="obs-more"><summary><span data-t="kitMore"></span> <em data-t="optional"></em></summary>
+            <p class="hint" data-t="kitMoreHint"></p>
+            <div class="form">
+              <label><span data-t="fSalt"></span><input name="salt" type="number" step="0.1" min="0" max="60" inputmode="decimal"><small data-t="saltHelp"></small></label>
+              <label><span data-t="fTurb"></span><input name="turb" type="number" step="1" min="0" max="100" inputmode="numeric"><small data-t="turbHelp"></small></label>
+              <label><span data-t="fLight"></span><input name="light" type="number" step="1" min="0" max="100" inputmode="numeric"><small data-t="lightHelp"></small></label>
+              <label><span data-t="fSound"></span><input name="sound" type="number" step="1" min="0" max="100" inputmode="numeric"><small data-t="soundHelp"></small></label>
+            </div>
+          </details>
           <label class="wide"><span><span data-t="fNotes"></span> <em data-t="optional"></em></span><textarea name="notes" rows="2"></textarea></label>
         </div>
         <h3><span data-t="location"></span> <span id="obs-loc" class="loc"></span>

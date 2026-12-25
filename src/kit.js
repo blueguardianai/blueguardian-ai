@@ -6,18 +6,24 @@ import { t, lang } from './i18n.js';
 
 const $ = s => document.querySelector(s);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-// What can be true of water, how little a number moves once it has settled, the scale it is shown on, and where on it the
-// sea usually is.
-const SENSORS = {
-  temp: { from: -5, to: 45, calm: 0.2, digits: 1, name: 'waterTemp', unit: ' °C', scale: [0, 40], sea: [15, 27] },
-  ph: { from: 0, to: 14, calm: 0.05, digits: 2, name: 'fPh', unit: '', scale: [4, 10], sea: [7.9, 8.3] },
+// says: what a board may call it. Then what can be true of it, how little its number moves once it has settled (live: light and
+// sound never settle), the scale it is shown on, and where on it the sea usually is, or what its two ends mean.
+export const SENSORS = {
+  temp: { says: /t(?:emp(?:erature)?)?|θερμ\p{L}*/u, from: -5, to: 45, calm: 0.2, digits: 1, name: 'waterTemp', unit: ' °C', scale: [0, 40], sea: [15, 27] },
+  ph: { says: /ph/u, from: 0, to: 14, calm: 0.05, digits: 2, name: 'fPh', unit: '', scale: [4, 10], sea: [7.9, 8.3] },
+  salt: { says: /salt|salinity|αλατ\p{L}*/u, from: 0, to: 60, calm: 0.5, digits: 1, name: 'kitSalt', unit: ' ‰', scale: [0, 50], sea: [31, 39] },
+  turb: { says: /turb(?:idity)?|θολ\p{L}*/u, from: 0, to: 100, calm: 3, digits: 0, name: 'kitTurb', unit: '%', scale: [0, 100], ends: ['kitClear', 'kitCloudy'] },
+  light: { says: /light(?: level)?|φως|φωτ(?:ισμ|ειν)\p{L}*/u, from: 0, to: 100, live: true, digits: 0, name: 'kitLight', unit: '%', scale: [0, 100], ends: ['kitDark', 'kitBright'] },
+  sound: { says: /sound(?: level)?|noise|[ήη]χο\p{L}*|θ[όο]ρυβ\p{L}*/u, from: 0, to: 100, live: true, digits: 0, name: 'kitSound', unit: '%', scale: [0, 100], ends: ['kitQuiet', 'kitLoud'] },
 };
+export const SENSED = Object.keys(SENSORS);
+const SAID = new RegExp(`(?<!\\p{L})(?:${SENSED.map(k => `(?<${k}>${SENSORS[k].says.source})`).join('|')})["'\\s]*(?:\\([^)]*\\))?\\s*[:=]?\\s*(?<n>-?\\d+(?:[.,]\\d+)?)`, 'giu');
 
 // The numbers that a line names. What cannot be true is left out: with -127 or 85 °C a DS18B20 says that something is wrong.
 export function readings(line) {
   const found = {};
-  for (const [, name, value] of line.matchAll(/(?<!\p{L})(t(?:emp(?:erature)?)?|θερμ\p{L}*|ph)["'\s]*(?:\([^)]*\))?\s*[:=]?\s*(-?\d+(?:[.,]\d+)?)/giu)) {
-    const key = /^ph$/i.test(name) ? 'ph' : 'temp', n = Number(value.replace(',', '.'));
+  for (const { groups } of line.matchAll(SAID)) {
+    const key = SENSED.find(k => groups[k]), n = Number(groups.n.replace(',', '.'));
     if (n >= SENSORS[key].from && n <= SENSORS[key].to) found[key] = n;
   }
   return found;
@@ -92,27 +98,40 @@ export const canKit = Object.values(WAYS).some(w => w.there);
 
 let body, lists, use, painting, shown = false, asking = false;
 const local = (n, digits) => n.toLocaleString(lang === 'el' ? 'el-GR' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const numbers = () => Object.keys(SENSORS).filter(k => lists[k].length);
+const empty = () => Object.fromEntries(SENSED.map(k => [k, []]));
+const numbers = () => SENSED.filter(k => lists[k].length);
+// Where a sensor's number is now. A visit gets the average of the light and the sound; a slide shows every one of them at once.
+const now = k => {
+  if (!SENSORS[k].live) return stand(lists[k], SENSORS[k].calm);
+  const last = lists[k].slice(use ? -50 : -1);
+  return { value: last.reduce((a, b) => a + b) / last.length, steady: !!use && last.length >= 25 };
+};
+const inWater = k => !SENSORS[k].live, unsettled = () => numbers().filter(k => !now(k).steady);
 const note = () => body.querySelector('.kit-note');
-const say = key => { if (note().dataset.says !== key) note().textContent = (note().dataset.says = key) && t(key); }; // once: it is read aloud
+const say = (...keys) => { // once: it is read aloud
+  if (note().dataset.says === keys.join()) return;
+  note().dataset.says = keys.join();
+  note().textContent = keys.map(k => t(k)).join(' ');
+};
 
 // One number, big, and where it stands on its scale. list: the numbers before it, as a thin curve. here: { from, to, says },
 // what is usual at this very place (sea.js), instead of what the sea has anywhere.
 export const kitTile = (k, value, { steady, list, here } = {}) => {
-  const { name, unit, digits, calm, scale: [low, high], sea: any } = SENSORS[k], sea = here ? [here.from, here.to] : any, at = n => Math.min(1, Math.max(0, (n - low) / (high - low))).toFixed(3);
+  const { name, unit, digits, calm, scale: [low, high], sea: any, ends } = SENSORS[k], sea = here ? [here.from, here.to] : any, at = n => Math.min(1, Math.max(0, (n - low) / (high - low))).toFixed(3);
   return `<div class="tile"><span>${t(name)}</span>
-    <b>${local(value, digits)}<small>${unit}</small>${steady ? icon('check') : ''}</b>${list ? curve(list, calm) : ''}
-    <p class="kit-scale" style="--from:${at(sea[0])};--to:${at(sea[1])};--at:${at(value)}"><i></i><small>${here?.says ?? t('kitSea', { from: local(sea[0]), to: local(sea[1]) })}</small></p></div>`;
+    <b>${local(value, digits)}<small>${unit}</small>${steady ? icon('check') : ''}</b>${list ? curve(list, calm * 5 || high - low) : ''}
+    ${ends ? `<p class="kit-scale ends" style="--at:${at(value)}"><i></i>${ends.map(e => `<small>${t(e)}</small>`).join('')}</p>`
+      : `<p class="kit-scale" style="--from:${at(sea[0])};--to:${at(sea[1])};--at:${at(value)}"><i></i><small>${here?.says ?? t('kitSea', { from: local(sea[0]), to: local(sea[1]) })}</small></p>`}</div>`;
 };
 
-// Fills the places .kit-now, .kit-note and .kit-ways of `box`. then({ temp, ph }): gets the numbers when somebody takes them over.
+// Fills the places .kit-now, .kit-note and .kit-ways of `box`. then({ temp, ph, … }): gets the numbers when somebody takes them over.
 export function showKit(box, then) {
   stopKit();
-  [body, use, shown, lists] = [box, then, true, { temp: [], ph: [] }];
+  [body, use, shown, lists] = [box, then, true, empty()];
   body.querySelector('.kit-ways').innerHTML = Object.entries(WAYS).filter(([, w]) => w.there).map(([k, w]) => `<button type="button" class="btn primary" data-way="${k}">${icon(w.icon)}${t(w.name)}</button>`).join('')
     + (use ? `<button type="button" class="btn primary" data-use hidden>${icon('check')}${t('liveDone')}</button>` : '');
   body.querySelectorAll('[data-way]').forEach(b => b.onclick = () => connect(WAYS[b.dataset.way]));
-  if (use) body.querySelector('[data-use]').onclick = () => use(Object.fromEntries(numbers().map(k => [k, Number(stand(lists[k], 0).value.toFixed(SENSORS[k].digits))])));
+  if (use) body.querySelector('[data-use]').onclick = () => use(Object.fromEntries(numbers().map(k => [k, Number(now(k).value.toFixed(SENSORS[k].digits))])));
   const mine = turn; // a board that was allowed before and is plugged in: nothing to press
   navigator.serial?.getPorts().then(([port]) => { if (port && mine === turn) connect(WAYS.usb, port); });
 }
@@ -122,7 +141,8 @@ export function stopKit() {
   hang();
 }
 export const kitAsks = () => asking; // the browser's own list of boards is open
-export const kitMoves = () => talking && numbers().some(k => !stand(lists[k], SENSORS[k].calm).steady); // somebody may be holding a sensor
+const swing = list => Math.max(...list) - Math.min(...list);
+export const kitMoves = () => talking && (unsettled().some(inWater) || swing(lists.light.slice(-25)) > 25); // somebody may be holding a sensor, or a hand over the light
 navigator.serial?.addEventListener('connect', e => { if (shown && !talking) connect(WAYS.usb, e.target); }); // the cable is back in
 
 const dlg = $('#kit');
@@ -166,7 +186,7 @@ async function connect(way, known) { // known: a board that needs no asking
   asking = false;
   await ended;
   if (!board || mine !== turn) return;
-  lists = { temp: [], ph: [] };
+  lists = empty();
   talking = true;
   ways(false);
   say('kitWait');
@@ -190,18 +210,19 @@ async function connect(way, known) { // known: a board that needs no asking
   if (mine === turn) { talking = false; ways(true); }
 }
 
-// The last minute and a half as a thin curve. Its height is never less than five steps of noise, so a still number looks still.
-function curve(list, calm) {
-  const low = Math.min(...list), high = Math.max(...list), room = Math.max(high - low, calm * 5);
+// The last ninety numbers as a thin curve. Its height is never less than `least`, so a still number looks still.
+function curve(list, least) {
+  const low = Math.min(...list), high = Math.max(...list), room = Math.max(high - low, least);
   return `<svg viewBox="0 0 89 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${list.map((v, i) => `${i + 90 - list.length},${(15 - (v - (low + high) / 2) / room * 26).toFixed(1)}`).join(' ')}"/></svg>`;
 }
 function paint() {
   painting = null;
   if (!shown || !numbers().length) return; // closed, or connected again, since the number came
   ways(!talking);
-  const now = numbers().map(k => [k, stand(lists[k], SENSORS[k].calm)]), use = body.querySelector('[data-use]'), from = body.querySelector('.kit-from');
-  body.querySelector('.kit-now').innerHTML = now.map(([k, { value, steady }]) => kitTile(k, value, { steady, list: lists[k] })).join('');
-  if (use) use.hidden = false;
+  const from = body.querySelector('.kit-from'), waits = unsettled(), play = numbers().filter(k => SENSORS[k].live).map(k => ({ light: 'kitCover', sound: 'kitClap' })[k]); // on a slide everybody can try it
+  body.querySelector('.kit-now').innerHTML = numbers().map(k => kitTile(k, now(k).value, { steady: now(k).steady, list: lists[k] })).join('');
+  if (use) body.querySelector('[data-use]').hidden = false;
   if (from) { from.textContent = t('kitNow'); from.classList.add('now'); }
-  if (note().dataset.says !== 'kitLost') say(now.every(([, { steady }]) => steady) ? 'kitSteady' : 'kitSettling');
+  const next = waits.some(inWater) ? ['kitSettling'] : !use && play.length ? play : waits.length ? ['kitMean'] : ['kitSteady'];
+  if (note().dataset.says !== 'kitLost') say(...next);
 }

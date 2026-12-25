@@ -3,7 +3,7 @@
 // exhibition it runs by itself, and as a PDF it can be handed in.
 import { t, lang } from './i18n.js';
 import { PROTOTYPES } from './ideas-data.js';
-import { kitTile, showKit, stopKit, kitAsks, kitMoves } from './kit.js';
+import { kitTile, showKit, stopKit, kitAsks, kitMoves, SENSED } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
 import { showModel, turnHtml, tableQr } from './model.js';
 import { shows, spaceView, sweep, yearsOf } from './space.js';
@@ -63,7 +63,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <p class="ps-lead">${t('prPeople')}</p></div></section>` },
     { stay: 13, html: `<section class="ps ps-two ps-kit"><div>${head('Smart Monitoring Kit', t('prKitTitle'))}<p class="ps-lead">${t('prKitText')}</p><p>${t('prKitWhy')}</p>
         <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
-        <div><div class="kit-now">${['temp', 'ph'].filter(k => kit[k] != null).map(k => kitTile(k, kit[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
+        <div><div class="kit-now">${SENSED.filter(k => kit.read[k] != null).map(k => kitTile(k, kit.read[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
       enter: el => { showKit(el); el.querySelector('[data-way]')?.setAttribute('data-main', ''); return stopKit; } }, // Enter connects
     space && { stay: 16, html: `<section class="ps ps-space"><div>${head('Copernicus', t('prSpace'))}<p class="ps-lead">${t('prSpaceText')}</p>${space.name === 'alimos' ? `<p>${t('spaceAirport')}</p>` : ''}<p>${t('prSpaceWhy')}</p>
         <p class="ps-source">${t('spaceSource', { years: yearsOf(space).join(', ') })}</p></div><div class="ps-sat"></div></section>`,

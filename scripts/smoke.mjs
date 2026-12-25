@@ -420,7 +420,7 @@ const charts = (box, n) => `(() => {
   return wrong.join(', ') || true;
 })()`;
 // A pretend board of the Smart Monitoring Kit on the USB port: at the first speed it gives only noise, at the second its
-// lines, in pieces.
+// lines, in pieces. warm: somebody is holding the thermometer. all: it has six sensors, not two.
 const board = `const wait = async (what, s) => { for (let i = 0; i < s * 10; i++) { if (what()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
     let speed, timer, stream, n = 0;
     const port = {
@@ -429,7 +429,7 @@ const board = `const wait = async (what, s) => { for (let i = 0; i < s * 10; i++
       close: async () => { port.isOpen = false; },
       get readable() {
         return stream ??= new ReadableStream({
-          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed !== 115200 ? '\\u0001x~\\n' : port.warm ? 'temp:' + n++ % 20 + '\\n' : ['temp:18', '.4 ph:8.0', '5\\r\\n'][n++ % 3])), 40); },
+          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed !== 115200 ? '\\u0001x~\\n' : port.warm ? 'temp:' + n++ % 20 + '\\n' : (port.all ? ['temp:18.4 ph:8.05 salt:38.5 ', 'turb:10\\r\\nlight:6', '3 sound:20\\r\\n'] : ['temp:18', '.4 ph:8.0', '5\\r\\n'])[n++ % 3])), 40); },
           cancel() { clearInterval(timer); stream = null; },
         });
       },
@@ -534,6 +534,15 @@ const app = [
   ['the next slide does not let go of the kit', "kit.wait(() => !kit.port.isOpen, 5)", 0],
   [null, tab => tab.js("navigator.serial.getPorts = async () => [kit.port]").then(() => press(tab, 'ArrowLeft', 37)), 0],
   ['a kit that was allowed before does not connect by itself', "kit.live()", 0],
+  ['six sensors do not fit on their slide', `(async () => {
+    kit.port.all = true;
+    const s = kit.slide(), page = s.getBoundingClientRect(), tiles = () => [...s.querySelectorAll('.tile')];
+    if (!await kit.wait(() => tiles().length === 6 && s.querySelectorAll('.tile .i').length === 4, 10)) return s.innerText; // light and sound never settle
+    const out = [...tiles(), ...s.querySelectorAll('.tile *, p, button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.bottom > page.bottom + 1 || r.right > page.right + 1 || r.left < page.left - 1); });
+    const over = tiles().filter(e => e.scrollWidth > e.clientWidth + 1);
+    kit.port.all = false;
+    return [...out, ...over].map(e => e.innerText || e.tagName).join(', ') || true;
+  })()`, 0],
   // By itself the slide goes on after 5 seconds, but not while a number moves: somebody is warming the sensor in the hand.
   ['the slides leave somebody who is holding the sensor', `(async () => {
     kit.port.warm = true;
@@ -656,21 +665,35 @@ const app = [
   // The Smart Monitoring Kit: the numbers of the board must reach the visit, and closing the window must let go of its port.
   ['the readings of the kit do not reach the visit', `(async () => {
     ${board}
+    port.all = true;
     navigator.serial.requestPort = async () => port;
     const form = document.querySelector('#obs-form'), kit = document.querySelector('#kit'), use = () => kit.querySelector('[data-use]');
     document.querySelector('#new-obs').click();
     document.querySelector('#obs-kit').click();
     kit.querySelector('[data-way=usb]').click();
-    if (!await wait(() => use() && !use().hidden && kit.querySelectorAll('.tile .i').length === 2, 20)) return 'no steady numbers: ' + kit.innerText;
+    if (!await wait(() => use() && !use().hidden && kit.querySelectorAll('.tile .i').length === 6, 20)) return 'no steady numbers: ' + kit.innerText;
     kit.querySelector('summary').click();
     if (!kit.querySelector('details').open) return 'the program for the board does not open';
     use().click();
     if (!await wait(() => !port.isOpen, 5)) return 'the port stayed open';
-    const got = form.temp.value + ' ' + form.ph.value;
-    document.querySelector('#obs-cancel').click();
-    document.querySelector('#ask-ok').click();
-    return got === '18.4 8.05' || got;
-  })()`],
+    const got = [...form.querySelectorAll('.form [type=number][min]:not([name^=it_], [name=litter])')].map(i => i.value).join(' ');
+    return got === '18.4 8.05 38.5 10 63 20' && document.querySelector('#obs-more').open || got;
+  })()`, 0],
+  ['Save says nothing about a wrong number in a closed fold', `(async () => {
+    const form = document.querySelector('#obs-form'), fold = document.querySelector('#obs-items');
+    form.site.value = 'Kit Beach';
+    form.it_caps.value = 2.5;
+    fold.open = false;
+    form.querySelector('[type=submit]').click();
+    await new Promise(r => setTimeout(r, 900));
+    if (!fold.open || document.activeElement !== form.it_caps) return false;
+    form.it_caps.value = '';
+    form.querySelector('[type=submit]').click();
+    return true;
+  })()`, 900],
+  ['the readings of the kit are not in the saved visit', "/18[,.]4 °C.*8[,.]05.*38[,.]5 ‰.*10%.*63%.*20%/s.test([...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach'))?.innerText) || document.querySelector('#obs-list').innerText", 0],
+  [null, "[...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach')).click()", 300],
+  [null, "document.querySelector('#obs-delete').click(), document.querySelector('#ask-ok').click()", 600],
   // Every page opens and shows something. On a phone every button of the bar has its name, and the last pages are behind "More".
   ['a page is missing', `(async () => {
     const wrong = [];

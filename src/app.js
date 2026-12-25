@@ -8,7 +8,7 @@ import { qrSvg } from './qr.js';
 import { taken } from './exif.js';
 import { renderQuiz } from './quiz.js';
 import { beachPicture, resultPicture, openCard } from './card.js';
-import { canKit, openKit } from './kit.js';
+import { canKit, openKit, SENSED, SENSORS } from './kit.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent } from './present.js';
@@ -421,10 +421,13 @@ document.querySelectorAll('.clear-wrap .clear').forEach(b => b.onclick = () => {
 });
 const thumbs = (o, cls = '') =>
   `<div class="thumbs ${cls}">${o.photos.slice(0, 4).map(p => `<img src="${api.photoUrl(p.file)}" loading="lazy" alt="">`).join('')}</div>`;
+const MORE = SENSED.filter(k => k !== 'temp' && k !== 'ph'); // what else a kit may measure: a visit has only what was measured
+const inUnit = (k, n) => show2(n) + SENSORS[k].unit;
 // `o` is a local visit or a shared one; both carry temp, ph and litter.
 const metrics = o => [
   o.temp != null && `<span>${icon('thermometer')}${show2(o.temp)} °C</span>`,
   o.ph != null && `<span>${icon('droplet')}pH ${show2(o.ph)}</span>`,
+  MORE.some(k => o[k] != null) && `<span class="types">${MORE.filter(k => o[k] != null).map(k => `${t(SENSORS[k].name)}&nbsp;${inUnit(k, o[k])}`).join('&nbsp;· ')}</span>`,
   o.litter != null && `<span>${icon('trash')}${show2(o.litter)} ${t(o.litter === 1 ? 'item' : 'items')}</span>`,
   o.items && Object.keys(o.items).length && `<span class="types">${Object.entries(o.items).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([k, n]) => `${t('it_' + k)}&nbsp;${n}`).join('&nbsp;· ')}</span>`,
@@ -1126,11 +1129,12 @@ function openObs(obs, preset = {}, kept = null) {
   comes(-coming);
   holdDraft();
   form.date.max = localIso(Date.now() + DAY); // a year typed as "26" is the year 26, and "2062" a slip
-  for (const k of ['site', 'date', 'stage', 'temp', 'ph', 'litter', 'notes']) form[k].value = draft[k] ?? '';
+  for (const k of ['site', 'date', 'stage', 'litter', 'notes', ...SENSED]) form[k].value = draft[k] ?? '';
   for (const k of ITEM_KEYS) form['it_' + k].value = draft.items?.[k] ?? '';
   form.litter.readOnly = false;
   syncTally(); // with counts by type, the total is their sum
   $('#obs-items').open = !!draft.items;
+  $('#obs-more').open = MORE.some(k => draft[k] != null);
   $('#obs-title').textContent = t(obs ? 'editVisit' : 'newVisit');
   $('#obs-delete').hidden = !obs;
   $('#photo-note').textContent = '';
@@ -1157,11 +1161,18 @@ function openObs(obs, preset = {}, kept = null) {
   analyzeAll(draft.photos, renderDraftPhotos);
 }
 $('#obs-kit').hidden = !canKit;
-$('#obs-kit').onclick = () => openKit(({ temp, ph }) => {
-  if (temp != null) form.temp.value = temp;
-  if (ph != null) form.ph.value = ph;
+$('#obs-kit').onclick = () => openKit(found => {
+  for (const k in found) form[k].value = found[k];
+  if (MORE.some(k => k in found)) $('#obs-more').open = true;
   keepDraft();
 });
+// A number that cannot be: the browser points at it, but not into a closed fold. Then "Save" did nothing and did not say why.
+$('#obs-form').addEventListener('invalid', e => {
+  const fold = e.target.closest('details');
+  if (!fold || fold.open) return;
+  fold.open = true;
+  setTimeout(() => $('#obs-form').reportValidity(), 350); // once the fold is all open (style.css), the browser can
+}, true);
 form.stage.onchange = () => { $('#stage-help').textContent = t('stageHelp_' + form.stage.value); };
 form.site.onchange = () => {
   if (!draft) return; // also sent when the form closes
@@ -1268,9 +1279,10 @@ $('#live-open').hidden = $('#obs-live').hidden = !canLive;
 $('#live-open').onclick = $('#obs-live').onclick = () => openLive(ai);
 
 function readForm() {
-  const { items: _, ...rest } = draft, items = tallyItems();
+  const { items: _, ...rest } = draft, items = tallyItems(), more = MORE.map(k => [k, num(form[k].value)]).filter(([, n]) => n != null);
+  for (const k of MORE) delete rest[k];
   return { ...rest, site: form.site.value.trim(), date: form.date.value, stage: form.stage.value,
-    temp: num(form.temp.value), ph: num(form.ph.value), litter: num(form.litter.value), notes: form.notes.value.trim(),
+    temp: num(form.temp.value), ph: num(form.ph.value), ...Object.fromEntries(more), litter: num(form.litter.value), notes: form.notes.value.trim(),
     ...(Object.keys(items).length && { items }) };
 }
 
@@ -1527,14 +1539,15 @@ const deltas = ({ before, after }, litter = true) =>
   (litter ? delta(t('litterItems'), before.litter, after.litter, { pct: true, better: true }) : '') +
   delta(t('wastePhotos'), wastePct([before]), wastePct([after]), { unit: '%', points: true, better: true }) +
   delta(t('waterTemp'), before.temp, after.temp, { unit: ' °C' }) +
-  delta('pH', before.ph, after.ph);
+  delta('pH', before.ph, after.ph) +
+  MORE.map(k => delta(t(SENSORS[k].name), before[k], after[k], { unit: SENSORS[k].unit, points: SENSORS[k].unit === '%' })).join('');
 
 const byHow = c => (c.pct == null ? signed(c.diff, 0) : `${signed(c.pct, 0)}%`); // −85%, or +12 where there was nothing before
 const nowIs = after => t(after.litter <= EU_LIMIT ? 'outUnder' : 'outOver', { n: show2(after.litter), limit: EU_LIMIT });
 // The answer first: how much litter fell, as one big number, two bars on the same scale and the EU limit.
 function outcome(r) {
   const { before, after } = r, c = change(before.litter, after.litter);
-  const rest = deltas(r, false), seasonal = before.temp != null && after.temp != null || before.ph != null && after.ph != null;
+  const rest = deltas(r, false), seasonal = SENSED.some(k => before[k] != null && after[k] != null);
   if (!c) return rest ? `<div class="card outcome"><h2>${t('result')}</h2><div class="result">${rest}</div>${seasonal ? `<p class="hint">${t('seasonal')}</p>` : ''}</div>` : '';
   const top = Math.max(before.litter, after.litter, EU_LIMIT, 1), at = n => `--v:${(n / top).toFixed(4)}`;
   return `<div class="card outcome ${c.diff < 0 ? 'good' : c.diff > 0 ? 'bad' : ''}">
@@ -1616,7 +1629,7 @@ async function slideData() {
     .sort((a, b) => real(b.after) - real(a.after) || b.after.date.localeCompare(a.after.date))[0]
     ?? { site: DEMO_SITE, ...exampleRound, c: change(exampleRound.before.litter, exampleRound.after.litter) };
   // What the Smart Monitoring Kit measured last: the school's own before the example's.
-  const sea = [...db.observations].filter(o => o.temp != null || o.ph != null).sort((a, b) => real(b) - real(a) || b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...exampleRound.after };
+  const sea = [...db.observations].filter(o => SENSED.some(k => o[k] != null)).sort((a, b) => real(b) - real(a) || b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...exampleRound.after };
   // The Digital Twin plays the visits up to the end of that clean-up: at most six, and the one before it is always among them.
   const beach = twinOf(done.after.date ? `own:${done.site}` : 'demo'), till = beach.visits.filter(o => !done.after.date || o.date <= done.after.date), start = till.findLast(o => o.stage === 'before' && o.litter != null);
   const twin = { ...beach, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
@@ -1629,7 +1642,7 @@ async function slideData() {
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, space, kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };
@@ -1654,7 +1667,7 @@ function itemsChange({ before, after }) {
 function printReport(site, round) {
   const obs = visitsAt(site), last = obs.at(-1), done = complete(round), charts = beachCharts(site), W = 686; // 182 mm of paper
   const figure = (title, svg, look = '') => `<figure class="chart ${look}"><figcaption>${title}</figcaption>${svg}</figure>`, items = itemsChange(round);
-  const photos = [round.before, round.after].filter(o => o?.photos.length), notes = [round.before, round.action, round.after].filter(o => o?.notes);
+  const photos = [round.before, round.after].filter(o => o?.photos.length), notes = [round.before, round.action, round.after].filter(o => o?.notes), more = MORE.filter(k => obs.some(o => o[k] != null));
   const findings = insights(site).map(f => f.text.replace(`${esc(site)}: `, '')).map(s => s[0].toLocaleUpperCase(LOCALE) + s.slice(1));
   $('#report').innerHTML = `
     <header>
@@ -1673,8 +1686,8 @@ function printReport(site, round) {
     ${classShare(obs).n ? figure(`${t('chartClasses')} (${classShare(obs).n})`, classBar(obs)) : ''}
     ${notes.length ? `<h2>${t('fNotes')}</h2><ul>${notes.map(o => `<li><b>${stage(o.stage)}:</b> ${esc(o.notes)}</li>`).join('')}</ul>` : ''}
     <h2>${t('reportVisits')}</h2>
-    <table><thead><tr><th>${t('fDate')}</th><th>${t('fStage')}</th><th>${t('litterItems')}</th><th>°C</th><th>pH</th><th>${t('photos')}</th></tr></thead>
-      <tbody>${obs.map(o => `<tr><td>${fmtDate(o.date)}</td><td>${stage(o.stage)}</td>${['litter', 'temp', 'ph'].map(k => `<td>${o[k] == null ? '–' : show2(o[k])}</td>`).join('')}<td>${o.photos.length}</td></tr>`).join('')}</tbody></table>
+    <table><thead><tr><th>${t('fDate')}</th><th>${t('fStage')}</th><th>${t('litterItems')}</th><th>°C</th><th>pH</th>${more.map(k => `<th>${t(SENSORS[k].name)}</th>`).join('')}<th>${t('photos')}</th></tr></thead>
+      <tbody>${obs.map(o => `<tr><td>${fmtDate(o.date)}</td><td>${stage(o.stage)}</td>${['litter', 'temp', 'ph'].map(k => `<td>${o[k] == null ? '–' : show2(o[k])}</td>`).join('')}${more.map(k => `<td>${o[k] == null ? '–' : inUnit(k, o[k])}</td>`).join('')}<td>${o.photos.length}</td></tr>`).join('')}</tbody></table>
     <footer>${t('reportSource')} · blueguardianai.gr</footer>`;
   // Wait for the photos, or the print preview shows empty boxes.
   Promise.all([...$('#report').querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => print());
@@ -2155,14 +2168,14 @@ const flashDone = btn => { // download icon blurs into a check for a moment
 
 $('#export').onclick = async () => {
   const own = ownVisits(), visits = own.length ? own : db.observations; // the example only while there is nothing else
-  const kinds = ITEM_KEYS.filter(k => visits.some(o => o.items?.[k])); // only the item types somebody counted
-  const head = [t('fBeach'), t('fDate'), t('fStage'), t('lat'), t('lon'), t('fTemp'), 'pH', t('fLitter'), ...kinds.map(k => t('it_' + k)), t('photos'), ...CLASSES.map(cname), t('fNotes')];
+  const kinds = ITEM_KEYS.filter(k => visits.some(o => o.items?.[k])), more = MORE.filter(k => visits.some(o => o[k] != null)); // only what somebody counted or measured
+  const head = [t('fBeach'), t('fDate'), t('fStage'), t('lat'), t('lon'), t('fTemp'), 'pH', ...more.map(k => `${t(SENSORS[k].name)} (${SENSORS[k].unit.trim()})`), t('fLitter'), ...kinds.map(k => t('it_' + k)), t('photos'), ...CLASSES.map(cname), t('fNotes')];
   // Excel reads such a file the way the country writes numbers: with a decimal comma, as in Greece, ";" stands between the cells.
   const comma = lang === 'el' || (0.5).toLocaleString().includes(','), sep = comma ? ';' : ',';
   const q = v => (v == null ? '' : typeof v === 'number' ? (comma ? `${v}`.replace('.', ',') : v) : /[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const rows = visits.toSorted((a, b) => a.date.localeCompare(b.date)).map(o => {
     const s = classShare([o]);
-    return [o.site, o.date.replace('T', ' '), stage(o.stage), o.lat, o.lon, o.temp, o.ph, o.litter, ...kinds.map(k => (o.items ? o.items[k] ?? 0 : null)), s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
+    return [o.site, o.date.replace('T', ' '), stage(o.stage), o.lat, o.lon, o.temp, o.ph, ...more.map(k => o[k]), o.litter, ...kinds.map(k => (o.items ? o.items[k] ?? 0 : null)), s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
   });
   // BOM so Excel shows Greek correctly
   if (await api.saveFile(`blueguardian-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(q).join(sep)).join('\r\n')))
@@ -2231,6 +2244,7 @@ fileRestore.onchange = async () => {
         id: String(o.id), site: String(o.site ?? ''), date: String(o.date ?? ''), lat: num(o.lat), lon: num(o.lon),
         stage: ['monitor', 'before', 'action', 'after'].includes(o.stage) ? o.stage : 'monitor',
         temp: num(o.temp), ph: num(o.ph), litter: num(o.litter), notes: String(o.notes ?? ''), photos, ...(o.demo && { demo: true }),
+        ...Object.fromEntries(MORE.map(k => [k, num(o[k])]).filter(([, n]) => n != null)),
         ...(o.items && typeof o.items === 'object' && { items: cleanItems(o.items) }),
         ...(typeof o.shared?.id === 'string' && typeof o.shared?.key === 'string' && { shared: { id: o.shared.id, key: o.shared.key } }),
       });

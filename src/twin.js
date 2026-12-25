@@ -6,7 +6,7 @@ import { t, lang, inMonth } from './i18n.js';
 import { shore } from './shore.js';
 import { calm } from './gl.js';
 import { KINDS, BUOY, HALF, colors, lay, places, shoreline } from './shapes.js';
-import { kitTile } from './kit.js';
+import { kitTile, SENSED } from './kit.js';
 import { usualAt, seaYears } from './sea.js';
 import { photoAt, files, spot, spaceView, spaceText } from './space.js';
 
@@ -284,12 +284,12 @@ const small = {}; // the little pictures of the kinds, once they are drawn
 // Each visit of the beach also has { notes, photos: [{ url, name, color }] }, or { url, busy } while the AI has no answer yet: what to say meanwhile.
 // wire(box): lets photos open. source: who counted. up: begin at the satellite.
 export function showTwin(box, beach, { wire, source, up }) {
-  const key = JSON.stringify([beach.name, beach.lat, beach.lon, beach.visits.map(({ date, stage, litter, items, temp, ph }) => [date, stage, litter, items, temp, ph])]);
+  const key = JSON.stringify([beach.name, beach.lat, beach.lon, beach.visits.map(o => [o.date, o.stage, o.litter, o.items, ...SENSED.map(k => o[k])])]);
   let now = page?.now, chosen = page?.chosen; // chosen: the kind that stands out, as long as a visit has it
   const facts = i => {
     if (now.up) { box.querySelector('.twin-facts').innerHTML = spaceText(now.photo); return; }
     const o = beach.visits[i], items = Object.entries(o.items ?? {}).filter(([k, n]) => n > 0 && KINDS.includes(k)).sort((a, b) => b[1] - a[1]), side = box.querySelector('.twin-facts');
-    const here = usualAt(beach.lat, beach.lon, o.date), read = ['temp', 'ph'].filter(k => o[k] != null), missing = items.map(([k]) => k).filter(k => !small[k]);
+    const here = usualAt(beach.lat, beach.lon, o.date), read = SENSED.filter(k => o[k] != null), missing = items.map(([k]) => k).filter(k => !small[k]);
     if (missing.length) Object.assign(small, now.icons(missing));
     side.innerHTML = `
       ${o.litter ? `<section class="card"><h2>${t('twinFound')}</h2>${items.length ? `<ul class="twin-kinds">${items.map(([k, n]) => `<li><button type="button" data-kind="${k}" aria-pressed="false" style="--v:${(n / items[0][1]).toFixed(3)}">
