@@ -32,8 +32,8 @@ export async function start({ port, debug, flags = [], pages = {} }) {
   }).listen(port, '127.0.0.1');
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'blueguardian-'));
-  const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`,
-    ...flags, ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it
+  const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', `--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`,
+    ...flags, ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', detached: true }); // own process group: its helpers stop with it. swiftshader: the 3D models, without a graphics card
   const stop = async () => {
     server.close();
     server.closeAllConnections();

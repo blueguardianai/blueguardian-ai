@@ -7,6 +7,7 @@ A school project against beach litter. Website only: no desktop apps.
 - `src/ai/classes.json` holds the AI's categories: 12 descriptions each, in English (what the AI compares photos with) and Greek (what people read). After changing one, run `npm run prepare-model` and then `npm run measure-ai`: keep the change only if the AI is right at least as often. The README quotes the result.
 - `src/ai/nothing.json` is the same for "something else" (neither a beach nor litter). `measure-ai` also writes `src/ai/measured.json`, which the app shows.
 - `src/present.js` is the presentation: slides from the app's own data. `src/preset/greece.json` is its map of Greece (Natural Earth, public domain), so it needs no internet.
+- `src/model.js` draws the 3D Lab models with WebGL, from the printable files in `src/lab/` (`src/stl.js` reads them), for the Lab page and the presentation. Without WebGL the model's photo stays.
 - `src/charts.js` draws the charts as SVG, for the dashboard, the comparison and the printed report. The smoke test fails if a chart's texts overlap or run out of it.
 - `src/why.js` shows what the AI sees in a photo and why (`src/ai/scan.js` cuts the photo into pieces). `src/live.js` is the live camera.
 - `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists.

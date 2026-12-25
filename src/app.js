@@ -3,6 +3,7 @@ import { snapshot, mergeVisits, unsaved, recover } from './store.js';
 import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
+import { openModel } from './model.js';
 import { renderQuiz } from './quiz.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive } from './live.js';
@@ -2113,6 +2114,7 @@ if (link) {
   render();
   openObs(null, { site: String(link.site ?? '').slice(0, 120), ...(ok && { lat, lon }) });
 } else if (['lab', 'game', 'quiz'].includes(hash)) { setSub(hash); show('ideas'); } // links from the website
+else if (hash.startsWith('model-')) { show('ideas'); openModel(hash.slice(6)); } // a 3D Lab model
 else if (hash in pages) show(hash); // e.g. app/#community from the website
 else if (hash === 'present') { render(); present(); }
 else if (hash === 'live') show('ai');
@@ -2131,7 +2133,7 @@ else if (!stored) {
   const welcome = $('#welcome');
   renderIntro(welcome);
   // A link that opens the presentation or the camera comes first: with both windows open, one Esc would close the two of them.
-  const before = { present: $('#present'), live: canLive && $('#live') }[hash], open = () => document.querySelector('dialog[open]') || welcome.showModal();
+  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], open = () => document.querySelector('dialog[open]') || welcome.showModal();
   if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true }); else open();
   welcome.addEventListener('close', save);
   // Either way in, the tour follows, once the intro has faded out.

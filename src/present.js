@@ -3,6 +3,7 @@
 import { t, lang } from './i18n.js';
 import { PROTOTYPES } from './ideas-data.js';
 import { openLive, canLive, stayAwake } from './live.js';
+import { showModel, turnHtml } from './model.js';
 import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
 
 const $ = s => document.querySelector(s);
@@ -11,7 +12,7 @@ const dlg = $('#present'), stage = $('#present-stage');
 let slides = [], at = 0, leave, app, taken = [];
 
 const head = (kicker, title) => `<p class="ps-kicker">${kicker}</p><h2>${title}</h2>`;
-const count = (to, before = '', after = '') => `<b class="ps-num" style="--to:${to}" aria-label="${before}${to}${after}">${before}<i></i>${after}</b>`; // counts up (style.css)
+const count = (to, before = '', after = '') => `<b class="ps-num" role="img" style="--to:${to}" aria-label="${before}${to}${after}">${before}<i></i>${after}</b>`; // counts up (style.css)
 const waves = `<div class="ps-sea" aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 2400 200" preserveAspectRatio="none"><path d="M0 60C200 ${20 + i * 8} 400 ${20 + i * 8} 600 60S1000 ${100 - i * 8} 1200 60S1600 ${20 + i * 8} 1800 60S2200 ${100 - i * 8} 2400 60V200H0Z"/></svg>`).join('')}</div>`;
 
 // Greece with a dot for every measured beach, drawn here: no map service, so no internet needed.
@@ -58,10 +59,23 @@ function build({ greece, refs, own, limit, photos, result, score, measured, scho
         <p class="ps-lead">${app.esc(result.site)}</p>
         <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
           <figcaption>${s.name}<b>${s.litter}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
-    { html: `<section class="ps ps-lab">${head('3D Innovation Lab', t('prLab', { n: PROTOTYPES.length }))}<div class="ps-models">${PROTOTYPES.map((p, i) => `<figure style="--i:${i}"><img src="img/lab-${p.id}.jpg" alt=""><figcaption>${L(p.name)}</figcaption></figure>`).join('')}</div>
-        <p class="ps-lead">${t('prGame')}</p></section>` },
+    { html: `<section class="ps ps-two ps-lab"><div class="ps-model">${modelHtml(0)}</div>
+        <div>${head('3D Innovation Lab', t('prLab', { n: PROTOTYPES.length }))}<div class="ps-models">${PROTOTYPES.map((p, i) => `<button type="button" data-model="${i}" style="--i:${i}" aria-label="${L(p.name)}"><img src="img/lab-${p.id}.jpg" alt=""></button>`).join('')}</div>
+        <p>${t('prGame')}</p></div></section>`,
+      enter: printModels },
     { html: `<section class="ps ps-two ps-end">${waves}<div>${head(t('prEvery'), t('prNow'))}<p class="ps-lead">${t('prFree')}</p><p class="ps-url">${link}</p><p class="ps-thanks">${t('prThanks')}</p></div><figure class="ps-qr">${qr}</figure></section>` },
   ].filter(Boolean);
+}
+
+// The Lab slide: a model is printed in front of everyone; the small pictures choose another one.
+const modelHtml = i => `${turnHtml(PROTOTYPES[i])}<p class="ps-lead"><b>${L(PROTOTYPES[i].name)}</b></p><p>${L(PROTOTYPES[i].does)}</p>`;
+function printModels(el) {
+  const box = el.querySelector('.ps-model'), small = el.querySelectorAll('[data-model]');
+  let chosen = 0;
+  const mark = () => small.forEach((b, i) => b.classList.toggle('on', i === chosen)), print = () => showModel(box.firstElementChild, PROTOTYPES[chosen].id);
+  small.forEach((b, i) => { b.onclick = () => { chosen = i; box.innerHTML = modelHtml(i); mark(); print(); }; });
+  mark();
+  setTimeout(() => el.isConnected && !box.querySelector('canvas') && print(), 900); // the slide and the photo arrive first
 }
 
 // The photo slide: the AI reads a photo in front of everyone; the small pictures choose another one.

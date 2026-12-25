@@ -30,7 +30,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. |
 | **Dashboard** | A high-resolution satellite map, charts per beach with the EU limit, a comparison with 65 Greek beaches, and findings in plain language. |
 | **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI live, the result of your action. For a class, an event or a jury, with or without internet. |
-| **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. |
+| **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. Turn every model in 3D with a finger and watch it being printed, layer by layer. |
 | **Save Symphonia Bay** | A strategy game for the classroom: four roles, few resources and 16 event cards. Three sizes (Mini 5, Classic 8, Big 12 rounds) and three difficulty levels. Data helps, but people decide. |
 | **Community** | If you want, you share a visit under your school's name. Every shared visit appears on one common map. |
 | **PDF report** | A printable report per beach, with charts, findings, before/after and a QR code that opens a new visit there. Litter counts are compared with 65 Greek beaches from the EMODnet and MIO-ECSDE & HELMEPA surveys. |
@@ -46,8 +46,9 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 <table>
 <tr><td align="center" width="50%"><img src=".github/assets/ai-en.jpg" alt="BlueVision AI: photos with a confidence per category"><br><sub><b>BlueVision AI</b></sub></td><td align="center" width="50%"><img src=".github/assets/why-en.jpg" alt="At which spots of the photo it sees litter, and which descriptions the photo fits"><br><sub><b>What the AI sees, and why</b></sub></td></tr>
-<tr><td align="center" width="50%"><img src=".github/assets/compare-en.jpg" alt="Before, Action, After comparison"><br><sub><b>Before / After</b></sub></td><td align="center" width="50%"><img src=".github/assets/community-en.jpg" alt="A map with 65 Greek reference beaches"><br><sub><b>Community</b></sub></td></tr>
-<tr><td align="center" width="50%"><img src=".github/assets/game-en.jpg" alt="An event card of the game and the four roles"><br><sub><b>Save Symphonia Bay</b></sub></td><td align="center" width="50%"><img src=".github/assets/present-en.jpg" alt="A slide with the problem on the map of Greece"><br><sub><b>Presentation</b></sub></td></tr>
+<tr><td align="center" width="50%"><img src=".github/assets/compare-en.jpg" alt="Before, Action, After comparison"><br><sub><b>Before / After</b></sub></td><td align="center" width="50%"><img src=".github/assets/report-en.jpg" alt="The top of the printed report: 85% less litter, with a QR code for the next visit"><br><sub><b>Printed report</b></sub></td></tr>
+<tr><td align="center" width="50%"><img src=".github/assets/community-en.jpg" alt="A map with 65 Greek reference beaches"><br><sub><b>Community</b></sub></td><td align="center" width="50%"><img src=".github/assets/present-en.jpg" alt="A slide with the problem on the map of Greece"><br><sub><b>Presentation</b></sub></td></tr>
+<tr><td align="center" width="50%"><img src=".github/assets/lab-en.jpg" alt="The Smart River Gate in 3D while it is being printed, layer by layer"><br><sub><b>3D Innovation Lab</b></sub></td><td align="center" width="50%"><img src=".github/assets/game-en.jpg" alt="An event card of the game and the four roles"><br><sub><b>Save Symphonia Bay</b></sub></td></tr>
 </table>
 
 ## How it works
@@ -110,7 +111,7 @@ npm run record          # films the website's video again (needs ffmpeg)
 
 | Folder | Contents |
 |---|---|
-| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `present.js` presentation, `platform-web.js` storage and AI in the browser. |
+| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `present.js` presentation, `platform-web.js` storage and AI in the browser. |
 | `src/ai/` | The AI: descriptions, prediction, and its own thread (`worker.js`). |
 | `src/sw.js` | The service worker (photos, offline use). |
 | `src/cloud.js`, `supabase/` | The community: client, database schema, and the function that checks every share. |

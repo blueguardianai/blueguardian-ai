@@ -116,6 +116,7 @@ const T = { // what the captions say: [Greek, English]
   teach: [['Ο άνθρωπος αποφασίζει', 'κάθε έλεγχος τη μαθαίνει κάτι'], ['People decide', 'every check teaches it something']],
   compare: [['Πριν / Μετά', 'είχε αποτέλεσμα η δράση μας;'], ['Before / After', 'did our action make a difference?']],
   lab: [['3D Innovation Lab', '12 πρωτότυπα για 3D εκτυπωτή'], ['3D Innovation Lab', '12 prototypes for a 3D printer']],
+  print: [['Μοντέλα 3D', 'δείτε τα να τυπώνονται, στρώση στρώση'], ['3D models', 'watch them being printed, layer by layer']],
   game: [['Save Symphonia Bay', 'παιχνίδι στρατηγικής για την τάξη'], ['Save Symphonia Bay', 'a strategy game for the classroom']],
   map: [['Κοινότητα', '65 ελληνικές παραλίες, οι 63 πάνω από το όριο'], ['Community', '65 Greek beaches, 63 of them over the limit']],
   present: [['Παρουσίαση', 'το έργο σας σε διαφάνειες, για την τάξη ή μια επιτροπή'], ['Presentation', 'your project as slides, for your class or a jury']],
@@ -292,11 +293,24 @@ async function film(chrome, lang) {
     async lab() {
       caption('lab');
       await tab('ideas');
-      await wait(700);
-      await scroll('main', 700, 1300);
-      await wait(400);
-      await scroll('main', 640, 1100);
-      await wait(600);
+      await wait(500);
+      await scroll('main', '[data-model=turtle-guard]', 1300);
+      await click('[data-model=turtle-guard]', 500, .5, .5);
+      await until('the 3D model', `$('#model .turn.ready canvas')`);
+      caption('print');
+      await wait(5300);
+      const hand = await move('#model canvas', 400, .3, .55), way = { x: 330, y: 40 };
+      await mouse('mousePressed', hand, { button: 'left', clickCount: 1 });
+      js(`stage.point(${JSON.stringify({ x: hand.x + way.x, y: hand.y + way.y })}, 1300)`);
+      for (let i = 1; i <= 40; i++) { // as evenly as stage.point() moves the pointer
+        const t = i / 40, by = t * t * (3 - 2 * t);
+        await wait(1300 / 40);
+        await mouse('mouseMoved', { x: hand.x + way.x * by, y: hand.y + way.y * by }, { button: 'left', buttons: 1 });
+      }
+      await mouse('mouseReleased', { x: hand.x + way.x, y: hand.y + way.y }, { button: 'left', clickCount: 1 });
+      await wait(500);
+      await click('#model [data-close]', 500);
+      await wait(250);
     },
     async game() {
       caption('game');

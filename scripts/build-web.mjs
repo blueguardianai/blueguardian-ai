@@ -56,7 +56,7 @@ const rounds = Object.values(MODES).map(m => m.rounds);
 const parts = {
   'lab-filter': KINDS.map(([k, name]) => `<label><input type="radio" name="lab-kind" value="${k}"${k === 'all' ? ' checked' : ''}>${t(name)}<small>${PROTOTYPES.filter(p => k === 'all' || p.kind === k).length}</small></label>`).join(''),
   lab: PROTOTYPES.map(p => `<li class="${p.kind}" style="--c:var(--${p.c})"><b>${esc(p.name[1])}<small lang="el">${esc(p.name[0])}</small></b>
-          <img src="app/img/lab-${p.id}.jpg" width="1120" height="700" loading="lazy" alt="">
+          <a class="see-3d" href="app/#model-${p.id}"><img src="app/img/lab-${p.id}.jpg" width="1120" height="700" loading="lazy" alt=""><span><svg class="i"><use href="#i-cube"/></svg>${t(['Δείτε το σε 3D', 'See it in 3D'])}</span></a>
           <p>${t(p.does)}</p>
           <details><summary>${t(['Πώς το φτιάχνουμε και το δοκιμάζουμε', 'How we make and test it'])}</summary><p>${t(p.make)}</p><p>${t(p.test)}</p>
           <p><a href="app/lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${t(['Κατέβασε το μοντέλο 3D (STL) και άνοιξέ το στο Tinkercad', 'Download the 3D model (STL) and open it in Tinkercad'])}</a></p></details></li>`).join('\n        '),
@@ -256,7 +256,7 @@ fs.writeFileSync(page, must(fs.readFileSync(page, 'utf8'), /<\/head>/, `${[...mo
 // What the app needs without internet: read by the app (offline.json) and by its service worker (sw.js).
 const list = (dir, keep = () => true) => fs.readdirSync(path.join(out, 'app', dir)).filter(keep).map(f => [`${dir}/${f}`, sizeOf(`${dir}/${f}`)]);
 const ai = [...model, ...runtimeFiles.map(f => [f, sizeOf(f)])];
-const media = [...list('img'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg'))];
+const media = [...list('img'), ...list('lab'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg'))];
 fs.writeFileSync(path.join(out, 'app/offline.json'), JSON.stringify({ runtime, model, ai, media }));
 const sw = path.join(out, 'app/sw.js');
 fs.writeFileSync(sw, must(fs.readFileSync(sw, 'utf8'), /const BUILD = .*/, `const BUILD = ${JSON.stringify({ version,

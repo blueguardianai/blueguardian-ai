@@ -12,6 +12,7 @@ const SCREENS = { '': { width: 1280, height: 800, scale: 1.5 }, 'm-': { width: 3
 const to = (s, gap) => `(() => { const m = $('main'); m.scrollTop += $('${s}').getBoundingClientRect().top - m.getBoundingClientRect().top - ${gap}; })()`;
 const tab = name => `$('.tab[data-tab=${name}]').click()`;
 const why = [tab('ai'), `$('#ai-grid .why-btn').click()`, { until: `$('#why .see-bar')` }];
+const paper = { width: 794, height: 496, scale: 2.4 }; // the upper half of a printed A4 page
 const PICTURES = {
   '': {
     dash: [tab('dashboard'), to('#map', 70), 2500],
@@ -20,7 +21,9 @@ const PICTURES = {
     compare: [`$('#why').close()`, tab('compare')],
     community: [tab('community'), { until: `$$('#com-map path.pin').length > 60` }, 3500],
     game: [`app.Math.random = () => .3`, tab('ideas'), `$('[data-sub=game]').click()`, 900, `$('.game-start').click()`, 1500],
-    present: [`$('#present-open').click()`, { until: `$('#present').open` }, 500, `$('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight' }))`, 3500],
+    lab: [tab('ideas'), `$('[data-sub=lab]').click()`, `$('#lab-view [data-model=river-gate]').click()`, { until: `+$('#model input')?.value > $('#model input').max * .34` }],
+    present: [`$('#model').close()`, `$('#present-open').click()`, { until: `$('#present').open` }, 500, `$('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight' }))`, 3500],
+    report: [`$('#present').close()`, tab('compare'), `app.print = () => { app.document.body.style.padding = '26px 38px'; }`, `$('#cmp-report').click()`, { until: `app.document.body.style.padding` }, { paper }],
   },
   'm-': {
     dash: [tab('dashboard'), 2500],
@@ -45,6 +48,7 @@ try {
         for (const step of steps) {
           if (typeof step === 'number') await sleep(step);
           else if (step.until) await until(name, step.until);
+          else if (step.paper) await print(page, step.paper);
           else await app(step);
           await sleep(400);
         }
@@ -59,6 +63,11 @@ try {
 } catch (e) { console.error(e); failed = 1; }
 await chrome.stop();
 process.exit(failed);
+
+async function print({ send }, { width, height, scale }) { // the page looks as it would on paper
+  await send('Emulation.setEmulatedMedia', { media: 'print' });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
+}
 
 async function shoot(page, file, keep = true) {
   const png = file.endsWith('png');

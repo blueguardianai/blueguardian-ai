@@ -239,6 +239,21 @@ const app = [
   })()`, 0],
   [null, "document.querySelector('#present-close').click()", 600],
   ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],
+  // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
+  [null, "document.querySelector('[data-tab=ideas]').click(), document.querySelector('[data-sub=lab]').click()", 300],
+  [null, "document.querySelector('#lab-view [data-model=turtle-guard]').click()", 0],
+  ['the 3D model does not appear', until("document.querySelector('#model[open] .turn.ready canvas') && document.querySelector('#model output').textContent"), 0],
+  ['the 3D model is not drawn', `(async () => {
+    const slide = document.querySelector('#model input'), view = document.querySelector('#model canvas'), paper = new OffscreenCanvas(200, 160).getContext('2d');
+    const full = n => new Promise(done => { // how much of the picture is the model, at layer n
+      slide.value = n;
+      slide.dispatchEvent(new Event('input'));
+      requestAnimationFrame(() => { paper.clearRect(0, 0, 200, 160); paper.drawImage(view, 0, 0, 200, 160); done(paper.getImageData(0, 0, 200, 160).data.filter((v, i) => i % 4 === 3 && v === 255).length); });
+    });
+    const half = await full(slide.max / 2), all = await full(slide.max);
+    return (half > 300 && all > half * 1.2) || half + ' and ' + all;
+  })()`, 0],
+  [null, "document.querySelector('#model [data-close]').click()", 500],
   // The charts on the dashboard and next to the result, and the printed report made of them.
   ['a chart on the dashboard is wrong', charts('#charts', 4), 0],
   [null, "document.querySelector('.tab[data-tab=compare]').click()", 800],

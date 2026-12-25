@@ -726,12 +726,15 @@ button, a, .btn { touch-action: manipulation; }
 .lab-hero b { color: var(--c-blue); }
 .protos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .proto { display: flex; flex-direction: column; gap: 8px; --p: 0px; --r: 22px; overflow: hidden; border: 2px solid color-mix(in oklch, var(--c) 45%, transparent); }
-.proto header { display: grid; justify-items: center; padding: 10px 12px; color: #fff; background: color-mix(in oklab, var(--c) 88%, black); text-align: center; line-height: 1.25; }
+.proto header { color-scheme: light; display: grid; justify-items: center; padding: 10px 12px; color: #fff; background: color-mix(in oklab, var(--c) 88%, black); text-align: center; line-height: 1.25; }
 .proto header b { font-size: 16px; }
 .proto header span { font-size: 13.5px; }
 .proto header small { font-size: 12px; font-weight: 700; padding: 1px 8px; margin-top: 4px; border-radius: 99px; background: oklch(1 0 0 / .25); }
-.proto > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
-.proto > :not(img, header) { margin-inline: 14px; }
+.proto .shot { position: relative; margin-top: -8px; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
+.proto .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+.proto .shot .why-btn { top: auto; bottom: 10px; }
+.proto .shot:hover .why-btn { background: var(--accent); color: var(--on-accent); }
+.proto > :not(.shot, header) { margin-inline: 14px; }
 .proto .stl { font-size: 13.5px; white-space: normal; }
 .proto .does { font-weight: 600; text-align: center; padding: 8px 10px; border-radius: 12px; background: var(--tint); margin-top: 4px; }
 .proto .hint { font-size: 13.5px; }
@@ -1216,8 +1219,8 @@ a.btn { text-decoration: none; color: var(--text); }
 .why-btn:hover { background: var(--accent); color: var(--on-accent); }
 .why-btn:active { scale: .96; }
 .photo .hint { padding: 0 8px 8px; font-size: 13px; }
-#why { width: min(1080px, 100dvw - 32px); }
-#why-body { max-height: calc(100dvh - 34px); overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 22px; }
+:is(#why, #model) { width: min(1080px, 100dvw - 32px); }
+:is(#why-body, #model-body) { max-height: calc(100dvh - 34px); overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 22px; }
 .why { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 20px 24px; align-items: start; }
 .see { --ratio: 1.5; position: relative; width: min(100%, calc(62dvh * var(--ratio))); aspect-ratio: var(--ratio); margin: 0 auto 12px; overflow: hidden; border-radius: 14px; background: oklch(0.2 0.02 255); cursor: pointer; }
 .see img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1247,7 +1250,23 @@ a.btn { text-decoration: none; color: var(--text); }
 .why-near img { width: 84px; height: 64px; object-fit: cover; border-radius: 10px; outline: 1px solid var(--img-edge); outline-offset: -1px; }
 .why-text .callout { margin-top: 14px; }
 @media (max-width: 860px) { .why { grid-template-columns: 1fr; } .see { width: min(100%, calc(46dvh * var(--ratio))); } .see-sum { min-height: 0; } .verdict.big b { font-size: 21px; } }
-@media (max-width: 560px) { #why { width: 100dvw; } #why-body { max-height: 92dvh; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); } }
+@media (max-width: 560px) { :is(#why, #model) { width: 100dvw; } :is(#why-body, #model-body) { max-height: 92dvh; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); } }
+
+/* ---- A 3D Lab model (model.js): its photo until the model is there, then the model, turning on the printer's floor ---- */
+.turn { position: relative; margin: 0; user-select: none; aspect-ratio: 1.2; max-height: 66dvh; width: 100%; overflow: hidden; border-radius: 14px; background: radial-gradient(circle at 50% 38%, var(--surface), color-mix(in oklab, var(--c) 16%, var(--surface))); }
+.turn :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.turn img { object-fit: cover; transition: opacity .5s; }
+.turn.ready img { opacity: 0; }
+.turn canvas { color: var(--c); color-scheme: light; cursor: grab; touch-action: none; border-radius: inherit; outline-offset: -4px; }
+.turn canvas:active { cursor: grabbing; }
+.turn canvas { animation: turn-in .5s; }
+@keyframes turn-in { from { opacity: 0; } }
+.model-text { display: grid; gap: 12px; justify-items: start; }
+.model-text p { margin: 0; text-wrap: pretty; }
+.model-text .does { font-size: 18px; font-weight: 650; line-height: 1.35; }
+.model-text nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.model-text nav .btn { flex: 1 1 0; min-width: 130px; white-space: normal; text-align: left; font-size: 13.5px; line-height: 1.25; }
+.model-text nav .btn + .btn { justify-content: end; text-align: right; }
 
 /* ---- How good the AI is ---- */
 .tile > small { color: var(--muted); font-size: 12.5px; font-weight: 500; text-wrap: balance; }
@@ -1452,10 +1471,14 @@ a.btn { text-decoration: none; color: var(--text); }
 .ps-result.good .after > i { background: var(--good); }
 .ps-result.bad .after > i { background: var(--bad); }
 
-.ps-models { display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(var(--u) * 1.3) calc(var(--u) * 1.1); }
-.ps-models figure { animation: ps-up .5s calc(.15s + var(--i) * 45ms) var(--ease) backwards; }
-.ps-models img { width: 100%; aspect-ratio: 1.45; object-fit: cover; border-radius: calc(var(--u) * 1); display: block; }
-.ps-models figcaption { margin-top: calc(var(--u) * .5); font-size: calc(var(--u) * 1.2); line-height: 1.22; font-weight: 600; text-align: center; text-wrap: balance; }
+.ps-lab { grid-template-columns: 1.08fr 1fr; }
+.ps-model { gap: calc(var(--u) * .5) !important; }
+.ps-model .turn { height: calc(var(--u) * 37); aspect-ratio: auto; max-height: none; margin-bottom: calc(var(--u) * .7); border-radius: calc(var(--u) * 1.8); }
+.ps-model .ps-lead { font-size: calc(var(--u) * 2.5); }
+.ps-models { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * .7); margin: calc(var(--u) * .8) calc(var(--u) * -.4); }
+.ps-models button { padding: 3px; border-radius: calc(var(--u) * 1.1); border: 3px solid transparent; animation: ps-up .5s calc(.15s + var(--i) * 45ms) var(--ease) backwards; }
+.ps-models button.on { border-color: var(--accent); }
+.ps-models img { width: 100%; aspect-ratio: 1.45; object-fit: cover; border-radius: calc(var(--u) * .7); display: block; }
 
 .ps-end { padding-bottom: calc(var(--u) * 9); }
 .ps-url { font-size: calc(var(--u) * 3.4); font-weight: 780; letter-spacing: -.03em; color: var(--accent); }
@@ -1477,7 +1500,8 @@ a.btn { text-decoration: none; color: var(--text); }
   .ps-map { height: calc(var(--u) * 42); }
   .ps-how ol { grid-template-columns: 1fr 1fr; }
   .ps-nums .ps-num { font-size: calc(var(--u) * 8); }
-  .ps-models { grid-template-columns: repeat(3, 1fr); }
+  .ps-model .turn { height: calc(var(--u) * 34); }
+  .ps-models { grid-template-columns: repeat(6, 1fr); }
   .ps-strip img { width: calc(var(--u) * 5.6); height: calc(var(--u) * 4); }
   #present .ps-live .btn { font-size: calc(var(--u) * 2.5); }
   .ps-qr { width: calc(var(--u) * 26); }

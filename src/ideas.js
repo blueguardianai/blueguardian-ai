@@ -1,5 +1,6 @@
 // "Solutions" page: the 3D Innovation Lab and the Save Symphonia Bay strategy game, from the team's presentation.
-import { lang } from './i18n.js';
+import { t, lang } from './i18n.js';
+import { openModel } from './model.js';
 import { CYCLE, PROTOTYPES, METERS, ROLES, EVENTS, INCOME, MODES, LEVELS } from './ideas-data.js';
 
 const L = pair => pair[lang === 'el' ? 0 : 1];
@@ -33,12 +34,12 @@ export function renderLab() {
       const s = lab[p.id] ?? { done: 0, version: 1 };
       return `<article class="card proto" style="--c:var(--c-${p.c})">
         <header>${both(p.name)}${s.version > 1 ? `<small>v${s.version}</small>` : ''}</header>
-        <img src="img/lab-${p.id}.jpg" alt="" loading="lazy">
+        <button type="button" class="shot" data-model="${p.id}"><img src="img/lab-${p.id}.jpg" alt="" loading="lazy"><span class="why-btn">${icon('cube')}${t('modelOpen')}</span></button>
         <p class="does">${L(p.does)}</p>
         <details data-id="${p.id}"${roomy || opened.has(p.id) ? ' open' : ''}><summary>${L(['Πώς το φτιάχνουμε και το δοκιμάζουμε', 'How we build and test it'])}</summary>
         <p class="hint">${L(p.make)}</p>
         <p class="hint">${L(p.test)}</p>
-        <a class="btn stl" href="lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${icon('download')}${L(['Το μοντέλο 3D (STL) για Tinkercad', 'The 3D model (STL) for Tinkercad'])}</a>
+        <a class="btn stl" href="lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${icon('download')}${t('modelFile')}</a>
         <div class="progress" role="group" aria-label="${L(['Πρόοδος', 'Progress'])}">${CYCLE.map((c, i) =>
           `<button class="${i < s.done ? 'done' : i === s.done ? 'next' : ''}" style="--c:var(--c-${c.c})" data-proto="${p.id}" data-step="${i}" aria-pressed="${i < s.done}" title="${L(c.name)}" aria-label="${L(c.name)}"><img src="img/cy-${c.id}.svg" alt=""></button>`).join('')}</div>
         ${s.done === CYCLE.length ? `<button class="btn" data-again="${p.id}">${L(['Νέα έκδοση, νέος κύκλος', 'New version, new cycle'])}</button>` : ''}
@@ -54,6 +55,7 @@ export function renderLab() {
       </div>
     </div>`;
   box.querySelectorAll('.proto details').forEach(d => d.ontoggle = () => opened[d.open ? 'add' : 'delete'](d.dataset.id));
+  box.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => openModel(b.dataset.model); });
   // Clicking a step marks everything up to it done; clicking the last done step undoes it.
   box.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
     const s = lab[b.dataset.proto] ??= { done: 0, version: 1 };

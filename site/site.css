@@ -43,7 +43,7 @@
 /* An element's own colour --c in two more shades: --cs goes under white text, --ct is text in that colour. Both have a contrast of 4.5 or more. */
 [style*="--c:"], .verdict { --k: 96%; --cs: color-mix(in oklab, var(--c) var(--k), black); --ct: light-dark(var(--cs), color-mix(in oklab, var(--c) 70%, white)); }
 [style*="--green"], .verdict { --k: 88%; }
-[style*="--red"], .verdict.bad { --k: 94%; }
+[style*="--red"], .verdict.bad { --k: 92%; }
 [style*="--pink"] { --k: 90%; }
 [style*="--yellow"] { --k: 63%; }
 [style*="--orange"] { --cs: oklch(0.56 0.18 47); } /* mixed with black it would turn brown */
@@ -470,7 +470,12 @@ h3 { color: var(--navy); }
 .projects { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
 .projects b { display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
 .projects b small { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 600; }
-.protos.projects img { aspect-ratio: 16 / 10; }
+.protos.projects img { aspect-ratio: 16 / 10; display: block; }
+.see-3d { position: relative; }
+.see-3d > span { position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 99px; font-size: 13.5px; font-weight: 650;
+  color: #fff; background: oklch(0.2 0.02 255 / .66); border: 1px solid oklch(1 0 0 / .28); backdrop-filter: blur(8px); transition: background .2s; }
+.see-3d:is(:hover, :focus-visible) > span { background: var(--blue); }
+.see-3d .i { width: 17px; height: 17px; }
 .projects p { margin: 14px 16px 0; font-weight: 650; text-align: center; text-wrap: pretty; }
 .projects details { margin: auto 12px 12px; padding-top: 12px; }
 .projects summary { border-radius: 9px; } /* 24 − 3 border − 12 */
