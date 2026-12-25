@@ -470,12 +470,13 @@ const app = [
     const at = () => document.querySelector('#present-at').textContent.split(' / ').map(Number), wrong = [];
     for (let i = 1, n = at()[1]; i <= n; i++) {
       const slide = document.querySelector('#present .ps');
-      if (slide.matches('.ps-see')) for (let j = 0; j < 100 && !slide.querySelector('.see-bar'); j++) await new Promise(r => setTimeout(r, 300));
+      for (const [which, what] of [['.ps-see', '.see-bar'], ['.ps-twin', '.twin-view canvas']]) if (slide.matches(which)) for (let j = 0; j < 100 && !slide.querySelector(what); j++) await new Promise(r => setTimeout(r, 300));
       slide.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} }); // the waves never end
       await Promise.all([...slide.querySelectorAll('img')].map(img => img.decode().catch(() => wrong.push(i + ': picture ' + img.src))));
       if (at()[0] !== i || !slide.querySelector('h1, h2')?.textContent.trim()) wrong.push(i + ': no title');
       if (slide.scrollWidth > slide.clientWidth + 1 || (innerWidth > 1000 && slide.scrollHeight > slide.clientHeight + 1)) wrong.push(i + ': does not fit');
       if (slide.matches('.ps-see') && !slide.querySelector('.see-bar')) wrong.push(i + ': the AI does not read the photo');
+      if (slide.matches('.ps-twin') && !slide.querySelector('.twin-view canvas')) wrong.push(i + ': no digital twin');
       if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     }
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
@@ -487,7 +488,7 @@ const app = [
     await send('Emulation.setEmulatedMedia', { media: 'print' });
     await sleep(300);
     await expect('a slide does not fit on its page', `[...document.querySelectorAll('#slides .ps')].flatMap((s, i) => { const b = s.getBoundingClientRect();
-      return [...s.querySelectorAll('h1, h2, p, li, figcaption, svg, img')].some(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.ps-sea') && (r.bottom > b.bottom + 1 || r.top < b.top - 1 || r.right > b.right + 1); }) ? [i + 1] : []; }).join(', ') || true`);
+      return [...s.querySelectorAll('h1, h2, p, li, figcaption, svg, img, canvas')].some(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.ps-sea') && (r.bottom > b.bottom + 1 || r.top < b.top - 1 || r.right > b.right + 1); }) ? [i + 1] : []; }).join(', ') || true`);
     await send('Emulation.setEmulatedMedia', { media: '' });
     const { result } = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true }), slides = await js("+document.querySelector('#present-at').textContent.split(' / ')[1]");
     const pages = Buffer.from(result.data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g).length;
@@ -549,6 +550,7 @@ const app = [
   [null, "document.querySelector('#model [data-close]').click()", 500],
   // The charts on the dashboard and next to the result, and the printed report made of them.
   ['a chart on the dashboard is wrong', charts('#charts', 4), 0],
+  ['the temperature chart does not say what is usual there', "!!document.querySelector('#chart-temp .band') && !document.querySelector('#chart-temp small').hidden", 0],
   [null, "document.querySelector('.tab[data-tab=compare]').click()", 800],
   ['a chart of the comparison is wrong', charts('#cmp', 1), 0],
   ['the report is not complete', `new Promise(done => {
@@ -567,6 +569,49 @@ const app = [
   })()`, 0],
   ['the picture to share cannot be saved', works('#card a[download]'), 0],
   [null, "document.querySelector('#card [data-close]').click()", 500],
+  // The Digital Twin: the beach is drawn, the litter on it follows the visits, a kind can stand out, and a printer gets a picture.
+  [null, "document.querySelector('#cmp-twin').click()", 0],
+  ['the digital twin does not appear', until("document.querySelector('.page.active .twin-view canvas') && document.querySelector('.twin-facts .card')"), 0],
+  ['the digital twin is not right', `(async () => {
+    const wait = s => new Promise(r => setTimeout(r, s * 1000)), $ = s => document.querySelector('#twin ' + s), all = s => [...document.querySelectorAll('#twin ' + s)], wrong = [];
+    const paper = new OffscreenCanvas(240, 160).getContext('2d', { willReadFrequently: true });
+    const read = from => { paper.clearRect(0, 0, 240, 160); paper.drawImage(from, 0, 0, 240, 160); return paper.getImageData(0, 0, 240, 160).data; };
+    const look = () => { dispatchEvent(new Event('beforeprint')); return read($('.twin-paper')); }, other = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 60), 0);
+    const visit = async (i, number, kinds) => {
+      $('[data-visit="' + i + '"]').click();
+      await wait(6); // the pieces fly
+      if ($('.twin-num b').textContent !== number || all('[data-kind]').length !== kinds) wrong.push('visit ' + i + ': ' + $('.twin-num').innerText + ', ' + all('[data-kind]').length + ' kinds');
+      return look();
+    };
+    $('.twin-view canvas').dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true })); // now it stands still
+    const full = data => data.filter((v, i) => i % 4 === 3 && v === 255).length > 8000;
+    let drawn = false; // on the screen itself a picture can be read only in the moment it is drawn
+    for (let i = 0; i < 100 && !drawn; i++) await new Promise(r => requestAnimationFrame(() => { drawn = full(read($('.twin-view canvas'))); r(); }));
+    if (!drawn) wrong.push('it is empty');
+    const before = await visit(2, '46', 7), waves = other(before, look()), after = await visit(4, '7', 3);
+    if (!full(before) || !full(after)) wrong.push('nothing for the printer');
+    if (other(before, after) < waves * 1.5 + 300) wrong.push('the litter stays: ' + other(before, after) + ', the waves alone ' + waves);
+    const chips = all('.twin-chip').map(c => c.getBoundingClientRect()), frame = $('.twin-view').getBoundingClientRect();
+    if (chips.some(c => !c.width || c.left < frame.left || c.right > frame.right || c.top < frame.top || c.bottom > frame.bottom)) wrong.push('a label is outside the picture');
+    for (const img of all('.twin-kinds img')) { await img.decode(); if (!read(img).some((v, i) => i % 4 === 3 && v)) wrong.push('an empty little picture'); }
+    $('[data-kind]').click();
+    if ($('[data-kind]').getAttribute('aria-pressed') !== 'true') wrong.push('no kind stands out');
+    $('#twin-site').value = [...$('#twin-site').options].at(-1).value;
+    $('#twin-site').dispatchEvent(new Event('change'));
+    await wait(1.5);
+    if (!($('.twin-num b').textContent.length && $('.twin-facts').innerText.includes('EMODnet'))) wrong.push('no beach of the common map');
+    return wrong.join(', ') || true;
+  })()`, 0],
+  [null, async ({ send, expect }) => { // on paper it stands there at once, without fading in
+    await send('Emulation.setEmulatedMedia', { media: 'print' });
+    await expect('the digital twin is not on paper', "(() => { dispatchEvent(new Event('beforeprint')); const s = getComputedStyle(document.querySelector('.twin-paper')); return s.display === 'block' && s.opacity === '1' || s.display + ', opacity ' + s.opacity; })()");
+    await send('Emulation.setEmulatedMedia', { media: '' });
+  }, 0],
+  // A visit's form says what the thermometer will probably show there.
+  [null, "document.querySelector('.tab[data-tab=observations]').click()", 700],
+  [null, "document.querySelector('#obs-list .obs').click()", 300],
+  ['the form does not know how warm the sea usually is there', "/\\d.*Copernicus/.test(document.querySelector('#temp-help').textContent) || document.querySelector('#temp-help').textContent", 0],
+  [null, "document.querySelector('#obs-cancel').click()", 400],
   // The Smart Monitoring Kit: the numbers of the board must reach the visit, and closing the window must let go of its port.
   ['the readings of the kit do not reach the visit', `(async () => {
     ${board}
@@ -634,6 +679,11 @@ await check('/app/#present', 1440, [ // from the website, on a first visit
   ['the link to the presentation does not open it', until("document.querySelector('#present').open && !document.querySelector('#welcome').open"), 0],
   [null, "document.querySelector('#present').close()", 600],
   ['no welcome after the presentation', "document.querySelector('#welcome').open", 0],
+]);
+await check('/app/#twin', 390, [ // a page: the welcome waits until they go to another one
+  ['the link to the digital twin does not show it', until("document.querySelector('.twin-facts .card') && !document.querySelector('dialog[open]')"), 0],
+  [null, "document.querySelector('.tab[data-tab=dashboard]').click()", 1500],
+  ['no welcome after the digital twin', "document.querySelector('#welcome').open", 0],
 ]);
 await check('/app/', 1440, app);
 await check('/app/', 390, app);

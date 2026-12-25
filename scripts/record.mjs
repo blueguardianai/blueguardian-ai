@@ -116,6 +116,8 @@ const T = { // what the captions say: [Greek, English]
   teach: [['Ο άνθρωπος αποφασίζει', 'κάθε έλεγχος τη μαθαίνει κάτι'], ['People decide', 'every check teaches it something']],
   compare: [['Πριν / Μετά', 'είχε αποτέλεσμα η δράση μας;'], ['Before / After', 'did our action make a difference?']],
   share: [['Το αποτέλεσμα', 'μια εικόνα έτοιμη για κοινοποίηση'], ['The result', 'a picture, ready to be shared']],
+  twin: [['Ψηφιακό Δίδυμο', 'η παραλία σε μικρογραφία, από όσα μετρήσατε'], ['Digital Twin', 'the beach in miniature, from what you counted']],
+  clean: [['Μετά τη δράση', '46 απορρίμματα έγιναν 7'], ['After the clean-up', '46 pieces of litter became 7']],
   lab: [['3D Innovation Lab', '12 πρωτότυπα για 3D εκτυπωτή'], ['3D Innovation Lab', '12 prototypes for a 3D printer']],
   print: [['Μοντέλα 3D', 'δείτε τα να τυπώνονται, στρώση στρώση'], ['3D models', 'watch them being printed, layer by layer']],
   table: [['Στο τραπέζι σας', 'σκανάρετε, και το κινητό το βάζει μπροστά σας'], ['On your table', 'scan it, and your phone puts it in front of you']],
@@ -201,6 +203,17 @@ async function film(chrome, lang) {
     js('stage.press()');
     for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, p, { button: 'left', clickCount: 1 });
     await wait(80);
+  };
+  const drag = async (s, dx, dy, way) => { // turns something in 3D
+    const hand = await move(s, 400, dx, dy);
+    await mouse('mousePressed', hand, { button: 'left', clickCount: 1 });
+    js(`stage.point(${JSON.stringify({ x: hand.x + way.x, y: hand.y + way.y })}, 1300)`);
+    for (let i = 1; i <= 40; i++) { // as evenly as stage.point() moves the pointer
+      const t = i / 40, by = t * t * (3 - 2 * t);
+      await wait(1300 / 40);
+      await mouse('mouseMoved', { x: hand.x + way.x * by, y: hand.y + way.y * by }, { button: 'left', buttons: 1 });
+    }
+    await mouse('mouseReleased', { x: hand.x + way.x, y: hand.y + way.y }, { button: 'left', clickCount: 1 });
   };
   const write = async (s, text) => { await click(s, 420, .3); await app(`$(${JSON.stringify(s)}).select()`); for (const key of text) { await send('Input.insertText', { text: key }); await wait(85); } };
   const scroll = (s, by, ms = 900) => js(`stage.scroll(${JSON.stringify(s)}, ${JSON.stringify(by)}, ${ms})`);
@@ -300,26 +313,34 @@ async function film(chrome, lang) {
       await click('#card [data-close]', 500);
       await wait(250);
     },
+    async twin() {
+      caption('twin');
+      await app(`void Object.defineProperty(app, 'devicePixelRatio', { value: 2 })`); // what is in 3D is drawn finer: the film goes near it
+      await tab('twin');
+      await until('the digital twin', `$('.twin-facts .card')`);
+      await wait(300);
+      await click('[data-visit="2"]', 600);
+      await zoom('.twin-card', 1.2, 900);
+      await wait(2300);
+      caption('clean');
+      await click('[data-visit="4"]', 500);
+      await wait(3200); // it flies into the bin
+      await drag('.twin-view canvas', .3, .62, { x: 330, y: -45 });
+      await wait(500);
+      await zoom(null, 1, 500);
+    },
     async lab() {
       caption('lab');
       await tab('ideas');
       await wait(500);
       await scroll('main', '[data-model=turtle-guard]', 1300);
-      await app(`void Object.defineProperty(app, 'devicePixelRatio', { value: 2 })`); // the model is drawn finer: the film goes near it
+      await app(`void Object.defineProperty(app, 'devicePixelRatio', { value: 2 })`);
       await click('[data-model=turtle-guard]', 500, .5, .5);
       await until('the 3D model', `$('#model .turn.ready canvas')`);
       caption('print');
       await zoom('#model .turn', 1.5, 1000);
       await wait(4300);
-      const hand = await move('#model canvas', 400, .22, .55), way = { x: 460, y: 50 };
-      await mouse('mousePressed', hand, { button: 'left', clickCount: 1 });
-      js(`stage.point(${JSON.stringify({ x: hand.x + way.x, y: hand.y + way.y })}, 1300)`);
-      for (let i = 1; i <= 40; i++) { // as evenly as stage.point() moves the pointer
-        const t = i / 40, by = t * t * (3 - 2 * t);
-        await wait(1300 / 40);
-        await mouse('mouseMoved', { x: hand.x + way.x * by, y: hand.y + way.y * by }, { button: 'left', buttons: 1 });
-      }
-      await mouse('mouseReleased', { x: hand.x + way.x, y: hand.y + way.y }, { button: 'left', clickCount: 1 });
+      await drag('#model canvas', .22, .55, { x: 460, y: 50 });
       await wait(700);
       caption('table');
       js('stage.hide()');
@@ -360,7 +381,7 @@ async function film(chrome, lang) {
       await click('#present-open', 600);
       js('stage.hide()');
       await wait(1500);
-      for (const [n, ms] of [[1, 2700], [4, 4000], [2, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
+      for (const [n, ms] of [[1, 2700], [4, 4000], [3, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
     },
     async end() {
       caption();

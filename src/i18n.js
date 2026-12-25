@@ -2,6 +2,10 @@
 export const lang = localStorage.lang ?? 'el'; // Greek unless the visitor switches
 document.documentElement.lang = lang;
 
+// A month as it stands after "in": «τον Νοέμβριο». Browsers only know «Νοεμβρίου».
+const MONTHS = ['Ιανουάριο', 'Φεβρουάριο', 'Μάρτιο', 'Απρίλιο', 'Μάιο', 'Ιούνιο', 'Ιούλιο', 'Αύγουστο', 'Σεπτέμβριο', 'Οκτώβριο', 'Νοέμβριο', 'Δεκέμβριο'];
+export const inMonth = date => (lang === 'el' ? MONTHS[new Date(date).getMonth()] : new Date(date).toLocaleDateString('en-GB', { month: 'long' }));
+
 const T = {
   tagline: ['Από τη γνώση στη δράση', 'From knowledge to action'],
   newVisit: ['Νέα καταγραφή', 'New visit'],
@@ -9,12 +13,39 @@ const T = {
   tabVisits: ['Καταγραφές', 'Visits'],
   tabAi: ['BlueVision AI', 'BlueVision AI'],
   tabCompare: ['Πριν / Μετά', 'Before / After'],
+  tabTwin: ['Ψηφιακό Δίδυμο', 'Digital Twin'],
   tabData: ['Δεδομένα', 'Data'],
   tabCommunity: ['Κοινότητα', 'Community'],
   tabIdeas: ['Λύσεις', 'Solutions'],
   // under the icons, on phones and tablets
-  shNew: ['Νέα', 'New'], shDashboard: ['Πίνακας', 'Dashboard'], shAi: ['AI', 'AI'], shCompare: ['Πριν/Μετά', 'Compare'], shMore: ['Άλλα', 'More'],
+  shNew: ['Νέα', 'New'], shDashboard: ['Πίνακας', 'Dashboard'], shAi: ['AI', 'AI'], shCompare: ['Πριν/Μετά', 'Compare'], shTwin: ['Δίδυμο', 'Twin'], shMore: ['Άλλα', 'More'],
   ideasHint: ['Σχεδιάζουμε λύσεις στο 3D Innovation Lab και αποφασίζουμε μαζί στο παιχνίδι Save Symphonia Bay.', 'Design solutions in the 3D Innovation Lab and decide together in the Save Symphonia Bay game.'],
+
+  // digital twin (twin.js)
+  twinHint: ['Μια παραλία σε μικρογραφία, φτιαγμένη από όσα καταγράφηκαν εκεί. Δείτε την να αλλάζει από επίσκεψη σε επίσκεψη.', 'A beach in miniature, made from what was recorded there. Watch it change from visit to visit.'],
+  twinYours: ['Οι παραλίες σας', 'Your beaches'],
+  twinMap: ['Χάρτης κοινότητας', 'Community map'],
+  twinPicture: ['{site} σε μικρογραφία. Σύρετε ή πατήστε τα βελάκια για να τη γυρίσετε.', '{site} in miniature. Drag it, or press the arrow keys, to turn it.'],
+  twinRest: ['Όπως στην αρχή', 'Back to the first view'],
+  twinTime: ['Οι επισκέψεις με τη σειρά', 'The visits in order'],
+  twinPlay: ['Δείξε πώς αλλάζει', 'Show how it changes'],
+  twinItems: ['τεμάχια σε 100 μέτρα ακτής', 'items on 100 metres of shore'],
+  twinNone: ['Εδώ δεν έχουν μετρηθεί ακόμα απορρίμματα.', 'No litter has been counted here yet.'],
+  twinNotYet: ['Δεν είχαν μετρηθεί ακόμα απορρίμματα.', 'No litter had been counted yet.'],
+  twinLast: ['Εκείνη τη μέρα δεν μετρήθηκαν: είναι όσα βρέθηκαν την προηγούμενη φορά.', 'Not counted on that day: this is what was found the time before.'],
+  twinUsual: ['Copernicus: συνήθως τον {month}', 'Copernicus: usual in {month}'],
+  twinAny: ['Απόρριμμα (δεν σημειώθηκε τι ήταν)', 'Litter (nobody noted what it was)'],
+  twinFound: ['Τι βρέθηκε', 'What was found'],
+  twinPress: ['Πατήστε ένα είδος, για να ξεχωρίσει στην άμμο.', 'Press a kind to make it stand out on the sand.'],
+  twinNoKinds: ['Τα απορρίμματα μετρήθηκαν όλα μαζί, χωρίς τα είδη τους.', 'The litter was counted as a whole, without its kinds.'],
+  twinPer: ['Κάθε αντικείμενο στην εικόνα είναι {n} στην παραλία.', 'Each thing in the picture stands for {n} on the beach.'],
+  twinSea: ['Η θάλασσα εκείνη τη μέρα', 'The sea on that day'],
+  twinHere: ['συνήθως {from}–{to}', 'usually {from}–{to}'],
+  twinSpace: ['Πράσινο: πόσο ζεστή είναι συνήθως η θάλασσα εδώ τον {month}, κατά το Copernicus (ERA5, {years}), από δορυφόρους και μετρήσεις στα ανοιχτά. Στα ρηχά το νερό ζεσταίνεται και κρυώνει πιο εύκολα.',
+    'Green: how warm the sea usually is here in {month}, according to Copernicus (ERA5, {years}), from satellites and measurements at sea. Shallow water warms up and cools down more easily.'],
+  twinAi: ['Τι είδε η AI', 'What the AI saw'],
+  twinWhere: ['Στην άμμο είναι όσα μετρήθηκαν, αλλά σχεδιασμένα πολύ μεγαλύτερα. Πού ακριβώς ήταν το καθένα δεν το ξέρουμε: οι θέσεις είναι τυχαίες.',
+    'On the sand is what was counted, but drawn much larger. We do not know where exactly each piece lay: the places are random.'],
 
   // community + sharing
   communityHint: ['Ό,τι επέλεξαν να μοιραστούν τα σχολεία, σε έναν κοινό χάρτη.', 'What schools chose to share, on one common map.'],
@@ -215,6 +246,7 @@ const T = {
   phUsual: ['συνήθως 7,9 έως 8,3', 'usually 7.9 to 8.3'],
   chartClasses: ['Φωτογραφίες ανά κατηγορία', 'Photos per category'],
   temp: ['Θερμοκρασία (°C)', 'Temperature (°C)'],
+  tempUsual: ['η λωρίδα: το συνηθισμένο εδώ (Copernicus)', 'the band: usual here (Copernicus)'],
   litterItems: ['Απορρίμματα (τεμάχια)', 'Litter (items)'],
   item: ['τεμάχιο', 'item'],
   items: ['τεμάχια', 'items'],
@@ -264,6 +296,8 @@ const T = {
   fPh: ['pH', 'pH'],
   fLitter: ['Απορρίμματα (τεμάχια)', 'Litter (items)'],
   tempHelp: ['Με το θερμόμετρο του kit, λίγο κάτω από την επιφάνεια. Συνήθως 15–27 °C.', "With the kit's thermometer, just below the surface. Usually 15–27 °C."],
+  tempHere: ['Με το θερμόμετρο του kit, λίγο κάτω από την επιφάνεια. Εδώ τον {month} συνήθως {from}–{to} °C, κατά το Copernicus.',
+    "With the kit's thermometer, just below the surface. Usually {from}–{to} °C here in {month}, according to Copernicus."],
   phHelp: ['Πόσο όξινο ή αλκαλικό είναι το νερό. Η θάλασσα έχει συνήθως 7,9–8,3.', 'How acidic or alkaline the water is. Seawater is usually 7.9–8.3.'],
   litterHelp: ['Μετρήστε τα κομμάτια σε 100 m παραλίας, στο ίδιο σημείο κάθε φορά. Έτσι συγκρίνονται οι επισκέψεις μεταξύ τους και με την ελληνική έρευνα.', 'Count the pieces along 100 m of beach, on the same stretch each time. Then visits compare with each other and with the Greek survey.'],
   // the Smart Monitoring Kit (kit.js)
@@ -401,6 +435,8 @@ const T = {
   prKitTitle: ['Μετράμε και ό,τι δεν φαίνεται', "We also measure what you can't see"],
   prKitText: ['Arduino ή micro:bit με αισθητήρες: η θερμοκρασία και το pH του νερού πάνε κατευθείαν στην εφαρμογή.', "An Arduino or a micro:bit with sensors: the water's temperature and pH go straight into the app."],
   prKitWhy: ['Πιο ζεστό ή πιο όξινο νερό δυσκολεύει τη ζωή στη θάλασσα.', 'Warmer or more acidic water makes life in the sea harder.'],
+  prTwin: ['Η παραλία, επίσκεψη με επίσκεψη', 'The beach, visit by visit'],
+  prTwinNote: ['Στην άμμο είναι όσα μετρήθηκαν, πιο μεγάλα και σε τυχαίες θέσεις.', 'On the sand is what was counted, drawn larger and at random places.'],
   prResult: ['Το αποτέλεσμα', 'The result'],
   prExample: ['Το αποτέλεσμα · Παράδειγμα', 'The result · Example'],
   prLess: ['απορρίμματα μετά τη δράση', 'litter after the action'],

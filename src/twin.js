@@ -1,0 +1,263 @@
+// The Digital Twin: a beach in miniature (shore.js), as it was at each of its visits, with a time line to press, to walk
+// through with the arrow keys or to play. Next to it: what was found, what the kit measured and what is usual there (sea.js),
+// and what the AI saw in the photos. app.js has it on a page, present.js on a slide.
+import { t, lang, inMonth } from './i18n.js';
+import { shore } from './shore.js';
+import { calm } from './gl.js';
+import { KINDS, BUOY, HALF, colors, lay, places, shoreline } from './shapes.js';
+import { kitTile } from './kit.js';
+import { usualAt, seaYears } from './sea.js';
+
+const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', STEP = 3000; // milliseconds from one visit to the next when it plays
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const show = (v, digits = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
+const day = (d, how = { dateStyle: 'medium' }) => new Date(d).toLocaleDateString(LOCALE, how);
+const stage = o => (o.stage === 'monitor' ? '' : t('stage_' + o.stage)); // an ordinary visit needs no name
+const kindName = k => t(k === 'any' ? 'twinAny' : 'it_' + k);
+
+// ---------- without WebGL: the beach from above, as a drawing ----------
+
+function flat(look) {
+  const box = Object.assign(document.createElement('div'), { className: 'twin-flat' }), [w, h] = HALF;
+  const say = () => look(([x, y]) => [(x + w) / w / 2, (h - y) / h / 2], { sky: [w * .5, h * .8], buoy: [BUOY[0] - 4, BUOY[1]] });
+  const its = () => box.querySelectorAll('.it');
+  let all;
+  new ResizeObserver(say).observe(box);
+  return {
+    canvas: box,
+    show(visits, name, i) {
+      all = lay(visits);
+      const at = places(all.spots, name), water = Array.from({ length: 51 }, (_, k) => { const x = -w + k * w / 25; return `${x} ${(-shoreline(x)).toFixed(2)}`; }).join('L');
+      box.innerHTML = `<svg viewBox="${-w} ${-h} ${w * 2} ${h * 2}" preserveAspectRatio="none" aria-hidden="true"><rect class="sand" x="${-w}" y="${-h}" width="${w * 2}" height="${h * 2}"/>
+        <path class="sea" d="M${water}V${h}H${-w}Z"/><path class="foam" d="M${water}"/><circle class="buoy" cx="${BUOY[0]}" cy="${-BUOY[1]}" r="3"/>
+        ${all.pieces.map(({ kind, spot, i: n }) => { const [x, y] = at[spot], some = colors(kind);
+          return `<circle class="it" cx="${x.toFixed(1)}" cy="${(-y).toFixed(1)}" r="1.1" fill="${kind === 'butts' ? '#c98a45' : some[n % some.length]}"><title>${kindName(kind)}</title></circle>`; }).join('')}</svg>`;
+      this.to(i);
+      return all.per;
+    },
+    to(i) { its().forEach((c, n) => c.classList.toggle('gone', !all.there[i][n])); say(); },
+    only(kind) { its().forEach((c, n) => c.classList.toggle('dim', !!kind && all.pieces[n].kind !== kind)); },
+    rest() {}, space() {}, under: () => null, icons: () => ({}), photo: () => null,
+  };
+}
+
+// ---------- the beach with its time line ----------
+
+let pic = null; // one picture for the whole app: a browser allows only a few
+let on = null; // where it is now
+const look = (where, spots) => on?.look(where, spots);
+function picture() {
+  if (pic) return pic;
+  try { pic = shore(look); } catch {} // a graphics card that cannot do it
+  pic?.canvas.addEventListener('webglcontextlost', () => { // a phone took the memory back: a new picture
+    pic = null;
+    if (on) twinIn(on.box, on.beach, { ...on.options, from: undefined });
+  });
+  return pic ??= flat(look);
+}
+
+// Was the beach cleaned between these two visits? Then the litter went into the bin, and not back to the sea.
+const cleaned = (visits, a, b) => a < b && (visits[a].stage === 'action' || visits.slice(a + 1, b + 1).some(o => o.stage === 'action' || o.stage === 'after'));
+
+// beach: { name, lat, lon, limit, visits: [{ date, stage, litter, items, temp, ph }] }, the oldest visit first.
+// from: the visit to start playing at; without it, it shows the last one. then(i): hears which visit is shown.
+export const warm = picture; // it takes a moment the first time
+export function twinIn(box, beach, options = {}) {
+  on?.stop();
+  const { visits, limit } = beach, { from, then } = options, last = visits.length - 1, top = Math.max(1, ...visits.map(o => o.litter ?? 0)), counted = visits.some(o => o.litter != null);
+  box.innerHTML = `
+    <div class="twin-scene">
+      <div class="twin-now"><p class="twin-day"></p><p class="twin-num"><b></b> <span></span></p></div><p class="twin-eu" role="status"></p>
+      <div class="twin-view"><p class="twin-chip" data-at="sky" hidden></p><p class="twin-chip" data-at="buoy" hidden></p><p class="twin-tip" hidden></p>
+      <div class="twin-tools"><button type="button" class="btn icon" data-rest data-tip="${t('twinRest')}" aria-label="${t('twinRest')}">${icon('refresh')}</button>${document.fullscreenEnabled
+        ? `<button type="button" class="btn icon" data-full data-tip="${t('mapFull')}" aria-label="${t('mapFull')}">${icon('expand')}</button>` : ''}</div></div>
+    </div>
+    <div class="twin-time" ${last ? '' : 'hidden'}><button type="button" class="btn primary" data-play></button>
+      <div class="twin-days" role="group" aria-label="${t('twinTime')}">${visits.map((o, i) => `<button type="button" data-visit="${i}" style="--v:${((o.litter ?? 0) / top).toFixed(3)}"><b>${o.litter == null ? '' : `${show(o.litter)}<span class="vh"> ${
+        t(o.litter === 1 ? 'item' : 'items')}</span>`}</b><i></i><span>${stage(o) || day(o.date, { year: 'numeric' })}</span><small>${day(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}</div></div>`;
+  const $ = s => box.querySelector(s), scene = $('.twin-view'), row = $('.twin-days'), days = [...row.children], [sky, buoy] = box.querySelectorAll('.twin-chip'), tip = $('.twin-tip');
+  let at = from ?? last, timer, counting, playing = false;
+
+  const mine = on = {
+    box, beach, options, per: 1, // per: how many counted pieces one in the picture stands for
+    get at() { return at; },
+    only: kind => pic.only(kind),
+    icons: kinds => pic.icons(kinds),
+    paper() { // the picture as it is now, for the printer: it cannot take one that WebGL draws
+      const c = pic.photo(at, 1600, Math.round(1600 * scene.clientHeight / scene.clientWidth) || 1000, false);
+      scene.querySelector('.twin-paper')?.remove();
+      if (c) canvas.after(Object.assign(c, { className: 'twin-paper' }));
+    },
+    look(where, spots) { // the two chips stay next to the satellite and the buoy, but inside the picture
+      const { clientWidth: w, clientHeight: h } = scene, within = (v, a, b) => Math.min(b, Math.max(a, v)).toFixed(1);
+      for (const c of [sky, buoy]) if (!c.hidden) {
+        const [x, y] = where(spots[c.dataset.at]);
+        c.style.translate = `${within(x * w - (c === sky ? 0 : c.wide), 8, w - c.wide - 8)}px ${within(y * h - c.tall / 2, 8, h - c.tall - 8)}px`;
+      }
+    },
+    stop() {
+      clearTimeout(timer);
+      cancelAnimationFrame(counting);
+      if (on === mine) on = null;
+    },
+  };
+  const { canvas } = picture();
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', t('twinPicture', { site: beach.name }));
+  scene.prepend(canvas);
+  mine.per = pic.show(visits, beach.name, at);
+
+  const counts = visits.map((o, i) => visits.slice(0, i + 1).findLast(v => v.litter != null)?.litter); // what is on the sand: at a visit without a count what was there before it
+  let shown = counts[at]; // the number runs from one count to the next
+  function number(n) {
+    const out = $('.twin-num b'), a = shown ?? 0, start = performance.now();
+    cancelAnimationFrame(counting);
+    shown = n;
+    const run = now => {
+      const k = Math.min(1, Math.max(0, (now - start) / 1400)), done = k === 1 || a === n || calm.matches;
+      out.textContent = done ? show(n) : show(a + (n - a) * (1 - (1 - k) ** 3), 0);
+      if (!done) counting = requestAnimationFrame(run);
+    };
+    if (n == null) out.textContent = '–'; else run(start);
+  }
+  const measure = () => { for (const c of [sky, buoy]) [c.wide, c.tall] = [c.offsetWidth, c.offsetHeight]; };
+  const sizes = new ResizeObserver(measure); // they grow on a big screen
+  sizes.observe(sky);
+  sizes.observe(buoy);
+  function words() {
+    const o = visits[at], n = o.litter, before = counts[at], here = usualAt(beach.lat, beach.lon, o.date), eu = $('.twin-eu');
+    $('.twin-day').innerHTML = `${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}${day(o.date)}`;
+    number(before);
+    $('.twin-num span').textContent = before == null ? '' : t('twinItems');
+    $('.twin-num').classList.toggle('old', n == null);
+    eu.className = `twin-eu ${n == null ? '' : n <= limit ? 'good' : 'bad'}`;
+    eu.textContent = n == null ? t(!counted ? 'twinNone' : before != null ? 'twinLast' : 'twinNotYet')
+      : n <= limit ? t('underLimit') : t('timesOver', { x: show(n / limit, n / limit < 10 ? 1 : 0) });
+    pic.space(!!here);
+    sky.hidden = !here;
+    if (here) sky.innerHTML = `${icon('sat')}<span><b>${show(here.from)}–${show(here.to)} °C</b><small>${t('twinUsual', { month: inMonth(o.date) })}</small></span>`;
+    buoy.hidden = o.temp == null && o.ph == null;
+    buoy.innerHTML = [o.temp != null && `${icon('thermometer')}<b>${show(o.temp)} °C</b>`, o.ph != null && `${icon('droplet')}<b>pH ${show(o.ph)}</b>`].filter(Boolean).join('');
+    measure();
+    tip.hidden = true;
+    days.forEach((b, i) => { b.setAttribute('aria-pressed', i === at); b.tabIndex = i === at ? 0 : -1; });
+    row.scrollTo({ left: days[at].offsetLeft - (row.clientWidth - days[at].offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' }); // only the row moves, not the page
+    then?.(at);
+  }
+  function go(i) {
+    if (i === at) return;
+    pic.to(i, true, cleaned(visits, at, i));
+    at = i;
+    words();
+  }
+  function play(yes) { // from where it is
+    clearTimeout(timer);
+    playing = yes;
+    $('[data-play]').innerHTML = `${icon(yes ? 'pause' : 'play')}<span>${t(yes ? 'yearsPause' : 'twinPlay')}</span>`; // on a small screen without the words
+    const next = () => {
+      if (!scene.clientWidth) return play(false); // the page was left
+      go(at + 1);
+      if (at < last) timer = setTimeout(next, STEP); else play(false);
+    };
+    if (yes) timer = setTimeout(next, STEP / 2);
+  }
+  $('[data-play]').onclick = () => { if (!playing && at === last) go(0); play(!playing); }; // at the end it starts again
+  days.forEach((b, i) => { b.onclick = () => { play(false); go(i); }; });
+  row.onkeydown = e => {
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key], to = e.key === 'Home' ? 0 : e.key === 'End' ? last : by && Math.min(last, Math.max(0, at + by));
+    if (to == null || box.closest('#present')) return; // there the arrows move the slides
+    e.preventDefault();
+    play(false);
+    go(to);
+    days[at].focus({ preventScroll: true });
+  };
+  $('[data-rest]').onclick = () => { pic.rest(); canvas.focus({ preventScroll: true }); }; // the button goes away
+  $('[data-full]')?.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()));
+
+  // What is this thing on the sand? The mouse over it, or a tap, says so.
+  let down = [0, 0];
+  const ask = e => {
+    const r = scene.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, far = e.pointerType === 'touch' ? 26 : 15;
+    const turned = e.type === 'pointermove' ? e.buttons : Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8, kind = e.target === canvas && !turned && pic.under(x / r.width, y / r.height, far);
+    tip.hidden = !kind;
+    if (!kind) return;
+    tip.textContent = kindName(kind);
+    const half = tip.offsetWidth / 2 + 6;
+    tip.style.translate = `${Math.min(r.width - half, Math.max(half, x)).toFixed()}px ${Math.max(tip.offsetHeight + 8, y - 14).toFixed()}px`;
+  };
+  scene.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true); // before the picture's own (gl.js): it keeps them to itself
+  for (const kind of ['pointermove', 'pointerup']) scene.addEventListener(kind, ask, true);
+  scene.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') tip.hidden = true; });
+
+  words();
+  play(from != null && at < last);
+  return mine;
+}
+addEventListener('beforeprint', () => on?.box.closest('.page.active') && on.paper());
+
+// For paper: a picture of every visit that has a count, with its date and its number. Without WebGL there is nothing to print: false.
+export function twinSheet(box, beach) {
+  const was = on, p = picture(), { name } = beach, visits = beach.visits.filter(o => o.litter != null);
+  was?.stop();
+  p.show(visits, name, 0);
+  p.space(false);
+  const all = visits.map((_, i) => p.photo(i, 960, 640));
+  if (was) twinIn(was.box, was.beach, { ...was.options, from: undefined }); // where it was
+  if (!all[0]) return false;
+  box.style.setProperty('--cols', visits.length < 4 ? visits.length : Math.ceil(visits.length / 2));
+  box.classList.toggle('two', visits.length > 3);
+  box.replaceChildren(...visits.map((o, i) => {
+    const f = document.createElement('figure');
+    f.innerHTML = `<figcaption><b>${show(o.litter)}</b>${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}<span>${day(o.date)}</span></figcaption>`;
+    f.prepend(all[i]);
+    return f;
+  }));
+  return true;
+}
+
+// ---------- the page ----------
+
+let page = null; // what it shows: { key, now, facts }
+const small = {}; // the little pictures of the kinds, once they are drawn
+
+// Each visit of the beach also has { notes, photos: [{ url, name, color }] }, or { url, busy } while the AI has no answer yet: what to say meanwhile.
+// wire(box): lets photos open. source: who counted.
+export function showTwin(box, beach, { wire, source }) {
+  const key = JSON.stringify([beach.name, beach.lat, beach.lon, beach.visits.map(({ date, stage, litter, items, temp, ph }) => [date, stage, litter, items, temp, ph])]);
+  let now = page?.now, chosen = page?.chosen; // chosen: the kind that stands out, as long as a visit has it
+  const facts = i => {
+    const o = beach.visits[i], items = Object.entries(o.items ?? {}).filter(([k, n]) => n > 0 && KINDS.includes(k)).sort((a, b) => b[1] - a[1]), side = box.querySelector('.twin-facts');
+    const here = usualAt(beach.lat, beach.lon, o.date), read = ['temp', 'ph'].filter(k => o[k] != null), missing = items.map(([k]) => k).filter(k => !small[k]);
+    if (missing.length) Object.assign(small, now.icons(missing));
+    side.innerHTML = `
+      ${o.litter ? `<section class="card"><h2>${t('twinFound')}</h2>${items.length ? `<ul class="twin-kinds">${items.map(([k, n]) => `<li><button type="button" data-kind="${k}" aria-pressed="false" style="--v:${(n / items[0][1]).toFixed(3)}">
+        ${small[k] ? `<img src="${small[k]}" alt="">` : `<i class="dot" style="--c:${colors(k)[0]}"></i>`}<span>${kindName(k)}</span><b>${show(n)}</b></button></li>`).join('')}</ul>
+        <p class="hint twin-press">${t('twinPress')}</p>` : `<p class="hint">${t('twinNoKinds')}</p>`}${now.per > 1 ? `<p class="hint">${t('twinPer', { n: show(now.per) })}</p>` : ''}</section>` : ''}
+      ${read.length ? `<section class="card"><h2>${t('twinSea')}</h2><div class="kit-now">${read.map(k => kitTile(k, o[k], { here: k === 'temp' && here && { ...here, says: t('twinHere', { from: show(here.from), to: show(here.to) }) } })).join('')}</div>
+        ${here && o.temp != null ? `<p class="hint">${t('twinSpace', { month: inMonth(o.date), years: seaYears() })}</p>` : ''}</section>` : ''}
+      ${o.photos.length ? `<section class="card"><h2>${t('twinAi')}</h2><div class="twin-photos" data-photos="${esc(JSON.stringify(o.photos.map(p => p.url)))}" data-cap="${esc(beach.name)}">${o.photos.map((p, n) => `<button type="button" data-i="${n}"
+        aria-label="${t('photoOf', { i: n + 1, n: o.photos.length })}${p.name ? `: ${esc(p.name)}` : ''}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.name ? `<span style="--c:${p.color}"><i class="dot"></i>${esc(p.name)}</span>`
+        : p.busy ? `<span class="busy">${esc(p.busy)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
+      ${o.notes ? `<section class="card"><h2>${t('fNotes')}</h2><p class="notes">${esc(o.notes)}</p></section>` : ''}
+      <p class="hint">${t('twinWhere')}</p>${source ? `<p class="hint">${source}</p>` : ''}`;
+    wire(side);
+    const kinds = [...side.querySelectorAll('[data-kind]')], choose = kind => {
+      page.chosen = chosen = kinds.some(b => b.dataset.kind === kind) ? kind : null;
+      kinds.forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === chosen));
+      now.only(chosen);
+    };
+    choose(chosen);
+    kinds.forEach(b => { b.onclick = () => {
+      choose(b.dataset.kind === chosen ? null : b.dataset.kind);
+      box.querySelector('.twin-view').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+    }; });
+  };
+  if (page?.key !== key || on !== now) { // else it is the same beach, only the AI has read on
+    page = chosen = null;
+    box.innerHTML = '<div class="card twin-card"></div><div class="twin-facts"></div>';
+    now = twinIn(box.firstElementChild, beach, { then: i => page?.facts(i) });
+  }
+  page = { key, now, facts, chosen };
+  facts(now.at);
+}

@@ -31,14 +31,21 @@ const day = 864e5, l = line([[0, 8.1], [10, 8.0], [40, 8.05]].map(([d, value]) =
 fine(l);
 const xs = nums(l, 'circle', 'cx');
 assert.ok(Math.abs((xs[2] - xs[0]) / (xs[1] - xs[0]) - 4) < .02, 'ten and forty days');
-const [y, h] = [nums(l, 'rect', 'y')[0], nums(l, 'rect', 'height')[0]];
-assert.ok(nums(l, 'circle', 'cy').every(cy => cy > y && cy < y + h), 'these values are inside the usual range');
+const band = svg => svg.match(/class="band" d="M([^Z]+)Z"/)[1].split('L').map(p => p.split(' ').map(Number)), rows = list => [Math.min(...list.map(p => p[1])), Math.max(...list.map(p => p[1]))];
+const [high, low] = rows(band(l));
+assert.ok(nums(l, 'circle', 'cy').every(cy => cy > high && cy < low), 'these values are inside the usual range');
 fine(line([{ at: 5, value: 20, label: 'x', say: 'x' }], { width: 200 })); // one visit
 // With a range the axis is given: 0 at the bottom, 10 at the top, 5 in the middle.
 const fixed = line([0, 10, 5].map((value, at) => ({ at, value, label: `${at}`, say: `${value}` })), { width: 200, height: 118, range: [0, 10], band: { from: 5, to: 10, label: 'goal' } });
 fine(fixed);
 assert.deepEqual(nums(fixed, 'circle', 'cy'), [96, 14, 55]);
-assert.deepEqual(nums(fixed, 'rect', 'height'), [41], 'the goal is the upper half');
+assert.deepEqual(rows(band(fixed)), [14, 55], 'the goal is the upper half');
+// What is usual can change with the season: the band follows it, from edge to edge.
+const warm = at => ({ from: 14 + at / day / 10, to: 16 + at / day / 10 }), season = line([0, 100].map(d => ({ at: d * day, value: 15 + d / 10, label: `${d}`, say: `${d}` })), { width: 400, band: { at: warm, label: 'usual' } }), edge = band(season);
+fine(season);
+assert.ok(edge.length > 20 && edge.every(([x, y]) => x >= 0 && x <= 400 && y >= 0 && y <= 132));
+assert.ok(edge[0][1] - edge[edge.length / 2 - 1][1] > 60, 'it climbs with the sea');
+fine(line([{ at: 3 * day, value: 15, label: 'x', say: 'x' }], { width: 200, band: { at: warm, label: 'usual' } })); // one visit
 
 // The strip: a dot per beach, further right the more litter, and the own count between the right ones.
 const s = strip([5, 20, 200, 2000], { value: 100, label: 'Mine' }, { width: 600, limit: { value: 20, labels: ['EU limit', '20'] } });

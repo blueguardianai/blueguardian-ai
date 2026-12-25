@@ -96,12 +96,13 @@ const numbers = () => Object.keys(SENSORS).filter(k => lists[k].length);
 const note = () => body.querySelector('.kit-note');
 const say = key => { if (note().dataset.says !== key) note().textContent = (note().dataset.says = key) && t(key); }; // once: it is read aloud
 
-// One number, big, and where it stands on its scale. list: the numbers before it, as a thin curve.
-export const kitTile = (k, value, { steady, list } = {}) => {
-  const { name, unit, digits, calm, scale: [low, high], sea } = SENSORS[k], at = n => Math.min(1, Math.max(0, (n - low) / (high - low))).toFixed(3);
+// One number, big, and where it stands on its scale. list: the numbers before it, as a thin curve. here: { from, to, says },
+// what is usual at this very place (sea.js), instead of what the sea has anywhere.
+export const kitTile = (k, value, { steady, list, here } = {}) => {
+  const { name, unit, digits, calm, scale: [low, high], sea: any } = SENSORS[k], sea = here ? [here.from, here.to] : any, at = n => Math.min(1, Math.max(0, (n - low) / (high - low))).toFixed(3);
   return `<div class="tile"><span>${t(name)}</span>
     <b>${local(value, digits)}<small>${unit}</small>${steady ? icon('check') : ''}</b>${list ? curve(list, calm) : ''}
-    <p class="kit-scale" style="--from:${at(sea[0])};--to:${at(sea[1])};--at:${at(value)}"><i></i><small>${t('kitSea', { from: local(sea[0]), to: local(sea[1]) })}</small></p></div>`;
+    <p class="kit-scale" style="--from:${at(sea[0])};--to:${at(sea[1])};--at:${at(value)}"><i></i><small>${here?.says ?? t('kitSea', { from: local(sea[0]), to: local(sea[1]) })}</small></p></div>`;
 };
 
 // Fills the places .kit-now, .kit-note and .kit-ways of `box`. then({ temp, ph }): gets the numbers when somebody takes them over.

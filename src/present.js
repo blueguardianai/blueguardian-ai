@@ -35,11 +35,12 @@ function tested({ all, table }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, kit, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, twin, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   const steps = [['list', 'blue', 'prStep1'], ['scan', 'purple', 'prStep2'], ['flag', 'green', 'prStep3'], ['refresh', 'orange', 'prStep4']];
-  // stay: how many seconds when it runs by itself. hands: it needs somebody, so it is left out there and on paper.
+  // stay: how many seconds when it runs by itself. hands: it needs somebody, so it is left out there and on paper. soon: what
+  // to get ready while the slide before it is on.
   return [
     { stay: 8, html: `<section class="ps ps-title">${waves}<img class="ps-logo" src="../build/favicon.png" alt=""><p class="ps-kicker">${app.esc(school)}</p>
         <h1>BlueGuardian AI</h1><p class="ps-lead">${t('tagline')}</p><p class="ps-keys">${t('prKeys')}</p></section>` },
@@ -63,6 +64,9 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
         <div><div class="kit-now">${['temp', 'ph'].filter(k => kit[k] != null).map(k => kitTile(k, kit[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
       enter: el => { showKit(el); el.querySelector('[data-way]')?.setAttribute('data-main', ''); return stopKit; } }, // Enter connects
+    { stay: 5 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
+        <p class="ps-source">${app.esc(twin.name)}${twin.demo ? ` · ${t('example')}` : ''}<br>${t('prTwinNote')}</p></section>`,
+      soon: () => setTimeout(() => dlg.open && twinCode().then(code => code.warm()), 1200), enter: el => playTwin(el, twin), print: el => printTwin(el, twin) },
     { stay: 13, html: `<section class="ps ps-result ${result.pct < 0 ? 'good' : 'bad'}">${head(result.demo ? t('prExample') : t('prResult'), `${count(Math.abs(result.pct), result.pct < 0 ? '−' : '+', '%')} ${t('prLess')}`)}
         <p class="ps-lead">${app.esc(result.site)}</p>
         <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
@@ -86,6 +90,17 @@ function printModels(el) {
   small.forEach((b, i) => { b.onclick = () => { chosen = i; box.innerHTML = modelHtml(i); mark(); print(); }; });
   mark();
   setTimeout(() => el.isConnected && !box.querySelector('canvas') && print(), 900); // the slide and the photo arrive first
+}
+
+// The Digital Twin's slide: the beach goes through its visits, up to the end of the clean-up. On paper all of them are there at once.
+const twinCode = () => import('./twin.js');
+function playTwin(el, beach) {
+  let gone = false, shown;
+  twinCode().then(({ twinIn }) => { if (!gone) shown = twinIn(el.querySelector('.ps-beach'), beach, { from: 0 }); });
+  return () => { gone = true; shown?.stop(); };
+}
+async function printTwin(el, beach) {
+  if (!(await twinCode()).twinSheet(el.querySelector('.ps-beach'), beach)) throw new Error('No WebGL');
 }
 
 // The AI reads the photo of this slide: a dot at every spot of it, and in words how many show litter.
@@ -122,6 +137,7 @@ function go(i) {
   $('#present-at').textContent = `${i + 1} / ${slides.length}`;
   dlg.style.setProperty('--done', (i + 1) / slides.length);
   Object.assign(document.createElement('div'), { innerHTML: slides[i + 1]?.html ?? '' }); // its pictures load now, not when it comes
+  slides[i + 1]?.soon?.();
   stage.focus({ preventScroll: true });
   later(slides[i].stay ?? 15);
 }
@@ -157,7 +173,7 @@ async function print16x9() {
   where.textContent = t('prPdfWait');
   paper.innerHTML = `<style>@page { size: 13.333in 7.5in; margin: 0; }</style>${on.map(s => s.html).join('')}`;
   const pages = paper.querySelectorAll('.ps');
-  await Promise.all(on.map((s, i) => s.print && Promise.race([s.print(pages[i]), soon]).catch(() => pages[i].remove()))); // no AI, no slide about it
+  await Promise.all(on.map((s, i) => s.print && Promise.race([s.print(pages[i]), soon]).catch(() => pages[i].remove()))); // no AI or no 3D, no slide about it
   await Promise.all([...paper.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
   if (dlg.open && document.fullscreenElement) await new Promise(r => { // the browser's print window has no place there
     document.addEventListener('fullscreenchange', r, { once: true });

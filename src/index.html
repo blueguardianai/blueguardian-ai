@@ -72,6 +72,8 @@
     <symbol id="i-screen" viewBox="0 0 24 24"><path d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5"/></symbol>
     <symbol id="i-table" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M12 7.4 8 9.6v4.8l4 2.2 4-2.2V9.6Z"/><path d="m8 9.6 4 2.2 4-2.2M12 11.8v4.8"/></symbol>
     <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.8 4 7.2v9.6l8 4.4 8-4.4V7.2Z"/><path d="m4 7.2 8 4.5 8-4.5M12 11.7v9.5"/></symbol>
+    <symbol id="i-twin" viewBox="0 0 24 24"><path d="m12 3.2-9 4.9 9 4.9 9-4.9Z"/><path d="M3 8.1v7.4l9 5.3 9-5.3V8.1M3 11.6l9 5.1 9-5.1"/></symbol>
+    <symbol id="i-sat" viewBox="0 0 24 24"><path d="m13 7-4-4-4 4 4 4M17 11l4 4-4 4-4-4M8.5 11.5l4 4 5-5-4-4ZM3 15a6 6 0 0 0 6 6M3 19a2 2 0 0 0 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
   </svg>
@@ -86,8 +88,9 @@
     <button class="tab" data-tab="observations" data-t-tip="visitsHint"><svg class="i"><use href="#i-list"/></svg><span data-t="tabVisits"></span><small data-t="tabVisits"></small></button>
     <button class="tab" data-tab="ai" data-t-tip="aiHint"><svg class="i"><use href="#i-scan"/></svg><span data-t="tabAi"></span><small data-t="shAi"></small><b class="count" id="todo-count" hidden></b></button>
     <button class="tab" data-tab="compare" data-t-tip="compareHint"><svg class="i"><use href="#i-compare"/></svg><span data-t="tabCompare"></span><small data-t="shCompare"></small></button>
-    <!-- On a phone these three open from "More" (style.css). -->
+    <!-- On a phone these four open from "More" (style.css). -->
     <div id="more" popover>
+      <button class="tab" data-tab="twin" data-t-tip="twinHint"><svg class="i"><use href="#i-twin"/></svg><span data-t="tabTwin"></span><small data-t="shTwin"></small></button>
       <button class="tab" data-tab="ideas" data-t-tip="ideasHint"><svg class="i"><use href="#i-bulb"/></svg><span data-t="tabIdeas"></span><small data-t="tabIdeas"></small></button>
       <button class="tab" data-tab="community" data-t-tip="communityHint"><svg class="i"><use href="#i-users"/></svg><span data-t="tabCommunity"></span><small data-t="tabCommunity"></small></button>
       <button class="tab" data-tab="data" data-t-tip="dataHint"><svg class="i"><use href="#i-database"/></svg><span data-t="tabData"></span><small data-t="tabData"></small></button>
@@ -145,11 +148,12 @@
             <figure class="chart" id="chart-litter"><figcaption data-t="chartLitter100"></figcaption><div></div></figure>
             <figure class="chart" id="chart-place"><figcaption></figcaption><div></div></figure>
             <div class="two">
-              <figure class="chart warm" id="chart-temp"><figcaption data-t="temp"></figcaption><div></div></figure>
+              <figure class="chart warm" id="chart-temp"><figcaption><span data-t="temp"></span> <small data-t="tempUsual"></small></figcaption><div></div></figure>
               <figure class="chart" id="chart-ph"><figcaption>pH <small data-t="phUsual"></small></figcaption><div></div></figure>
             </div>
             <figure class="chart" id="chart-classes"><figcaption><span data-t="chartClasses"></span> <span id="classes-count"></span></figcaption><div></div></figure>
           </div>
+          <button type="button" class="btn" id="dash-twin"><svg class="i"><use href="#i-twin"/></svg><span data-t="tabTwin"></span></button>
           <p class="empty" id="charts-empty" data-t="noData" hidden></p>
         </div>
       </div>
@@ -188,12 +192,19 @@
         <div class="row">
           <select id="cmp-site" data-t-aria-label="fBeach"></select>
           <select id="cmp-round" data-t-aria-label="stage_action" hidden></select>
+          <button class="btn" id="cmp-twin" hidden><svg class="i"><use href="#i-twin"/></svg><span data-t="tabTwin"></span></button>
           <button class="btn" id="cmp-report" hidden><svg class="i"><use href="#i-download"/></svg><span data-t="reportBtn"></span></button>
           <button class="btn" id="cmp-card" hidden><svg class="i"><use href="#i-image"/></svg><span data-t="cardBtn"></span></button>
         </div>
       </header>
       <div id="cmp"></div>
       <article id="report"></article>
+    </section>
+
+    <section id="twin" class="page">
+      <header class="head"><div><h1 data-t="tabTwin"></h1><p class="hint" data-t="twinHint"></p></div>
+        <select id="twin-site" data-t-aria-label="fBeach"></select></header>
+      <div id="twin-box" class="twin"></div>
     </section>
 
     <section id="ideas" class="page">
@@ -235,7 +246,7 @@
       <div class="settings">
         <div class="card wide" id="check-card"><div><h2 data-t="ckTitle"></h2><p data-t="ckText"></p></div>
           <button class="btn" id="check-go"><svg class="i"><use href="#i-screen"/></svg><span data-t="ckGo"></span></button>
-          <ul class="ready-list" id="check-list" role="status"></ul>
+          <div role="status"><ul class="ready-list" id="check-list"></ul></div>
         </div>
         <div class="card" id="offline-card"><h2 data-t="offTitle"></h2><p id="offline-text"></p>
           <ul class="ready-list" id="offline-list"></ul>
@@ -284,7 +295,7 @@
             <small id="stage-help"></small>
           </label>
           <button type="button" id="obs-kit" class="btn wide" hidden><svg class="i"><use href="#i-plug"/></svg><span data-t="kitOpen"></span></button>
-          <label><span><span data-t="fTemp"></span> <em data-t="optional"></em></span><input name="temp" type="number" step="0.1" min="-5" max="45" inputmode="decimal"><small data-t="tempHelp"></small></label>
+          <label><span><span data-t="fTemp"></span> <em data-t="optional"></em></span><input name="temp" type="number" step="0.1" min="-5" max="45" inputmode="decimal"><small id="temp-help"></small></label>
           <label><span><span data-t="fPh"></span> <em data-t="optional"></em></span><input name="ph" type="number" step="0.01" min="0" max="14" inputmode="decimal"><small data-t="phHelp"></small></label>
           <label><span><span data-t="fLitter"></span> <em data-t="optional"></em></span><input name="litter" type="number" step="1" min="0" max="100000" inputmode="numeric"><small data-t="litterHelp"></small></label>
           <details class="wide count-by" id="obs-items"><summary><span data-t="countByType"></span> <em data-t="optional"></em></summary>

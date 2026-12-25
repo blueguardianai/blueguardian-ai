@@ -66,20 +66,22 @@ export function columns(points, { width, height = 200, limit, format = String, n
     + '</svg>';
 }
 
-// Values over time, at their true distance: points { at (ms), value, label, say }. band: { from, to, label }, the usual range.
+// Values over time, at their true distance: points { at (ms), value, label, say }. band: { from, to, label }, the usual range,
+// or { at(ms) => { from, to }, label } where it changes with the season.
 // range: [from, to] of the axis, so that several charts can be compared; without it, what the values need.
 export function line(points, { width, height = 132, band, range, format = String, name = '' }) {
   points = points.filter(p => p.value != null);
-  const values = points.map(p => p.value), top = 14, bottom = height - 22;
-  let lo = Math.min(...values, band?.from ?? Infinity), hi = Math.max(...values, band?.to ?? -Infinity);
+  const values = points.map(p => p.value), top = 14, bottom = height - 22, t0 = points[0]?.at, span = points.at(-1)?.at - t0;
+  const parts = band?.at && span ? 40 : 1, usual = band && Array.from({ length: parts + 1 }, (_, i) => [i / parts, band.at ? band.at(t0 + span * i / parts) : band]); // from the left to the right
+  let lo = Math.min(...values, ...(usual ?? []).map(([, u]) => u.from)), hi = Math.max(...values, ...(usual ?? []).map(([, u]) => u.to));
   const room = Math.max((hi - lo) * .12, .05);
   [lo, hi] = range ?? [lo - room, hi + room];
-  const axis = range ? ticks(lo, hi, 2) : band ? [band.from, band.to] : ticks(lo, hi, 3), half = widest(points.map(p => p.label)) / 2;
+  const axis = range ? ticks(lo, hi, 2) : band?.from ? [band.from, band.to] : ticks(lo, hi, 3), half = widest(points.map(p => p.label)) / 2;
   const left = Math.ceil(Math.max(widest(axis.map(format)) + 8, half - 6)), right = width - Math.max(wide(format(points.at(-1)?.value ?? ''), true) + 12, half - 6);
-  const y = v => bottom - (v - lo) / (hi - lo) * (bottom - top), t0 = points[0]?.at, span = points.at(-1)?.at - t0;
+  const y = v => bottom - (v - lo) / (hi - lo) * (bottom - top), edge = side => (([k, u]) => `${n1(k === 0 ? left : k === 1 ? right : left + 6 + k * (right - left - 12))} ${n1(y(u[side]))}`);
   const x = p => (span ? left + 6 + (p.at - t0) / span * (right - left - 12) : (left + right) / 2), xs = points.map(x), last = points.length - 1;
   return open('line', width, height, sayAll(name, points) + (band ? `. ${band.label}` : ''))
-    + (band ? `<rect class="band" x="${left}" y="${n1(y(band.to))}" width="${n1(right - left)}" height="${n1(y(band.from) - y(band.to))}"/>` : '')
+    + (band ? `<path class="band" d="M${[...usual.map(edge('to')), ...usual.map(edge('from')).reverse()].join('L')}Z"/>` : '')
     + axis.map(v => `<path class="grid" d="M${left} ${n1(y(v))}H${n1(right)}"/>${text(left - 8, y(v) + 4, format(v), '', 'end')}`).join('')
     + `<path class="path" d="M${points.map((p, i) => `${n1(xs[i])} ${n1(y(p.value))}`).join('L')}"/>`
     + points.map((p, i) => `<g class="pt" data-i="${i}"><circle class="mark" cx="${n1(xs[i])}" cy="${n1(y(p.value))}" r="4.5"/></g>`).join('')

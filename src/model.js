@@ -5,32 +5,35 @@ import { t, lang } from './i18n.js';
 import { PROTOTYPES } from './ideas-data.js';
 import { PRINTER, LAYER, printed, readStl, rounds } from './stl.js';
 import { qrSvg } from './qr.js';
+import { program, fit, ways, lens, orbit, calm } from './gl.js';
 
 const $ = s => document.querySelector(s);
 const L = pair => pair[lang === 'el' ? 0 : 1];
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- the picture ----------
 
 const SOLID = [`
 layout(location = 0) in vec3 at; layout(location = 1) in vec3 dir; uniform mat4 cam; uniform vec4 place; out vec3 p, n;
 void main() { p = at * place.w + place.xyz; n = dir; gl_Position = cam * vec4(p, 1); }`, `
-in vec3 p, n; uniform vec3 eye, up, side, color; uniform float cut, layer, heat; out vec4 o;
+in vec3 p, n; uniform vec3 eye, up, side, color; uniform vec4 pixel; uniform float cut, layer, heat; out vec4 o;
 void main() {
-  if (p.z > cut) discard; // not printed yet
+  // How high this is: along the line of sight through the pixel. p.z itself is far off in a triangle seen from its thin side.
+  vec3 back = cross(side, up), ray = side * (gl_FragCoord.x * pixel.x - pixel.z) + up * (gl_FragCoord.y * pixel.y - pixel.w) - back;
+  float z = eye.z + ray.z * dot(eye - p, back);
+  if (z > cut) discard; // not printed yet
   vec3 look = normalize(eye - p), c;
   if (gl_FrontFacing) {
-    float l = p.z / layer, seen = smoothstep(.55, .2, fwidth(l)); // the layers of a print, while they are wide enough to see
+    float l = z / layer, seen = smoothstep(.55, .2, fwidth(l)); // the layers of a print, while they are wide enough to see
     vec3 m = normalize(n), key = normalize(look + up * .8 - side * .7);
     m = normalize(m + vec3(0, 0, (abs(fract(l) * 2. - 1.) * 2. - 1.) * .28 * seen * (1. - m.z * m.z)));
     c = color * (.34 + .18 * m.z + .78 * max(dot(m, key), 0.)) + .16 * pow(max(dot(m, normalize(key + look)), 0.), 36.) + .1 * pow(1. - max(dot(m, look), 0.), 4.);
   } else { // we look into it: the layer being printed now, with its criss-cross filling
-    vec2 q = (eye + (p - eye) * (cut - eye.z) / (p.z - eye.z)).xy / (layer * 5.), d = vec2(q.x + q.y, q.x - q.y);
+    vec2 q = (eye + ray * (cut - eye.z) / ray.z).xy / (layer * 5.), d = vec2(q.x + q.y, q.x - q.y);
     vec2 line = smoothstep(.1 + fwidth(d), vec2(.1), .5 - abs(fract(d) - .5));
     c = color * mix(.42, 1.15, max(line.x, line.y));
   }
-  float hot = heat * smoothstep(4. * layer, 0., cut - p.z) * (gl_FrontFacing ? .9 : .35); // fresh plastic glows
+  float hot = heat * smoothstep(4. * layer, 0., cut - z) * (gl_FrontFacing ? .9 : .35); // fresh plastic glows
   o = vec4(pow(mix(c, vec3(1.2, .5, .08), hot), vec3(1. / 2.2)), 1);
 }`];
 const FLOOR = [`
@@ -73,24 +76,7 @@ function start() {
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) return null;
 
-  const program = codes => {
-    const p = gl.createProgram(), where = {};
-    codes.forEach((code, i) => {
-      const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
-      gl.shaderSource(s, `#version 300 es\nprecision highp float;${code}`);
-      gl.compileShader(s);
-      gl.attachShader(p, s);
-    });
-    gl.linkProgram(p);
-    return values => { // from now on this program, with these values
-      gl.useProgram(p);
-      for (const [name, v] of Object.entries(values)) {
-        const at = where[name] ??= gl.getUniformLocation(p, name);
-        if (v.length === 16) gl.uniformMatrix4fv(at, false, v); else if (v.length) gl[`uniform${v.length}fv`](at, v); else gl.uniform1f(at, v);
-      }
-    };
-  };
-  const solid = program(SOLID), floor = program(FLOOR), shadow = program(SHADE);
+  const solid = program(gl, SOLID), floor = program(gl, FLOOR), shadow = program(gl, SHADE);
   const shape = () => { // something to draw: fill() gives it its corners
     const all = gl.createVertexArray(), buffers = [gl.createBuffer(), gl.createBuffer()];
     gl.bindVertexArray(all);
@@ -119,7 +105,6 @@ function start() {
   gl.enable(gl.BLEND);
 
   let model = null, layer = 0, printing = false, say; // layer: printed so far
-  let { turn, tilt, zoom } = REST, speed = 0, spin = 0; // speed: how fast it turns now, spin: how fast when left alone
   let color, shaded, due = 0, last = 0, lift = 0, head = [0, 0], went = 0; // the nozzle: how far above the print, where, and how far along its round
   const tell = () => say?.(Math.round(layer), model.layers, printing);
 
@@ -139,8 +124,7 @@ function start() {
   }
 
   function draw() {
-    const [width, height] = [canvas.clientWidth, canvas.clientHeight].map(v => Math.round(v * Math.min(2, devicePixelRatio)));
-    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+    const [width, height] = fit(canvas);
     const { layers, scale, around, reach, size: [, , tall] } = model, done = layer >= layers, cut = done ? 1e6 : layer * LAYER / scale;
     gl.enable(gl.DEPTH_TEST);
     gl.bindVertexArray(thing.all);
@@ -148,21 +132,15 @@ function start() {
     drawShade(printing ? Math.ceil(layer * steps) / steps * LAYER / scale : cut, Math.round(Math.min(48, Math.max(12, (printing ? 1e6 : 25e5) / model.corners))));
 
     // The camera looks at the middle of the model, far enough away for all of it, whichever way it turns.
-    const [c, s, ct, st] = [Math.cos(turn), Math.sin(turn), Math.cos(tilt), Math.sin(tilt)], wide = FOV * width / height, h = tall / 2;
-    const back = [ct * c, ct * s, st], side = [-s, c, 0], up = [-st * c, -st * s, ct], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const three = ways(seen), { back, side, up } = three, ct = Math.cos(seen.tilt), st = Math.sin(seen.tilt), wide = FOV * width / height, h = tall / 2;
     const fits = Math.max(h * st + around * Math.hypot(ct, 1 / wide), ...[h, -h].flatMap(z => [around, -around].map(x => x * ct + z * st + Math.abs(z * ct - x * st) / FOV)));
-    const away = fits * 1.04 * zoom, near = Math.max(away * .04, away - around * 2 - tall), far = away + reach * 3;
-    const eye = back.map((v, i) => v * away + (i === 2 ? h : 0)), A = (far + near) / (near - far), B = 2 * far * near / (near - far);
-    const cam = new Float32Array(16);
-    [[side, 1 / wide, 0], [up, 1 / FOV, 0], [back, A, B], [back, -1, 0]].forEach(([to, by, plus], row) => {
-      for (let i = 0; i < 3; i++) cam[i * 4 + row] = to[i] * by;
-      cam[12 + row] = plus - dot(to, eye) * by;
-    });
+    const away = fits * 1.04 * seen.zoom, eye = back.map((v, i) => v * away + (i === 2 ? h : 0));
+    const cam = lens(three, eye, FOV, wide, Math.max(away * .04, away - around * 2 - tall), away + reach * 3);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    solid({ cam, eye, up, side, color, cut, layer: model.stripe, heat: printing ? 1 : 0, place: [0, 0, 0, 1] });
+    solid({ cam, eye, up, side, pixel: [2 * wide / width, 2 * FOV / height, wide, FOV], color, cut, layer: model.stripe, heat: printing ? 1 : 0, place: [0, 0, 0, 1] });
     gl.blendFunc(gl.ONE, gl.ZERO);
     gl.drawArrays(gl.TRIANGLES, 0, model.corners);
     if (lift < tall + around * 2) {
@@ -194,67 +172,13 @@ function start() {
         head = head.map((v, i) => v + (to[i] - v) * Math.min(1, step * 22));
       }
     } else if (lift < 1e4) lift = lift * (1 + step * 6) + step * model.size[2]; // done: up and away
-    if (!fingers.size) {
-      speed += (spin - speed) * Math.min(1, step * 2.5);
-      if (Math.abs(speed - spin) < .001) speed = spin;
-      turn += speed * step;
-    }
+    seen.step(step);
     draw();
-    if (printing || speed || fingers.size || lift < 1e4) wake();
+    if (printing || seen.moving || lift < 1e4) wake();
   }
   const wake = () => { due ||= requestAnimationFrame(frame); };
 
-  // One finger or the mouse turns it, two fingers or the wheel bring it closer.
-  const fingers = new Map(), apart = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
-  let moved = 0;
-  canvas.onpointerdown = e => {
-    if (e.button) return;
-    e.stopPropagation(); // a presentation would take it for a swipe
-    canvas.setPointerCapture(e.pointerId);
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    spin = speed = 0;
-    moved = e.timeStamp;
-    wake();
-  };
-  canvas.onpointermove = e => {
-    const was = fingers.get(e.pointerId), now = { x: e.clientX, y: e.clientY };
-    if (!was) return;
-    if (fingers.size > 1) {
-      const before = apart([...fingers.values()]);
-      fingers.set(e.pointerId, now);
-      closer(before / Math.max(1, apart([...fingers.values()])));
-      return;
-    }
-    fingers.set(e.pointerId, now);
-    const by = (was.x - now.x) * .011;
-    turn += by;
-    tilt = Math.min(1.5, Math.max(.04, tilt + (now.y - was.y) * .009));
-    speed = .7 * speed + .3 * by / Math.max(.004, (e.timeStamp - moved) / 1000); // it goes on turning a little when let go
-    moved = e.timeStamp;
-    canvas.parentElement.classList.add('touched');
-  };
-  canvas.onpointerup = canvas.onpointercancel = e => {
-    e.stopPropagation();
-    fingers.delete(e.pointerId);
-    if (e.timeStamp - moved > 90 || calm.matches) speed = 0; // held still before letting go
-    wake();
-  };
-  canvas.onclick = e => e.stopPropagation();
-  const closer = by => { zoom = Math.min(1.5, Math.max(.3, zoom * by)); wake(); };
-  canvas.addEventListener('wheel', e => { e.preventDefault(); closer(Math.exp(e.deltaY * .0012)); }, { passive: false });
-  canvas.ondblclick = () => { ({ turn, tilt, zoom } = REST); wake(); };
-  canvas.onkeydown = e => {
-    if (canvas.closest('#present')) return; // there the arrows move the slides
-    const [side, up, near] = { ArrowLeft: [.15, 0, 1], ArrowRight: [-.15, 0, 1], ArrowUp: [0, -.12, 1], ArrowDown: [0, .12, 1], '+': [0, 0, .9], '-': [0, 0, 1.1] }[e.key] ?? [];
-    if (near === undefined) return;
-    e.preventDefault();
-    e.stopPropagation();
-    spin = speed = 0;
-    turn += side;
-    tilt = Math.min(1.5, Math.max(.04, tilt + up));
-    closer(near);
-  };
-  new ResizeObserver(() => wake()).observe(canvas);
+  const seen = orbit(canvas, { rest: REST, wake });
 
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   return {
@@ -268,9 +192,9 @@ function start() {
       paint.fillRect(0, 0, 1, 1);
       color = [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => (v / 255) ** 2.2 * .94 + .04);
       shaded = null;
-      ({ turn, tilt, zoom } = REST);
+      seen.back();
       this.print();
-      if (printing) turn -= SPIN * SECONDS; // done, it stands as in its photo
+      if (printing) seen.turn -= SPIN * SECONDS; // done, it stands as in its photo
     },
     // asked: somebody pressed the button. A stopped print goes on, and it moves even for those who want little movement.
     print(asked) {
@@ -278,7 +202,7 @@ function start() {
       if (!printing) layer = model.layers;
       else if (!asked || layer >= model.layers) layer = 0;
       lift = printing ? 0 : 1e4;
-      spin = speed = calm.matches ? 0 : SPIN;
+      seen.go(calm.matches ? 0 : SPIN);
       last = performance.now();
       tell();
       wake();
@@ -311,7 +235,7 @@ let turnNo = 0;
 export async function showModel(box, id, say) {
   const mine = ++turnNo;
   if (view === undefined) {
-    view = start();
+    try { view = start(); } catch { view = null; } // a graphics card that cannot do it
     view?.canvas.addEventListener('webglcontextlost', e => { // a phone took the memory back: the photo, and a new picture next time
       e.target.parentElement?.classList.remove('ready');
       e.target.remove();

@@ -1,7 +1,7 @@
 import { Scorer, predict, softmax, dot } from './ai/predict.js';
 import { snapshot, mergeVisits, unsaved, recover } from './store.js';
 import { rounds, complete, latestRound, change } from './stats.js';
-import { t, lang, translate } from './i18n.js';
+import { t, lang, translate, inMonth } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { openModel, apple } from './model.js';
 import { qrSvg } from './qr.js';
@@ -13,6 +13,7 @@ import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent } from './present.js';
 import { columns, line, strip, dumbbell, plot } from './charts.js';
+import { loadSea, usualAt, usualOn } from './sea.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
@@ -248,7 +249,7 @@ async function analyzeAll(photos, redraw = photoRead) {
 }
 const analyzeRest = () => analyzeAll(allPhotos().map(p => p.ref));
 // These pages show what the AI says about the photos. The others stay as they are: the community map would load again.
-const photoRead = () => ['dashboard', 'observations', 'ai', 'compare'].includes(current) && render();
+const photoRead = () => ['dashboard', 'observations', 'ai', 'compare', 'twin'].includes(current) && render();
 
 // Phone photos are several MB each: shrink to 1600px JPEG before storing, so backups and browser storage stay small.
 const storePhoto = async blob => api.savePhoto(await (await shrunk(blob, 1600, 0.85)).arrayBuffer(), '.jpg');
@@ -264,9 +265,10 @@ async function shrunk(blob, size, quality) {
 
 // ---------- tabs ----------
 
-const pages = { dashboard: renderDashboard, observations: renderObservations, ai: renderAi, compare: renderCompare, ideas: renderIdeas, community: renderCommunity, data: renderData };
+const pages = { dashboard: renderDashboard, observations: renderObservations, ai: renderAi, compare: renderCompare, twin: renderTwin, ideas: renderIdeas, community: renderCommunity, data: renderData };
 let current = 'dashboard';
 const TABS = [...document.querySelectorAll('.tab[data-tab]')];
+let waiting = null; // { on, then }: what comes once somebody leaves the page `on`
 function show(tab) {
   const tabs = TABS.map(b => b.dataset.tab);
   document.documentElement.dataset.dir = tabs.indexOf(tab) < tabs.indexOf(current) ? 'up' : 'down'; // directional slide (style.css)
@@ -282,6 +284,7 @@ function show(tab) {
     address();
     $('main').scrollTop = 0; // every page opens at its top
     render();
+    if (waiting && waiting.on !== tab) { setTimeout(waiting.then, 400); waiting = null; }
   };
   if (document.startViewTransition && !document.hidden) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
   else swap();
@@ -327,7 +330,7 @@ function sites() {
 const visitsAt = site => db.observations.filter(o => o.site === site).sort((a, b) => a.date.localeCompare(b.date));
 
 // The beach somebody chose, or recorded last, is the one every page shows, also after a reload.
-const chooseSite = site => { sessionStorage.site = site; };
+const chooseSite = site => { sessionStorage.site = site; sessionStorage.removeItem('twin'); };
 function fillSiteSelect(sel, redraw) {
   const names = [...sites().keys()];
   sel.innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
@@ -553,6 +556,7 @@ const TOUR = [
   ['.tab[data-tab="observations"]', 'tabVisits', 'visitsHint'],
   ['.tab[data-tab="ai"]', 'tabAi', 'tourAi'],
   ['.tab[data-tab="compare"]', 'tabCompare', 'compareHint'],
+  ['.tab[data-tab="twin"]', 'tabTwin', 'twinHint'],
   ['.tab[data-tab="ideas"]', 'tabIdeas', 'tourIdeas'],
   ['.tab[data-tab="community"]', 'tabCommunity', 'communityHint'],
   ['.tab[data-tab="data"]', 'tabData', 'dataHint'],
@@ -600,13 +604,14 @@ addEventListener('resize', () => { if (tour.open) tourStep(stop); });
 
 const DEMO_SITE = 'Symphonia Bay';
 const DEMO = [
-  { stage: 'monitor', days: 130, temp: 24.8, ph: 8.03, litter: 24, notes: 'demoWatch', photos: [] },
-  { stage: 'monitor', days: 88, temp: 23.6, ph: 8.04, litter: 35, notes: 'demoWatch', photos: [] },
+  { stage: 'monitor', days: 130, temp: 24.8, ph: 8.03, litter: 24, notes: 'demoWatch', photos: [], items: { butts: 8, caps: 5, bottles: 3, wrappers: 3, bags: 2, straws: 2, cans: 1 } },
+  { stage: 'monitor', days: 88, temp: 23.6, ph: 8.04, litter: 35, notes: 'demoWatch', photos: [], items: { butts: 11, caps: 7, bottles: 5, wrappers: 5, bags: 3, straws: 2, cans: 2 } },
   { stage: 'before', days: 45, temp: 21.4, ph: 8.05, litter: 46, notes: 'demoBefore', photos: ['other_1', 'plastic_1', 'plastic_2', 'plastic_3'],
     items: { butts: 14, caps: 9, bottles: 7, wrappers: 6, bags: 4, straws: 3, cans: 3 } },
   { stage: 'action', days: 30, temp: 20.8, ph: 8.08, litter: null, notes: 'demoAction', photos: [] },
   { stage: 'after', days: 14, temp: 19.6, ph: 8.1, litter: 7, notes: 'demoAfter', photos: ['clean_1', 'clean_2', 'natural_1', 'natural_2'], items: { butts: 4, caps: 2, wrappers: 1 } },
 ];
+const demoDay = d => localIso(Date.now() - d.days * DAY).slice(0, 11) + '10:30', DEMO_AT = { lat: 37.905, lon: 23.715 };
 const hasDemo = () => db.observations.some(o => o.demo);
 
 let demoLoading = false; // two clicks must not bring it twice
@@ -622,8 +627,8 @@ async function loadDemo() {
     const read = await json('./demo/read.json'); // the AI has read these already: nobody waits for its download to see the example
     const photo = async name => ({ file: await api.savePhoto(await (await picture(name)).arrayBuffer(), '.jpg'), emb: read[name], label: null });
     const visits = await Promise.all(DEMO.map(async d => ({
-      id: crypto.randomUUID(), demo: true, site: DEMO_SITE, lat: 37.905, lon: 23.715, stage: d.stage,
-      date: localIso(Date.now() - d.days * DAY).slice(0, 11) + '10:30', temp: d.temp, ph: d.ph, litter: d.litter, notes: t(d.notes),
+      id: crypto.randomUUID(), demo: true, site: DEMO_SITE, ...DEMO_AT, stage: d.stage,
+      date: demoDay(d), temp: d.temp, ph: d.ph, litter: d.litter, notes: t(d.notes),
       photos: await Promise.all(d.photos.map(photo)), ...(d.items && { items: d.items }),
     })));
     db.observations.push(...visits);
@@ -899,10 +904,8 @@ vImg.onpointerup = vImg.onpointercancel = e => {
 // to compare a school's count with. Loaded once; the dashboard redraws when they arrive.
 let refBeaches = null;
 const openCompare = site => { chooseSite(site); show('compare'); };
-const refReady = fetch('./preset/beaches.json').then(r => r.json())
-  .then(rows => { refBeaches = groupBeaches(rows).filter(b => b.latest); })
-  .catch(() => { refBeaches = []; });
-refReady.then(() => current === 'dashboard' && renderDashboard());
+const refReady = Promise.all([json('./preset/beaches.json').then(rows => { refBeaches = groupBeaches(rows).filter(b => b.latest); }).catch(() => { refBeaches = []; }), loadSea().catch(() => {})]);
+refReady.then(() => ['dashboard', 'twin'].includes(current) && render());
 const kmBetween = (a, b, c, d) => { // great-circle distance in km
   const r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(x));
@@ -991,7 +994,8 @@ function renderDashboard() {
   setTimeout(() => fitNew(map, pts));
 
   fillSiteSelect($('#dash-site'), renderSiteCharts);
-  $('#charts').hidden = !db.observations.length;
+  $('#charts').hidden = $('#dash-twin').hidden = !db.observations.length;
+  $('#dash-twin').onclick = () => openTwin($('#dash-site').value);
   $('#charts-empty').hidden = !!db.observations.length;
   if (db.observations.length) renderSiteCharts();
 }
@@ -1010,13 +1014,14 @@ function beachCharts(site) {
   });
   const over = (key, format, more) => {
     const points = obs.filter(o => o[key] != null).map(o => ({ value: o[key], at: +new Date(o.date), label: dayMonth(o.date), say: say(o, format(o[key])) }));
-    return points.length ? { points, draw: (width, height) => line(points, { width, height, format: show2, ...more }) } : null;
+    return points.length ? { points, usual: !!more.band, draw: (width, height) => line(points, { width, height, format: show2, ...more }) } : null;
   };
+  const place = obs.findLast(o => o.lat != null), here = ms => usualOn(place?.lat, place?.lon, ms);
   const last = obs.findLast(o => o.litter != null), refs = last ? (refBeaches ?? []).map(b => b.latest.litter) : [];
   return {
     litter: last ? { points: visits, draw: width => columns(visits, { width, limit: euLimit(), format: show2, name: t('chartLitter') }) } : null,
     place: refs.length ? { cmp: compareRef(last.litter, last.lat, last.lon), draw: width => strip(refs, { value: last.litter, label: site }, { width, limit: euLimit(), format: show2, name: t('chartPlace', { n: refs.length }) }) } : null,
-    temp: over('temp', v => `${show2(v)} °C`, { name: t('temp') }),
+    temp: over('temp', v => `${show2(v)} °C`, { name: t('temp'), band: here(Date.now()) && { at: here, label: t('tempUsual') } }),
     ph: over('ph', v => `pH ${show2(v)}`, { name: 'pH', band: { from: 7.9, to: 8.3, label: t('phUsual') } }),
   };
 }
@@ -1031,6 +1036,7 @@ function renderSiteCharts() {
     if (c) plot(figure.lastElementChild, c.draw, c.points);
   }
   if (charts.place) $('#chart-place figcaption').innerHTML = placeText(charts.place.cmp);
+  $('#chart-temp small').hidden = !charts.temp?.usual;
   $('#chart-classes').hidden = !n;
   $('#classes-count').textContent = `(${n})`;
   if (n) $('#chart-classes div').innerHTML = classBar(visitsAt(site));
@@ -1129,6 +1135,7 @@ function openObs(obs, preset = {}, kept = null) {
   $('#photo-note').textContent = '';
   $('#sites').innerHTML = [...sites().keys()].map(n => `<option value="${esc(n)}">`).join('');
   form.stage.onchange();
+  tempHelp();
   dlg.showModal();
   dlg.querySelector('.dlg-body').scrollTop = 0;
 
@@ -1161,9 +1168,17 @@ form.site.onchange = () => {
   if (draft.lat == null && prev?.lat != null) setLoc(prev.lat, prev.lon);
 };
 
+// What the thermometer will probably say: what is usual at this beach in the month of the visit.
+function tempHelp() {
+  const date = form.date.value || Date.now(), here = draft && usualAt(draft.lat, draft.lon, date);
+  $('#temp-help').textContent = here ? t('tempHere', { month: inMonth(date), from: show2(here.from), to: show2(here.to) }) : t('tempHelp');
+}
+form.date.onchange = tempHelp;
+
 function setLoc(lat, lon) {
   draft.lat = Math.round(lat * 1e6) / 1e6;
   draft.lon = Math.round(lon * 1e6) / 1e6;
+  tempHelp();
   obsMarker ??= L.circleMarker([lat, lon], PIN).addTo(obsMap);
   obsMarker.setLatLng([lat, lon]);
   obsMap.flyTo([lat, lon], Math.max(obsMap.getZoom(), 14), { duration: .6 }); // flies in an arc, not a straight jump
@@ -1202,6 +1217,7 @@ function fillFromPhotos() {
   const day = [...days.values()].sort((a, b) => b.length - a.length)[0], date = day?.map(s => s.date).sort()[0]; // the day of most photos
   if (date && form.date.value === ownDate && Math.abs(new Date(date) - new Date(ownDate)) > 2 * 36e5) {
     form.date.value = ownDate = date;
+    tempHelp();
     found.unshift(fmtDate(date));
   }
   return found;
@@ -1448,7 +1464,7 @@ function renderCompare() {
   const sel = $('#cmp-site'), pickRound = $('#cmp-round');
   fillSiteSelect(sel, renderCompare);
   const site = sel.value;
-  $('#cmp-report').hidden = $('#cmp-card').hidden = pickRound.hidden = true;
+  $('#cmp-report').hidden = $('#cmp-card').hidden = $('#cmp-twin').hidden = pickRound.hidden = true;
   if (!site) {
     $('#cmp').innerHTML = emptyState(`<b>${t('visitsEmpty')}</b>${t('stepCompareText')}`, icon('plus') + t('newVisit'), 'cmp-new', 'compare');
     $('#cmp-new').onclick = () => openObs(null);
@@ -1456,7 +1472,8 @@ function renderCompare() {
   }
   const all = rounds(visitsAt(site));
   const r = (cmpRound.site === site && all[cmpRound.i]) || latestRound(all) || {};
-  $('#cmp-report').hidden = false;
+  $('#cmp-report').hidden = $('#cmp-twin').hidden = false;
+  $('#cmp-twin').onclick = () => openTwin(site);
   $('#cmp-report').onclick = () => printReport(site, r);
   $('#cmp-card').hidden = !(complete(r) && change(r.before.litter, r.after.litter));
   $('#cmp-card').onclick = () => shareResult(site, r).catch(() => toast(t('err_other'), true));
@@ -1549,6 +1566,37 @@ async function shareResult(site, { before, after }) {
   await openCard(canvas, site, `${site}: ${byHow(c)} ${t('outSay')} (${show2(before.litter)} → ${show2(after.litter)}). ${nowIs(after)}`);
 }
 
+// ---------- digital twin ----------
+
+// The beaches to choose from: the school's own, the example (also before it is loaded), and those of the community map.
+// `key` says which one: "own:", "demo" or "map:" and the beach's name.
+const openTwin = (site, kind = 'own:') => { chooseSite(site); if (kind !== 'own:') sessionStorage.twin = kind + site; show('twin'); };
+const onMap = () => (comBeaches.length ? comBeaches : refBeaches ?? []);
+let demoRead; // what the AI sees in the example's photos
+const exampleVisits = () => DEMO.map(d => ({ ...d, ...DEMO_AT, demo: true, date: demoDay(d), notes: t(d.notes), photos: d.photos.map(name => ({ src: `demo/${name}.jpg`, emb: demoRead?.[name] })) }));
+
+// The beach as twin.js takes it. A photo comes with what the student or the AI says about it, or, until then, with `busy`.
+function twinOf(key) {
+  const says = (url, id, busy = '') => { const c = CLASSES.find(c => c.id === id); return c ? { url, name: cname(c), color: c.color } : { url, busy }; };
+  const b = key.startsWith('map:') && onMap().find(b => b.site === key.slice(4));
+  if (b) return { name: b.name, lat: b.lat, lon: b.lon, limit: EU_LIMIT, visits: b.visits.toReversed().map(v => ({ ...v, date: v.visited_at, photos: (v.shared_photos ?? []).map(p => says(sharedPhotoUrl(p.path), p.class)) })) };
+  const visits = key === 'demo' ? exampleVisits() : visitsAt(key.slice(4)), { lat, lon } = visits.findLast(o => o.lat != null) ?? {};
+  return { name: key === 'demo' ? DEMO_SITE : key.slice(4), lat, lon, limit: EU_LIMIT, visits: visits.map(o => ({ ...o, photos: o.photos.map(p => says(ai.url(p), classify(p)?.final, errors.has(p) ? '' : busyText())) })) };
+}
+
+async function renderTwin() {
+  const sel = $('#twin-site'), own = [...sites().keys()].map(site => [`own:${site}`, site]), example = hasDemo() ? [] : [['demo', `${DEMO_SITE} (${t('example')})`]];
+  const map = onMap().filter(b => b.latest).map(b => [`map:${b.site}`, b.name]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)), keys = [...own, ...example, ...map].map(([key]) => key);
+  const wanted = sessionStorage.twin ?? `own:${sessionStorage.site}`, key = keys.includes(wanted) ? wanted : keys[0];
+  sel.innerHTML = [[t('twinYours'), [...own, ...example]], [t('twinMap'), map]].map(([label, list]) => list.length ? `<optgroup label="${label}">${list.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</optgroup>` : '').join('');
+  sel.value = key;
+  sel.onchange = () => { if (sel.value.startsWith('own:')) chooseSite(sel.value.slice(4)); else sessionStorage.twin = sel.value; renderTwin(); };
+  if (key === 'demo') demoRead ??= await json('./demo/read.json').catch(() => ({}));
+  const { showTwin } = await import('./twin.js');
+  if (current !== 'twin' || sel.value !== key) return; // somebody has gone on
+  showTwin($('#twin-box'), twinOf(key), { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote') });
+}
+
 // ---------- presentation ----------
 
 // The slides (present.js) show the school's own photos and results; the example's where there are none yet.
@@ -1563,6 +1611,9 @@ async function slideData() {
     ?? { site: DEMO_SITE, ...exampleRound, c: change(exampleRound.before.litter, exampleRound.after.litter) };
   // What the Smart Monitoring Kit measured last: the school's own before the example's.
   const sea = [...db.observations].filter(o => o.temp != null || o.ph != null).sort((a, b) => real(b) - real(a) || b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...exampleRound.after };
+  // The Digital Twin plays the visits up to the end of that clean-up: at most six, and the one before it is always among them.
+  const beach = twinOf(done.after.date ? `own:${done.site}` : 'demo'), till = beach.visits.filter(o => !done.after.date || o.date <= done.after.date), start = till.findLast(o => o.stage === 'before' && o.litter != null);
+  const twin = { ...beach, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
   await refReady;
   return {
@@ -1571,7 +1622,7 @@ async function slideData() {
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };
@@ -1610,7 +1661,7 @@ function printReport(site, round) {
     ${findings.length ? `<h2>${t('insights')}</h2><ul>${findings.map(s => `<li>${s}</li>`).join('')}</ul>` : ''}
     ${charts.litter ? figure(t('chartLitter100'), charts.litter.draw(W)) : ''}
     ${charts.place ? figure(placeText(charts.place.cmp), charts.place.draw(W)) : ''}
-    <div class="two">${charts.temp ? figure(t('temp'), charts.temp.draw(W / 2 - 12, 112), 'warm') : ''}${charts.ph ? figure(`pH <small>${t('phUsual')}</small>`, charts.ph.draw(W / 2 - 12, 112)) : ''}</div>
+    <div class="two">${charts.temp ? figure(`${t('temp')}${charts.temp.usual ? ` <small>${t('tempUsual')}</small>` : ''}`, charts.temp.draw(W / 2 - 12, 112), 'warm') : ''}${charts.ph ? figure(`pH <small>${t('phUsual')}</small>`, charts.ph.draw(W / 2 - 12, 112)) : ''}</div>
     ${items ? figure(t('chartItems'), items(W, 21)) : ''}
     ${classShare(obs).n ? figure(`${t('chartClasses')} (${classShare(obs).n})`, classBar(obs)) : ''}
     ${notes.length ? `<h2>${t('fNotes')}</h2><ul>${notes.map(o => `<li><b>${stage(o.stage)}:</b> ${esc(o.notes)}</li>`).join('')}</ul>` : ''}
@@ -1960,7 +2011,7 @@ function openBeach(site) {
       </div>`).join('')}` : ''}
     ${schools.length < b.visits.length ? `<p class="b-src"><b>${t('sourcesTitle')}:</b> ${t('srcNote')}</p>` : ''}
     <div class="row">${b.lat != null ? `<button type="button" class="btn" data-fly>${icon('pin')}${t('showOnMap')}</button>` : ''}
-      ${n != null ? `<button type="button" class="btn" data-card>${icon('share')}${t('shareImage')}</button>` : ''}</div>`;
+      ${n != null ? `<button type="button" class="btn" data-twin>${icon('twin')}${t('tabTwin')}</button><button type="button" class="btn" data-card>${icon('share')}${t('shareImage')}</button>` : ''}</div>`;
   wirePhotos(body);
   body.querySelector('[data-close]').onclick = () => beachDlg.close();
   const fly = body.querySelector('[data-fly]');
@@ -1970,6 +2021,7 @@ function openBeach(site) {
     comMap.flyTo([b.lat, b.lon], Math.max(comMap.getZoom(), 12), { duration: 0.8 });
     comMap.once('moveend', () => comPins.get(b.site)?.openTooltip());
   };
+  body.querySelector('[data-twin]')?.addEventListener('click', () => { beachDlg.close(); openTwin(b.site, 'map:'); });
   const card = body.querySelector('[data-card]');
   if (card) card.onclick = () => shareBeach(b).catch(() => toast(t('err_other'), true));
   body.querySelectorAll('[data-report]').forEach(btn => btn.onclick = async () => {
@@ -2250,9 +2302,13 @@ if (late || (link && !stored)) save();
 else if (!stored) {
   const welcome = $('#welcome');
   renderIntro(welcome);
-  // A link that opens the presentation or the camera comes first: with both windows open, one Esc would close the two of them.
-  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], open = () => document.querySelector('dialog[open]') || welcome.showModal();
-  if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true }); else open();
+  // What a link asked for comes first. The presentation, the camera or a model: the welcome waits until it is closed (with both
+  // open, one Esc would close the two of them). A page: until they go to another one, and if they have used the app by then it stays away.
+  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz'].includes(hash) ? 'ideas' : hash;
+  const open = () => document.querySelector('dialog[open]') || db.observations.length || welcome.showModal();
+  if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true });
+  else if (Object.hasOwn(pages, on) && on !== 'dashboard') waiting = { on, then: open };
+  else open();
   welcome.addEventListener('close', save);
   // Either way in, the tour follows, once the intro has faded out.
   $('#welcome-empty').onclick = () => { welcome.close(); setTimeout(startTour, 250); };
@@ -2263,3 +2319,4 @@ if (hash === 'live' && canLive) openLive(ai); // from the website
 // opened takes the link out of the address: it can then be followed again.
 addEventListener('hashchange', () => location.hash && location.reload());
 for (const id of ['#present', '#live', '#model']) $(id).addEventListener('close', () => $('#present').open || address());
+$('#present').addEventListener('close', () => { if (current === 'twin') render(); }); // its slides have borrowed the picture

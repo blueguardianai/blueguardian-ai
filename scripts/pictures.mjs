@@ -19,7 +19,8 @@ const PICTURES = {
     ai: [tab('ai'), to('#ai-grid', 76)],
     why,
     compare: [`$('#why').close()`, tab('compare')],
-    community: [tab('community'), { until: `$$('#com-map path.pin').length > 60` }, 3500],
+    twin: [{ calm: true }, tab('twin'), { until: `$('.twin-facts .card')` }, `$('[data-visit="2"]').click()`, 1500], // a sea that moves is drawn coarser on a computer without a graphics card
+    community: [{ calm: false }, tab('community'), { until: `$$('#com-map path.pin').length > 60` }, 3500],
     game: [`app.Math.random = () => .3`, tab('ideas'), `$('[data-sub=game]').click()`, 900, `$('.game-start').click()`, 1500],
     lab: [tab('ideas'), `$('[data-sub=lab]').click()`, `$('#lab-view [data-model=river-gate]').click()`, { until: `+$('#model input')?.value > $('#model input').max * .34` }],
     present: [`$('#model').close()`, `$('#present-open').click()`, { until: `$('#present').open` }, 500, `$('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`, 3500],
@@ -49,6 +50,7 @@ try {
           if (typeof step === 'number') await sleep(step);
           else if (step.until) await until(name, step.until);
           else if (step.paper) await print(page, step.paper);
+          else if (step.calm != null) await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: step.calm ? 'reduce' : '' }] });
           else await app(step);
           await sleep(400);
         }
