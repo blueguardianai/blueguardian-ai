@@ -4,6 +4,7 @@ import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { openModel } from './model.js';
+import { qrSvg } from './qr.js';
 import { renderQuiz } from './quiz.js';
 import { beachPicture, resultPicture, openCard } from './card.js';
 import { canKit, openKit } from './kit.js';
@@ -276,8 +277,8 @@ function show(tab) {
   else swap();
 }
 TABS.forEach(b => b.onclick = () => show(b.dataset.tab));
-// The address names the open page, so a reload (F5, the other language) comes back to it.
-const address = () => history.replaceState(null, '', current === 'dashboard' ? location.pathname : '#' + (current === 'ideas' ? sub : current));
+// The address names the open page, or the open 3D model, so a reload (F5, the other language) comes back to it.
+const address = () => history.replaceState(null, '', $('#model').open ? $('#model').dataset.link : current === 'dashboard' ? location.pathname : '#' + (current === 'ideas' ? sub : current));
 function render() {
   const todo = allPhotos().filter(p => !p.label).length;
   $('#todo-count').textContent = todo;
@@ -1525,12 +1526,6 @@ $('#present-open').onclick = present;
 
 // A link that opens a new visit at this beach: printed as a QR code on the report and on a sign at the beach.
 const visitLink = o => 'https://blueguardianai.gr/app/#visit?' + new URLSearchParams({ site: o.site, ...(o.lat != null && { lat: o.lat, lon: o.lon }) });
-function qrSvg(text) {
-  const q = qrcode(0, 'M'); // global from vendor/qrcode.js
-  q.addData(text, 'Byte'); // UTF-8 for Greek beach names
-  q.make();
-  return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-}
 
 // Which kinds of litter became fewer: only for a round where both visits were counted by type.
 function itemsChange({ before, after }) {

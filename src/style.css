@@ -1332,7 +1332,10 @@ a.btn { text-decoration: none; color: var(--text); }
 .turn canvas:active { cursor: grabbing; }
 .turn canvas { animation: turn-in .5s; }
 @keyframes turn-in { from { opacity: 0; } }
+.turn .btn { position: absolute; z-index: 1; right: 10px; bottom: 10px; }
 .model-text { display: grid; gap: 12px; justify-items: start; }
+.on-table { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+.on-table svg { flex: none; width: 104px; height: 104px; padding: 9px; border-radius: 12px; background: oklch(1 0 0); border: 1px solid var(--line); }
 .model-text p { margin: 0; text-wrap: pretty; }
 .model-text .does { font-size: 18px; font-weight: 650; line-height: 1.35; }
 .model-text nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -1565,9 +1568,13 @@ a.btn { text-decoration: none; color: var(--text); }
 .kit-from.now::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: var(--good); }
 #slides .ps-kit-do { display: none; }
 .ps-lab { grid-template-columns: 1.08fr 1fr; }
-.ps-model { gap: calc(var(--u) * .5) !important; }
-.ps-model .turn { height: calc(var(--u) * 37); aspect-ratio: auto; max-height: none; margin-bottom: calc(var(--u) * .7); border-radius: calc(var(--u) * 1.8); }
+.ps-model { grid-template-rows: minmax(0, 1fr) auto auto; height: calc(var(--u) * 47); gap: calc(var(--u) * .5) !important; } /* the picture has the room that the words leave */
+.ps-model .turn { aspect-ratio: auto; max-height: none; margin-bottom: calc(var(--u) * .7); border-radius: calc(var(--u) * 1.8); }
 .ps-model .ps-lead { font-size: calc(var(--u) * 2.5); }
+.ps-table { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: calc(var(--u) * 2); }
+.ps-table > div { display: grid; gap: calc(var(--u) * .5); }
+.ps-scan { display: flex; align-items: center; justify-content: space-between; gap: .5em; font-weight: 650; color: var(--accent); }
+.ps-table > svg { width: calc(var(--u) * 11); height: calc(var(--u) * 11); padding: calc(var(--u) * .8); border-radius: calc(var(--u) * 1.2); background: oklch(1 0 0); box-shadow: var(--elev); }
 .ps-models { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * .7); margin: calc(var(--u) * .8) calc(var(--u) * -.4); }
 .ps-models button { padding: 3px; border-radius: calc(var(--u) * 1.1); border: 3px solid transparent; animation: ps-up .5s calc(.15s + var(--i) * 45ms) var(--ease) backwards; }
 .ps-models button.on { border-color: var(--accent); }
@@ -1597,8 +1604,10 @@ a.btn { text-decoration: none; color: var(--text); }
   .ps-map { height: calc(var(--u) * 42); }
   .ps-how ol { grid-template-columns: 1fr 1fr; }
   .ps-nums .ps-num { font-size: calc(var(--u) * 8); }
+  .ps-model { height: auto; }
   .ps-model .turn { height: calc(var(--u) * 34); }
   .ps-models { grid-template-columns: repeat(6, 1fr); }
+  .ps-table > svg, .ps-scan { display: none; } /* it is on the phone already */
   .ps-strip img { width: calc(var(--u) * 5.6); height: calc(var(--u) * 4); }
   #present .ps-live .btn { font-size: calc(var(--u) * 2.5); }
   #present .ps-kit .btn { font-size: calc(var(--u) * 1.75); }

@@ -5,6 +5,8 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { readStl, printed } from '../src/stl.js';
+import { mesh, light, glb, usdz } from './ar.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'dist/web');
@@ -42,9 +44,18 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8')
   .replaceAll('../node_modules/leaflet/dist/', 'vendor/leaflet/')
   .replaceAll('../node_modules/qrcode-generator/', 'vendor/'));
 
+// The 3D Lab's models as a phone puts them on a table, in their colours: a .glb for Android, a .usdz for iPhones.
+const { PROTOTYPES, ROLES, METERS, EVENTS, MODES, LEVELS } = await import('../src/ideas-data.js');
+const css = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
+fs.mkdirSync(path.join(out, 'app/ar'));
+for (const p of PROTOTYPES) {
+  const model = readStl(new Uint8Array(fs.readFileSync(path.join(root, `src/lab/${p.id}.stl`))).buffer), print = mesh(model, printed(model.size).scale);
+  const color = light(...css.match(new RegExp(`--c-${p.c}: +light-dark\\(oklch\\(([\\d. ]+)\\)`))[1].split(' ').map(Number));
+  for (const [kind, write] of Object.entries({ glb, usdz })) fs.writeFileSync(path.join(out, `app/ar/${p.id}.${kind}`), write(print, p.name[1], color));
+}
+
 // The website's Solutions part (#lab, #game) shows every Lab project and event card from the app's own data:
 // index.html marks each spot with <!--@name-->.
-const { PROTOTYPES, ROLES, METERS, EVENTS, MODES, LEVELS } = await import('../src/ideas-data.js');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const t = ([el, en]) => `<span lang="el">${esc(el)}</span><span lang="en">${esc(en)}</span>`;
 const meter = Object.fromEntries(METERS.map(([k, name, c]) => [k, { name, c }]));

@@ -322,6 +322,7 @@ const app = [
     return (half > 300 && all > half * 1.2) || half + ' and ' + all;
   })()`, 0],
   ['the file of a 3D model cannot be downloaded', works('#model a[download]'), 0],
+  ['no QR code brings the 3D model to a phone', "document.querySelectorAll('#model .on-table svg path').length === 1", 0],
   [null, "document.querySelector('#model [data-close]').click()", 500],
   // The charts on the dashboard and next to the result, and the printed report made of them.
   ['a chart on the dashboard is wrong', charts('#charts', 4), 0],
@@ -418,6 +419,18 @@ await check('/app/#live', 390, [
   [null, "document.querySelector('#live').close()", 300],
   [null, "location.hash !== '#live' && (location.hash = 'model-river-gate')", 2500], // closed, and another link while the app is open
   ['a link does not work while the app is open', until("document.querySelector('#model').open"), 0],
+  // On an Android phone the model also stands on a real table: the button opens Google's viewer, with a file that is there.
+  [null, async ({ send }) => {
+    await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+    await send('Page.reload');
+  }, 2500],
+  ['the 3D model does not come onto a table', `(async () => {
+    let link;
+    addEventListener('click', e => { if (e.target.href) { link = e.target.href; e.preventDefault(); } }, true); // no phone here to follow it
+    document.querySelector('#model [data-table]').click();
+    const file = await fetch(decodeURIComponent(link.match(/^intent:.*[?&]file=([^&#]+)/)[1]));
+    return (file.ok && await file.text()).startsWith('glTF');
+  })()`, 0],
   // The install card: Chrome finds no mistake in it, and every picture is there, as big as the card says.
   [null, async ({ send, expect }) => {
     for (const { message } of (await send('Page.getAppManifest')).result.errors) failures.push(`the install card: ${message}`);

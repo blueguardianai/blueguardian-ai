@@ -118,6 +118,7 @@ const T = { // what the captions say: [Greek, English]
   share: [['Το αποτέλεσμα', 'μια εικόνα έτοιμη για κοινοποίηση'], ['The result', 'a picture, ready to be shared']],
   lab: [['3D Innovation Lab', '12 πρωτότυπα για 3D εκτυπωτή'], ['3D Innovation Lab', '12 prototypes for a 3D printer']],
   print: [['Μοντέλα 3D', 'δείτε τα να τυπώνονται, στρώση στρώση'], ['3D models', 'watch them being printed, layer by layer']],
+  table: [['Στο τραπέζι σας', 'σκανάρετε, και το κινητό το βάζει μπροστά σας'], ['On your table', 'scan it, and your phone puts it in front of you']],
   game: [['Save Symphonia Bay', 'παιχνίδι στρατηγικής για την τάξη'], ['Save Symphonia Bay', 'a strategy game for the classroom']],
   map: [['Κοινότητα', '65 ελληνικές παραλίες, οι 63 πάνω από το όριο'], ['Community', '65 Greek beaches, 63 of them over the limit']],
   present: [['Παρουσίαση', 'το έργο σας σε διαφάνειες, για την τάξη ή μια επιτροπή'], ['Presentation', 'your project as slides, for your class or a jury']],
@@ -320,7 +321,10 @@ async function film(chrome, lang) {
       }
       await mouse('mouseReleased', { x: hand.x + way.x, y: hand.y + way.y }, { button: 'left', clickCount: 1 });
       await wait(700);
-      await zoom(null, 1, 500); // before the hand looks for the button: it is somewhere else until then
+      await zoom(null, 1, 500); // before the hand looks for the QR code: it is somewhere else until then
+      caption('table');
+      await move('#model .on-table svg', 600);
+      await wait(1700);
       await click('#model [data-close]', 550);
       await wait(250);
     },

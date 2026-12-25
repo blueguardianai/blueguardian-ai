@@ -8,6 +8,7 @@ A school project against beach litter. Website only: no desktop apps.
 - `src/ai/nothing.json` is the same for "something else" (neither a beach nor litter). `measure-ai` also writes `src/ai/measured.json`, which the app shows.
 - `src/present.js` is the presentation: slides from the app's own data, also as a PDF (the browser prints `#slides`) and running by themselves. `src/preset/greece.json` is its map of Greece (Natural Earth, public domain), so it needs no internet.
 - `src/model.js` draws the 3D Lab models with WebGL, from the printable files in `src/lab/` (`src/stl.js` reads them), for the Lab page and the presentation. Without WebGL the model's photo stays.
+- `scripts/ar.mjs` makes two more files of every 3D Lab model during the build, with which a phone shows it on a real table: a `.glb` for Android (Scene Viewer) and a `.usdz` for iPhones (AR Quick Look). The button for it is `onTable()` in `src/model.js`. No test here has a real phone: try one after changing this.
 - `src/charts.js` draws the charts as SVG, for the dashboard, the comparison and the printed report. The smoke test fails if a chart's texts overlap or run out of it.
 - `src/why.js` shows what the AI sees in a photo and why (`src/ai/scan.js` cuts the photo into pieces). `src/live.js` is the live camera.
 - `src/kit.js` takes the readings of the Smart Monitoring Kit straight into a visit, and onto their slide of the presentation, over USB (Web Serial) or Bluetooth. The programs for its boards are in `src/kit/`. The smoke test uses a pretend board: try a real one after changing it.

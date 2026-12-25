@@ -1,9 +1,10 @@
 // The 3D Innovation Lab's models, to turn with a finger and to watch being printed, layer by layer: drawn with WebGL from
 // the very files a 3D printer gets, without a library. openModel() is the model's window; showModel() puts the picture in
-// any turnHtml() box, which the presentation does too.
+// any turnHtml() box, which the presentation does too. On a phone a model also stands on a real table: onTable().
 import { t, lang } from './i18n.js';
 import { PROTOTYPES } from './ideas-data.js';
 import { PRINTER, LAYER, printed, readStl, rounds } from './stl.js';
+import { qrSvg } from './qr.js';
 
 const $ = s => document.querySelector(s);
 const L = pair => pair[lang === 'el' ? 0 : 1];
@@ -302,8 +303,8 @@ async function load(id) {
   return { ...model, scale, layers, rounds: rounds(model), reach: model.around * 1.35 + model.size[2] * .45, stripe: Math.max(...model.size) / 85 }; // reach: of the floor
 }
 
-// The model's photo, until the model itself is there, and for good where it cannot be shown.
-export const turnHtml = p => `<figure class="turn" style="--c:var(--c-${p.c})"><img src="img/lab-${p.id}.jpg" alt=""></figure>`;
+// The model's photo, until the model itself is there, and for good where it cannot be shown. `more`: what stands on it.
+export const turnHtml = (p, more = '') => `<figure class="turn" style="--c:var(--c-${p.c})"><img src="img/lab-${p.id}.jpg" alt="">${more}</figure>`;
 
 // say(layer, of, printing) hears how far the print is. Gives back the picture's print() and to(), or null where there is no 3D.
 let turnNo = 0;
@@ -330,6 +331,30 @@ export async function showModel(box, id, say) {
   return view;
 }
 
+// ---------- on your own table ----------
+
+// A phone shows the model on the table in front of it, through its camera and as big as the print: Android in Scene Viewer,
+// an iPhone or iPad in Quick Look, each from a file of its own (scripts/ar.mjs). `table` is the kind of file, if this browser
+// can open it (null: it could not after all); `phone` the browser that can, on a phone. On a computer a QR code opens the
+// same window on a phone.
+const ua = navigator.userAgent, apple = /iPhone|iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+const way = document.createElement('a'), phone = apple ? 'Safari' : android && 'Chrome';
+let table = apple ? (way.relList.supports('ar') || /CriOS|EdgiOS|FxiOS/.test(ua)) && 'usdz' : android && !/Firefox|; wv\)/.test(ua) && 'glb'; // wv: inside another app
+export const tableQr = p => qrSvg(`https://blueguardianai.gr/app/#model-${p.id}`, 'L');
+
+function onTable(p) {
+  const file = new URL(`ar/${p.id}.${table}`, location.href).href, here = `${location.href.split('#')[0]}#model-${p.id}`, full = encodeURIComponent;
+  if (apple) {
+    way.rel = 'ar';
+    way.replaceChildren(new Image()); // without a picture in it, Quick Look does not take a link
+    way.href = file;
+  } else way.href = `intent://arvr.google.com/scene-viewer/1.2?file=${full(file)}&mode=ar_preferred&disable_occlusion=true&title=${full(L(p.name))}&link=${full(here)}`
+    + `#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${full(here + '!')};end;`; // !: this phone could not
+  way.hidden = true;
+  dlg.append(way);
+  way.click();
+}
+
 // ---------- the window ----------
 
 const dlg = $('#model'), body = $('#model-body');
@@ -337,25 +362,30 @@ dlg.onclick = e => { if (e.target === dlg) dlg.close(); }; // backdrop
 dlg.onclose = () => setTimeout(() => dlg.open || (body.innerHTML = ''), 300); // it fades out first
 
 export async function openModel(id, pressed) { // pressed: which of the two buttons below led here
+  if (id.endsWith('!')) [id, table] = [id.slice(0, -1), null];
   const i = Math.max(0, PROTOTYPES.findIndex(p => p.id === id)), p = PROTOTYPES[i], other = by => PROTOTYPES.at((i + by) % PROTOTYPES.length);
   body.innerHTML = `
     <header class="sheet-head"><h2 id="model-title">${L(p.name)}</h2>
       <button type="button" class="btn icon" data-close aria-label="${t('close')}">${icon('x')}</button></header>
     <div class="why" style="--c:var(--c-${p.c})">
-      <div>${turnHtml(p)}
+      <div>${turnHtml(p, table && navigator.onLine ? `<button type="button" class="btn" data-table>${icon('table')}${t('modelTable')}</button>` : '')}
         <div class="years" hidden><button type="button" class="btn icon" data-print aria-label="${t('modelPrint')}">${icon('play')}</button>
           <input type="range" min="1" aria-label="${t('modelLayers')}"><output aria-live="off"></output></div>
       </div>
       <div class="model-text"><p class="does">${L(p.does)}</p><p>${L(p.make)}</p><p>${L(p.test)}</p><p class="hint" data-size></p>
         <a class="btn" href="lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${icon('download')}${t('modelFile')}</a>
+        ${table ? '' : phone ? `<p class="hint">${t(table === null ? 'modelNoTable' : 'modelTableIn', { browser: phone })}</p>` : `<div class="on-table">${tableQr(p)}<p>${t('modelTableQr')}</p></div>`}
         <nav><button type="button" class="btn" data-model="${other(-1).id}">${icon('back')}<span>${L(other(-1).name)}</span></button>
           <button type="button" class="btn" data-model="${other(1).id}"><span>${L(other(1).name)}</span>${icon('arrow')}</button></nav></div>
     </div>`;
   body.querySelector('[data-close]').onclick = () => dlg.close();
+  body.querySelector('[data-table]')?.addEventListener('click', () => onTable(p));
   const ways = body.querySelectorAll('[data-model]');
   ways.forEach((b, k) => { b.onclick = () => openModel(b.dataset.model, k); });
   body.scrollTop = 0;
   if (!dlg.open) dlg.showModal();
+  dlg.dataset.link = `#model-${p.id}`; // app.js keeps it in the address too: a phone may load the page again when it comes back from its camera
+  history.replaceState(null, '', dlg.dataset.link);
   ways[pressed]?.focus({ preventScroll: true }); // the keyboard goes on from here
   const row = body.querySelector('.years'), [play, slide, out] = row.children, size = body.querySelector('[data-size]');
   let on = false; // is it being printed?

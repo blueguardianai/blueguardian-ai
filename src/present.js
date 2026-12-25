@@ -5,7 +5,7 @@ import { t, lang } from './i18n.js';
 import { PROTOTYPES } from './ideas-data.js';
 import { kitTile, showKit, stopKit, kitAsks } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
-import { showModel, turnHtml } from './model.js';
+import { showModel, turnHtml, tableQr } from './model.js';
 import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
 
 const $ = s => document.querySelector(s);
@@ -76,7 +76,8 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
 }
 
 // The Lab slide: a model is printed in front of everyone; the small pictures choose another one.
-const modelHtml = i => `${turnHtml(PROTOTYPES[i])}<p class="ps-lead"><b>${L(PROTOTYPES[i].name)}</b></p><p>${L(PROTOTYPES[i].does)}</p>`;
+const modelHtml = i => `${turnHtml(PROTOTYPES[i])}<p class="ps-lead"><b>${L(PROTOTYPES[i].name)}</b></p>
+  <div class="ps-table"><div><p>${L(PROTOTYPES[i].does)}</p><p class="ps-scan">${t('prTable')} ${app.icon('arrow')}</p></div>${tableQr(PROTOTYPES[i])}</div>`;
 function printModels(el) {
   const box = el.querySelector('.ps-model'), small = el.querySelectorAll('[data-model]');
   let chosen = round % PROTOTYPES.length;
