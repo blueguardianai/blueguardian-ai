@@ -22,6 +22,12 @@ for (const [, key] of read('src/index.html').matchAll(/ data-t(?:-[a-z-]+)?="([^
 const all = code.map(read).join('\n');
 for (const [, key, plus] of all.matchAll(/\bt\('(\w+)'( \+)?/g)) plus ? assert.ok(Object.keys(T).some(k => k.startsWith(key)), `src/i18n.js has nothing like "${key}…"`) : known(key);
 
+// Every window tells a screen reader its name: a text, or a title that is in the page or comes from a script.
+for (const [dialog] of read('src/index.html').matchAll(/<dialog[^>]*>/g)) {
+  const title = / aria-labelledby="([^"]+)"/.exec(dialog)?.[1];
+  assert.ok(title ? (read('src/index.html') + all).includes(`id="${title}"`) : dialog.includes(' data-t-aria-label="'), `${dialog} has no name`);
+}
+
 // A Latin letter inside a Greek word looks right, but a screen reader and a search stumble over it.
 const mixed = s => s.match(/[\p{Script=Greek}]+[A-Za-z]+|[A-Za-z]+[\p{Script=Greek}]+/u)?.[0];
 for (const path of ['src/i18n.js', 'src/ideas-data.js', 'src/ai/classes.json', 'src/ai/nothing.json', 'README.md', ...pages]) assert.equal(mixed(read(path)), undefined, `${path}: a word with letters of both alphabets`);

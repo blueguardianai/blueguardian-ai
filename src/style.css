@@ -1622,7 +1622,7 @@ a.btn { text-decoration: none; color: var(--text); }
 @keyframes ps-up { from { opacity: 0; translate: 0 calc(var(--u) * 2); } }
 .ps-two { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: calc(var(--u) * 4); }
 .ps-two > div { display: grid; gap: calc(var(--u) * 1.5); }
-.ps h1 { font-size: calc(var(--u) * 8.4); line-height: 1; font-weight: 800; letter-spacing: -.045em; }
+.ps h1 { font-size: calc(var(--u) * 8.4); line-height: 1; font-weight: 780; letter-spacing: -.045em; } /* not bolder: Windows 10 would take its "Black", and the letters touch */
 .ps h2 { display: block; margin: 0; padding: 0; font-size: calc(var(--u) * 4.3); line-height: 1.08; font-weight: 780; letter-spacing: -.035em; text-wrap: balance; }
 .ps-kicker { font-size: calc(var(--u) * 1.75); font-weight: 700; color: var(--accent); }
 .ps-lead { font-size: calc(var(--u) * 2.4); line-height: 1.32; font-weight: 550; text-wrap: pretty; }
@@ -1630,7 +1630,7 @@ a.btn { text-decoration: none; color: var(--text); }
 #present .ps .btn { font-size: calc(var(--u) * 2.2); padding: .7em 1.2em; border-radius: calc(var(--u) * 1.4); justify-self: start; align-self: center; }
 .ps kbd { font: inherit; font-size: .62em; padding: .25em .6em; margin-left: .5em; border-radius: .5em; border: 1px solid currentColor; opacity: .7; }
 /* Numbers count up: --n runs from 0 to the value. */
-.ps-num { --n: var(--to); display: inline-block; font-weight: 800; font-variant-numeric: tabular-nums; animation: ps-count 1.4s .2s var(--ease) backwards; }
+.ps-num { --n: var(--to); display: inline-block; font-weight: 780; font-variant-numeric: tabular-nums; animation: ps-count 1.4s .2s var(--ease) backwards; }
 .ps-num i { font-style: normal; counter-reset: n calc(var(--n)); } /* calc: Safari 16 counts with decimals, and shows them as 0 */
 .ps-num i::after { content: counter(n); }
 @keyframes ps-count { from { --n: 0; } }
@@ -1700,12 +1700,12 @@ a.btn { text-decoration: none; color: var(--text); }
 #present .ps-live .btn { font-size: calc(var(--u) * 3); gap: .5em; margin-top: calc(var(--u) * 3); }
 .ps-nums { display: flex; gap: calc(var(--u) * 2.6); margin: calc(var(--u) * 1) 0; }
 .ps-nums p { display: grid; align-content: start; }
-.ps-nums .ps-num { font-size: calc(var(--u) * 8.2); line-height: 1; letter-spacing: -.05em; color: var(--accent); }
+.ps-nums .ps-num { font-size: calc(var(--u) * 8.2); line-height: 1; letter-spacing: -.04em; color: var(--accent); }
 .ps-nums span { max-width: 15ch; font-size: calc(var(--u) * 1.9); line-height: 1.25; font-weight: 600; text-wrap: balance; }
 
 .ps-result.good .ps-num { color: var(--good); }
 .ps-result.bad .ps-num { color: var(--bad); }
-.ps-result .ps-num { font-size: 1.9em; line-height: .95; letter-spacing: -.05em; }
+.ps-result .ps-num { font-size: 1.9em; line-height: .95; letter-spacing: -.04em; }
 .ps-ba { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2.4); }
 .ps-ba img { width: 100%; height: calc(var(--u) * 19); object-fit: cover; border-radius: calc(var(--u) * 1.3); display: block; }
 .ps-ba figcaption { display: flex; align-items: baseline; justify-content: space-between; margin: calc(var(--u) * .7) 0 calc(var(--u) * .4); font-size: calc(var(--u) * 2); font-weight: 650; }
@@ -1833,7 +1833,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .poster .ps-sea svg:nth-child(3) { display: none; }
 .po-kicker { font-size: calc(var(--u) * 1.4); font-weight: 700; color: var(--accent); }
 .poster > header .po-kicker { font-size: calc(var(--u) * 1.75); color: inherit; }
-.poster h1 { font-size: calc(var(--u) * 8); line-height: 1.06; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; }
+.poster h1 { font-size: calc(var(--u) * 8); line-height: 1.06; font-weight: 780; letter-spacing: -.045em; white-space: nowrap; }
 .poster > header p:last-child { font-size: calc(var(--u) * 2.7); font-weight: 600; }
 .poster > header figure { display: grid; justify-items: center; gap: calc(var(--u) * .8); font-size: calc(var(--u) * 1.4); line-height: 1.25; font-weight: 700; text-align: center; }
 .poster > header figure svg { width: calc(var(--u) * 11.4); height: calc(var(--u) * 11.4); padding: calc(var(--u) * .9); border-radius: calc(var(--u) * 1.4); background: oklch(1 0 0); }
@@ -1841,7 +1841,7 @@ a.btn { text-decoration: none; color: var(--text); }
 
 .po-result { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: calc(var(--u) * 1.1); } /* the beaches get the height that the words leave */
 .po-result h2 { display: flex; align-items: center; gap: calc(var(--u) * 2); font-size: calc(var(--u) * 3.6); line-height: 1.1; font-weight: 780; letter-spacing: -.035em; }
-.po-result h2 b { margin-left: -.05em; font-size: calc(var(--u) * 10.4); line-height: .9; font-weight: 820; letter-spacing: -.055em; color: var(--bad); }
+.po-result h2 b { margin-left: -.05em; font-size: calc(var(--u) * 10.4); line-height: .9; font-weight: 780; letter-spacing: -.04em; color: var(--bad); }
 .po-result.good h2 b { color: var(--good); }
 .po-result h2 span { text-wrap: balance; }
 .po-result h2 small { display: block; margin-top: calc(var(--u) * .6); font-size: calc(var(--u) * 1.9); font-weight: 600; letter-spacing: -.01em; color: var(--muted); }
@@ -1854,7 +1854,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .po-result img { position: absolute; left: calc(var(--u) * 1.1); bottom: calc(var(--u) * 1.1); height: 33%; aspect-ratio: 1.45; object-fit: cover; border: calc(var(--u) * .35) solid oklch(1 0 0); border-radius: calc(var(--u) * 1.1); }
 .po-result figcaption { position: absolute; left: calc(var(--u) * 1.6); top: calc(var(--u) * 1.1); display: grid; font-size: calc(var(--u) * 1.8); font-weight: 700; line-height: 1.25; }
 .po-beach.flat ~ figcaption { left: calc(var(--u) * 1); top: calc(var(--u) * 1); padding: calc(var(--u) * .5) calc(var(--u) * 1); border-radius: calc(var(--u) * 1.1); background: oklch(1 0 0 / .88); }
-.po-result figcaption b { font-size: calc(var(--u) * min(7.4, 18.5 / var(--digits))); line-height: 1; font-weight: 800; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.po-result figcaption b { font-size: calc(var(--u) * min(7.4, 18.5 / var(--digits))); line-height: 1; font-weight: 780; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .po-result.good .after b { color: var(--good); }
 .po-result.bad .after b { color: var(--bad); }
 .po-result figcaption small { display: block; font-size: calc(var(--u) * 1.3); font-weight: 600; color: var(--muted); }
@@ -1870,7 +1870,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .po-parts { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2); }
 .po-parts > section { position: relative; isolation: isolate; min-width: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 2); border-radius: calc(var(--u) * 2); background: color-mix(in oklab, var(--accent) 6%, var(--surface)); }
 .poster h3 { font-size: calc(var(--u) * 2.35); line-height: 1.12; font-weight: 760; letter-spacing: -.03em; text-wrap: balance; }
-.poster h3 b { font-size: 1.7em; line-height: .9; font-weight: 820; color: var(--bad); }
+.poster h3 b { font-size: 1.7em; line-height: .9; font-weight: 780; color: var(--bad); }
 .po-parts > section > p:not(.po-kicker) { margin-top: calc(var(--u) * .7); }
 .po-problem { overflow: hidden; }
 .po-problem > :not(.ps-map) { max-width: calc(var(--u) * 17.5); }
@@ -1878,7 +1878,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .po-problem .own circle { transform: scale(1.5); }
 .po-nums { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.2); margin: calc(var(--u) * .7) 0 calc(var(--u) * 1); font-size: calc(var(--u) * 1.2); line-height: 1.22; }
 .po-nums p { display: flex; align-items: center; gap: calc(var(--u) * .8); }
-.po-nums b { font-size: calc(var(--u) * 4.6); line-height: 1; font-weight: 800; letter-spacing: -.05em; color: var(--accent); }
+.po-nums b { font-size: calc(var(--u) * 4.6); line-height: 1; font-weight: 780; letter-spacing: -.04em; color: var(--accent); }
 .poster .ps-tested > div { grid-template-columns: repeat(45, 1fr); gap: calc(var(--u) * .2); }
 .poster .ps-tested i.wrong { border-width: calc(var(--u) * .16); }
 .poster .ps-tested figcaption { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 1.15); font-weight: 500; }
@@ -1893,7 +1893,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .po-kit .kit-scale i { width: calc(var(--u) * .35); height: calc(var(--u) * 1.6); box-shadow: 0 0 0 calc(var(--u) * .18) var(--surface); }
 .po-kit .kit-scale small { top: calc(var(--u) * 1.3); font-size: calc(var(--u) * 1.1); font-weight: 600; }
 .po-ways .ways-list { margin-top: calc(var(--u) * .8); }
-.po-ways .ways-list > li { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 18); gap: calc(var(--u) * 1.6); padding: calc(var(--u) * .6) 0; }
+.po-ways .ways-list > li { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 18.8); gap: calc(var(--u) * 1.6); padding: calc(var(--u) * .6) 0; }
 .po-ways .ways-list > li:last-child { padding-bottom: 0; }
 .po-ways :is(.way-from p, .way-from small, .way-stop p, .way-model small, .way-model + .way-model) { display: none; }
 .po-ways .way-from header { flex-wrap: nowrap; align-items: baseline; justify-content: start; gap: calc(var(--u) * .7); padding: 0; color: inherit; background: none; }
@@ -1901,9 +1901,9 @@ a.btn { text-decoration: none; color: var(--text); }
 .po-ways .way-from h3 { font-size: calc(var(--u) * 1.32); line-height: 1.15; letter-spacing: -.01em; }
 .po-ways .way-sand { --size: calc(var(--u) * 2.5); height: calc(var(--u) * 3.2); margin-top: calc(var(--u) * .3); padding: 0 calc(var(--u) * 1); min-width: calc(var(--u) * 5); border-radius: calc(var(--u) * .9); }
 .po-ways .way-stop::before { display: block; left: calc(var(--u) * -1.3); top: calc(50% - var(--u) * .5); width: calc(var(--u) * .6); height: calc(var(--u) * 1); }
-.po-ways .way-model { gap: calc(var(--u) * .7); padding: calc(var(--u) * .35); border-radius: calc(var(--u) * 1.1); line-height: 1.2; font-weight: 600; font-size: calc(var(--u) * 1.2); }
+.po-ways .way-model { gap: calc(var(--u) * .6); padding: calc(var(--u) * .35); border-radius: calc(var(--u) * 1.1); line-height: 1.2; font-weight: 600; font-size: calc(var(--u) * 1.2); }
 .po-ways .way-model b { font-size: inherit; }
-.po-ways .way-model img { width: calc(var(--u) * 5); border-radius: calc(var(--u) * .8); }
+.po-ways .way-model img { width: calc(var(--u) * 4.7); border-radius: calc(var(--u) * .8); }
 .poster footer { display: flex; justify-content: space-between; gap: calc(var(--u) * 3); }
 
 

@@ -286,7 +286,7 @@
     </section>
   </main>
 
-  <dialog id="obs-dialog">
+  <dialog id="obs-dialog" aria-labelledby="obs-title">
     <form id="obs-form" method="dialog">
       <h2 id="obs-title"></h2>
       <div class="dlg-body scroll-fade">
@@ -342,9 +342,9 @@
     </form>
   </dialog>
 
-  <dialog id="share-dialog">
+  <dialog id="share-dialog" aria-labelledby="share-title">
     <form id="share-form" method="dialog">
-      <h2 data-t="shareTitle"></h2>
+      <h2 id="share-title" data-t="shareTitle"></h2>
       <div class="dlg-body scroll-fade">
         <p class="hint" id="share-what"></p>
         <div class="form">
@@ -424,7 +424,7 @@
       <p class="live-speed" id="live-speed"></p>
     </div>
   </dialog>
-  <dialog id="viewer">
+  <dialog id="viewer" aria-labelledby="viewer-cap">
     <figure>
       <img id="viewer-img" alt="">
       <figcaption id="viewer-cap"></figcaption>
