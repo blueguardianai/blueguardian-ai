@@ -54,7 +54,8 @@ def places(): # [{ name, west, south, east, north (degrees), box (the same on th
 def square(west, north):
     zone = int((west + 180) // 6) + 1
     x, y = (v[0] for v in transform('EPSG:4326', f'EPSG:326{zone}', [west], [north]))
-    return f"{zone}/{'CDEFGHJKLMNPQRSTUVWX'[int((north + 80) // 8)]}/{('ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ')[(zone - 1) % 3][int(x // 1e5) - 1]}{'ABCDEFGHJKLMNPQRSTUV'[(int(y // 1e5) + (0 if zone % 2 else 5)) % 20]}"
+    top = transform(f'EPSG:326{zone}', 'EPSG:4326', [x], [(y // 1e5 + 1) * 1e5])[1][0] # the letter goes by the square's own northern edge
+    return f"{zone}/{'CDEFGHJKLMNPQRSTUVWX'[int((top + 80) // 8)]}/{('ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ')[(zone - 1) % 3][int(x // 1e5) - 1]}{'ABCDEFGHJKLMNPQRSTUV'[(int(y // 1e5) + (0 if zone % 2 else 5)) % 20]}"
 
 def within(ring, x, y):
     odd = False

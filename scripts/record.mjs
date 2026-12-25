@@ -118,6 +118,7 @@ const T = { // what the captions say: [Greek, English]
   share: [['Το αποτέλεσμα', 'μια εικόνα έτοιμη για κοινοποίηση'], ['The result', 'a picture, ready to be shared']],
   twin: [['Ψηφιακό Δίδυμο', 'η παραλία σε μικρογραφία, από όσα μετρήσατε'], ['Digital Twin', 'the beach in miniature, from what you counted']],
   clean: [['Μετά τη δράση', '46 απορρίμματα έγιναν 7'], ['After the clean-up', '46 pieces of litter became 7']],
+  plan: [['Τι ακολουθεί;', 'κάθε πότε χρειάζεται καθαρισμός, από τις ίδιες τις μετρήσεις'], ['What comes next?', 'how often it needs a clean-up, from its own counts']],
   space: [['Από το διάστημα', 'η ίδια ακτή το 2017 και το 2026, από το Copernicus'], ['From space', 'the same coast in 2017 and in 2026, from Copernicus']],
   lab: [['3D Innovation Lab', 'από πού έρχονται τα απορρίμματα, και τι τα σταματά'], ['3D Innovation Lab', 'where the litter comes from, and what stops it']],
   print: [['12 πρωτότυπα σε 3D', 'δείτε τα να τυπώνονται, στρώση στρώση'], ['12 prototypes in 3D', 'watch them being printed, layer by layer']],
@@ -326,6 +327,18 @@ async function film(chrome, lang) {
       caption('clean');
       await click('[data-visit="4"]', 500);
       await wait(2900); // it flies into the bin
+    },
+    async plan() {
+      caption('plan');
+      await zoom(null, 1, 600);
+      await click('.twin-days .soon', 500);
+      await until('the year ahead', `$('.twin-plan .plan-chart svg')`);
+      await wait(1600);
+      const wide = await app(`$('.twin-plan input').clientWidth`);
+      await drag('.twin-plan input', .25, .5, { x: wide * .9, y: 0 }); // nobody cleans any more
+      await wait(2100);
+      await click('[data-enough]', 700);
+      await wait(1500);
       await drag('.twin-view canvas', .42, .62, { x: -150, y: -30 });
       await wait(300);
     },

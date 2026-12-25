@@ -31,7 +31,7 @@ const waves = `<div class="ps-sea" aria-hidden="true">${[0, 1, 2].map(i => `<svg
 function map({ size: [w, h], west, north, k, cos, land, near }, refs, own, limit) {
   const x = lon => ((lon - west) * cos * k).toFixed(1), y = lat => ((north - lat) * k).toFixed(1);
   const dots = [...refs].sort((a, b) => b.litter - a.litter); // small ones on top
-  return `<svg class="ps-map" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('prMap')}"><path class="near" d="${near}"/><path class="land" d="${land}"/>
+  return `<svg class="ps-map" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('prMap')}"><linearGradient id="ps-near" gradientUnits="userSpaceOnUse" x1="-90" x2="230"><stop/><stop offset="1"/></linearGradient><path fill="url(#ps-near)" d="${near}"/><path class="land" d="${land}"/>
     ${dots.map((b, i) => `<circle class="${b.litter > limit ? 'over' : 'under'}" cx="${x(b.lon)}" cy="${y(b.lat)}" r="${Math.min(17, 6 + Math.sqrt(b.litter) / 3.2).toFixed(1)}" style="--i:${i}"/>`).join('')}
     ${own.map(b => `<g class="own"><circle cx="${x(b.lon)}" cy="${y(b.lat)}" r="9"/><text x="${x(b.lon)}" y="${y(b.lat) - 18}">${app.esc(b.name)}</text></g>`).join('')}</svg>`;
 }
@@ -151,7 +151,10 @@ function readPhotos(el, photos) {
   return () => { turn++; };
 }
 
-const place = () => { where.textContent = `${at + 1} / ${slides.length}`; };
+function place(text = `${at + 1} / ${slides.length}`) {
+  where.textContent = text;
+  where.setAttribute('aria-label', `${text}, ${t('prAll')}`);
+}
 // The list of all slides, above the number that opens it.
 function showList(on) {
   list.hidden = !on;
@@ -209,8 +212,8 @@ async function print16x9() {
   const on = slides.filter(s => !s.hands), soon = new Promise((_, no) => setTimeout(no, 45e3));
   showList(false);
   bar.setAttribute('aria-busy', 'true');
-  where.textContent = t('prPdfWait');
-  paper.innerHTML = `<style>@page { size: 13.333in 7.5in; margin: 0; }</style>${on.map(s => s.html).join('')}`;
+  place(t('prPdfWait'));
+  paper.innerHTML = `<style>@page { size: 13.333in 7.5in; margin: 0; }</style>${on.map(s => s.html).join('').replaceAll('ps-near', 'ps-near-paper')}`; // the slide on the screen, hidden on paper, lends no colours
   const pages = paper.querySelectorAll('.ps');
   await Promise.all(on.map((s, i) => s.print && Promise.race([s.print(pages[i]), soon]).catch(() => pages[i].remove()))); // no AI or no 3D, no slide about it
   await Promise.all([...paper.querySelectorAll('img')].map(i => i.decode().catch(() => {})));

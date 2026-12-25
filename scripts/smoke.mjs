@@ -464,9 +464,12 @@ async function checkOffline() {
   await tab.js(`new Promise(async done => { for (let i = 0; i < 60; i++) { const o = await window.api?.offline().catch(() => null); if (o?.app && !o.ai) break; await new Promise(r => setTimeout(r, 500)); } done(); })`);
   server.close();
   server.closeAllConnections();
+  await tab.send('Network.enable');
+  await tab.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); // the maps' servers too
   await tab.send('Page.reload');
   await sleep(4000);
   await tab.expect('the app does not open', "document.querySelectorAll('#tiles .tile').length === 4");
+  await tab.expect('the map has no outline of Greece', "(() => { const land = document.querySelector('#map.rough .leaflet-outline-pane:not([hidden]) .land'); return land?.getBoundingClientRect().width > 100; })()");
   await tab.expect('the AI does not answer', "fetch('demo/plastic_1.jpg').then(r => r.blob()).catch(() => new Promise(r => { const c = document.createElement('canvas'); c.width = c.height = 300; c.toBlob(r); })).then(api.embed).then(e => e.length === 512, () => false)");
   // Last of all: "Delete everything" leaves nothing of what people put in, and the app starts like the first time.
   await tab.js("document.querySelector('#wipe').click()");

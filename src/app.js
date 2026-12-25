@@ -18,7 +18,7 @@ import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent, slideName } from './present.js';
 import { columns, line, strip, dumbbell, plot } from './charts.js';
 import { loadSea, usualAt, usualOn } from './sea.js';
-import { loadSpace, photoAt, shows } from './space.js';
+import { loadSpace, photoAt, rings, shows } from './space.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
@@ -673,10 +673,10 @@ $('#demo-toggle').onclick = () => (hasDemo() ? clearDemo() : loadDemo());
 
 let map;
 const OSM = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, className: 'osm', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, className: 'base osm', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 });
 const ESRI = () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+  maxZoom: 19, keepBuffer: 6, updateWhenZooming: false, className: 'base', attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
 });
 // Esri's transparent label and road layers, drawn over the satellite photo for SMap. Esri serves tiles over
 // HTTP/1.1 (6 connections per host), so these come from its second host and do not queue behind the photo tiles.
@@ -686,11 +686,24 @@ const ESRI_REF = name => L.tileLayer(`https://services.arcgisonline.com/ArcGIS/r
 // SMap (satellite photo with roads and place names) by default. A three-part switch on the map shows which view
 // is on (highlighted) and which one a click picks. The choice is remembered.
 function baseMap(m) {
-  const layers = {
-    smap: L.layerGroup([ESRI(), ESRI_REF('World_Transportation'), ESRI_REF('World_Boundaries_and_Places')]),
-    sat: ESRI(),
-    street: OSM(),
+  const photo = ESRI(), sat = ESRI(), street = OSM(), roads = ESRI_REF('World_Transportation'), names = ESRI_REF('World_Boundaries_and_Places');
+  const layers = { smap: L.layerGroup([photo, roads, names]), sat, street };
+  // A picture that does not come is asked for twice more. While none is there at all, the map has the outline of Greece.
+  const rough = on => m.getContainer().classList.toggle('rough', m.rough = on);
+  const none = () => {
+    if (m.getContainer().querySelector('.base .leaflet-tile-loaded')) return;
+    m.outline ??= outline(m);
+    rough(true);
+    if (!m.seen && m.getZoom() > ROUGH + 2) m.setZoom(ROUGH);
   };
+  let wait = setTimeout(none, 8000); // a wireless network without internet often does not even say no
+  if (!navigator.onLine) none();
+  for (const base of [photo, sat, street]) base.on('tileload', () => { m.seen = true; rough(false); }).on('tileerror', () => { clearTimeout(wait); wait = setTimeout(none, 1000); });
+  for (const layer of [photo, sat, street, roads, names]) layer.on('tileerror', ({ tile }) => {
+    tile.asked = (tile.asked ?? 0) + 1;
+    if (tile.asked < 3) setTimeout(() => { if (tile.isConnected) tile.src = tile.src; }, 3000 * tile.asked); // the same address again: it loads anew
+  });
+  addEventListener('online', () => setTimeout(() => m.eachLayer(l => l instanceof L.GridLayer && l.redraw()), 1000));
   let mode = 'smap';
   try { if (localStorage.mapView in layers) mode = localStorage.mapView; } catch {} // new key: older choices are dropped, so everyone starts on SMap
   layers[mode].addTo(m);
@@ -722,6 +735,19 @@ function baseMap(m) {
   });
   new Switch({ position: 'topright' }).addTo(m);
 }
+// The outline of Greece, as in the presentation, under the place of a map's pictures. It says on which coast a beach is, but
+// not in which bay: from close up it goes away, and as long as nothing better is there (m.rough) no button leads that close.
+const ROUGH = 10;
+const greeceMap = () => json('./preset/greece.json').catch(() => null);
+async function outline(m) {
+  const g = await greeceMap();
+  if (!g) return;
+  const pane = m.createPane('outline'), far = () => { pane.hidden = m.getZoom() > ROUGH + 2; };
+  for (const kind of ['near', 'land']) L.polygon(rings(g, kind), { pane: 'outline', className: kind, interactive: false }).addTo(m);
+  m.on('zoomend', far);
+  far();
+}
+const closer = (m, zoom) => Math.max(m.getZoom(), m.rough ? ROUGH : zoom);
 const DEFAULT_VIEW = [[37.9, 23.73], 10];
 const GREECE_VIEW = [[37.2, 23.9], 7]; // the community map waits for its data here: the tiles it ends up on, not Athens'
 const PIN = { radius: 8, className: 'pin' }; // colors come from CSS
@@ -731,7 +757,7 @@ const MAP_OPTS = { zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, whe
 // view null: no view until the first fitTo, so no tiles load for a place the map is about to leave.
 function newMap(id, tools = true, view = DEFAULT_VIEW) {
   const m = L.map(id, MAP_OPTS);
-  m.getContainer().dataset.offline = t('offMap'); // shown by style.css when the connection is gone
+  m.getContainer().dataset.rough = t('offMap'); // shown by style.css while the map has only its outline
   const scaled = () => m.getContainer().classList.toggle('scaled', devicePixelRatio !== 1 || m.getZoom() % 1 !== 0); // its tiles, by the browser: see style.css
   m.on('zoomend', scaled);
   if (view) m.setView(...view);
@@ -765,8 +791,8 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
   let me;
   m.on('locationfound', e => {
     (me ??= L.circleMarker(e.latlng, { radius: 7, className: 'me', interactive: false }).addTo(m)).setLatLng(e.latlng);
-    if (m.getSize().x) m.flyTo(e.latlng, 12, { duration: 1.2 });
-    else m.setView(e.latlng, 12); // its page was left before the answer came: a hidden map cannot fly
+    if (m.getSize().x) m.flyTo(e.latlng, closer(m, 12), { duration: 1.2 });
+    else m.setView(e.latlng, closer(m, 12)); // its page was left before the answer came: a hidden map cannot fly
   });
   m.on('locationerror', () => toast(t('locateFail'), true));
   m.on('zoomend', () => m.pins.eachLayer(p => p.size && p.setRadius(p.size * pinScale(m))));
@@ -801,7 +827,7 @@ function fitTo(m, pts) {
   m.pts = pts;
   if (!pts.length) return void (m.getZoom() === undefined && m.setView(...DEFAULT_VIEW)); // no pins: the default view
   m.invalidateSize();
-  const opts = { maxZoom: 13, padding: [40, 40] };
+  const opts = { maxZoom: m.rough ? ROUGH : 13, padding: [40, 40] };
   if (!m.getSize().x || !m.fitted) { m.fitted = !!m.getSize().x; return m.fitBounds(pts, { ...opts, animate: false }); } // hidden page: no size yet
   m.flyToBounds(pts, { ...opts, duration: 0.6 });
 }
@@ -826,7 +852,7 @@ function addPin(m, ll, litter, name, html) {
     m.closePopup();
     pin.closeTooltip();
     m.once('moveend', () => L.popup({ maxWidth: 300, minWidth: 250, offset: [0, -4], autoPanPaddingTopLeft: [56, 64], autoPanPaddingBottomRight: [20, 20] }).setLatLng(ll).setContent(html).openOn(m));
-    m.flyTo(ll, Math.max(m.getZoom(), 12), { duration: 0.8 });
+    m.flyTo(ll, closer(m, 12), { duration: 0.8 });
   });
   return pin;
 }
@@ -1213,7 +1239,7 @@ function setLoc(lat, lon) {
   tempHelp();
   obsMarker ??= L.circleMarker([lat, lon], PIN).addTo(obsMap);
   obsMarker.setLatLng([lat, lon]);
-  obsMap.flyTo([lat, lon], Math.max(obsMap.getZoom(), 14), { duration: .6 }); // flies in an arc, not a straight jump
+  obsMap.flyTo([lat, lon], closer(obsMap, 14), { duration: .6 }); // flies in an arc, not a straight jump
   $('#obs-loc').innerHTML = `${icon('pin')}${draft.lat}, ${draft.lon}`;
 }
 
@@ -1695,7 +1721,7 @@ async function slideData() {
   // The Digital Twin plays the visits up to the end of that clean-up: at most six, and the one before it is always among them.
   const beach = twinOf(done.after.date ? `own:${done.site}` : 'demo'), till = beach.visits.filter(o => !done.after.date || o.date <= done.after.date), start = till.findLast(o => o.stage === 'before' && o.litter != null);
   const twin = { ...beach, plan: null, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
-  const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
+  const checked = photos.filter(p => p.label && !p.obs.demo), greece = greeceMap();
   await Promise.all([refReady, loadSpace().catch(() => {})]);
   const coast = photoAt(twin), space = coast && await shows(coast) ? coast : null;
   // Where the litter comes from: on the school's own beach once enough was counted there by kind, else on the measured ones.
@@ -1893,7 +1919,7 @@ async function renderCommunity() {
   if (!list.children.length) list.innerHTML = `<p class="vh">${t('comLoading')}</p>` + skeleton.repeat(3);
   const firstLoad = !!list.querySelector('.skel-card');
   let visits;
-  try { visits = modKey ? await moderate(modKey, 'list') : await listShared(); }
+  try { visits = modKey ? await moderate(modKey, 'list') : await listShared(v => showCommunity(v, false)); }
   catch (err) {
     if (err.message !== 'not_moderator') { list.innerHTML = emptyState(t('comError')); return; }
     sessionStorage.removeItem('modKey');
@@ -1901,7 +1927,11 @@ async function renderCommunity() {
     toast(t('modBad'), true);
     return renderCommunity();
   }
+  showCommunity(visits, firstLoad);
+}
+function showCommunity(visits, firstLoad) {
   if (current !== 'community') return;
+  const list = $('#com-list');
   $('#mod-bar').hidden = !modKey;
 
   // One entry per beach. Reference surveys hold items per 100 m; only school visits make the school and litter totals.
@@ -2141,7 +2171,7 @@ function openBeach(site) {
       drawPins();
     }
     $('#com-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    comMap.flyTo([b.lat, b.lon], Math.max(comMap.getZoom(), 12), { duration: 0.8 });
+    comMap.flyTo([b.lat, b.lon], closer(comMap, 12), { duration: 0.8 });
     comMap.once('moveend', () => comPins.get(b.site)?.openTooltip());
   };
   body.querySelector('[data-twin]')?.addEventListener('click', () => { beachDlg.close(); openTwin(b.site, 'map:'); });

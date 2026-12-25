@@ -21,6 +21,13 @@ export function photoAt(place, photos = all) {
 }
 export const files = p => p.days.map(d => `space/${p.name}-${d.slice(0, 4)}.avif`); // the older one first
 export const yearsOf = p => p.days.map(d => d.slice(0, 4));
+// The outline of Greece as the same satellites saw it (src/preset/greece.json, made by scripts/build-greece.py): its 'land', or
+// the countries 'near' it. Each piece is a ring of [latitude, longitude].
+export const rings = (g, kind) => g[kind].split('M').slice(1).map(piece => { // the path of an SVG: from one corner to the next
+  const by = piece.match(/-?\d*\.?\d+/g).map(Number);
+  let x = 0, y = 0;
+  return by.flatMap((v, i) => (i % 2 ? [] : [[g.north - (y += by[i + 1]) / g.k, g.west + (x += v) / g.cos / g.k]]));
+});
 // Can they be shown? Without internet, and never seen before, they cannot. A slow line gets the benefit of the doubt.
 export const shows = p => Promise.race([Promise.all(files(p).map(src => Object.assign(new Image(), { src }).decode())).then(() => true, () => false), new Promise(r => setTimeout(r, 800, true))]);
 

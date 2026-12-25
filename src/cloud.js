@@ -10,12 +10,17 @@ export const sharedPhotoUrl = path => (path.startsWith('preset/') ? path : `${UR
 // Reference surveys (preset/beaches.json) ship with the app and always come from there: the map is never empty
 // when the database is unreachable or paused, and the data is versioned in git. The database adds the school
 // visits (its own old copies of the presets are skipped). Only when the bundled file is missing does this throw.
-export async function listShared() {
-  const [rows, presets] = await Promise.all([
-    schoolVisits().catch(() => JSON.parse(localStorage.schoolVisits ?? '[]')), // no connection: as they were last time
-    fetch('./preset/beaches.json').then(r => { if (!r.ok) throw new Error('list failed'); return r.json(); }),
-  ]);
-  return [...rows.filter(v => !isPreset(v)), ...presets];
+// Without a connection, or an answer within two seconds, the school visits are as they were last time. later() gets the
+// whole list if the answer comes after that and has something new.
+export async function listShared(later) {
+  const res = await fetch('./preset/beaches.json');
+  if (!res.ok) throw new Error('list failed');
+  const presets = await res.json(), all = rows => [...rows.filter(v => !isPreset(v)), ...presets];
+  const last = localStorage.schoolVisits ?? '[]';
+  let late = false;
+  const visits = schoolVisits().then(rows => { if (late && JSON.stringify(rows) !== last) later(all(rows)); return rows; });
+  const enough = new Promise((_, no) => setTimeout(() => { late = true; no(); }, 2000));
+  return all(await Promise.race([visits, enough]).catch(() => JSON.parse(last)));
 }
 async function schoolVisits() {
   const cols = 'id,school,site,lat,lon,visited_at,stage,temp,ph,litter,notes,counts,items,shared_photos(path,class)', PAGE = 1000, rows = [];

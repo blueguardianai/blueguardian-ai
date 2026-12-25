@@ -70,7 +70,7 @@ On first launch the app offers an example beach and a four-step guide.
 - Everything stays on your device, in the browser.
 - There are no accounts. The AI runs locally.
 - Only what you choose is shared, with the "Share" button. See [exactly what, and how to remove it](https://blueguardianai.gr/privacy.html).
-- Only the maps load from the internet (OpenStreetMap and Esri).
+- Only the pictures of the maps load from the internet (OpenStreetMap and Esri). Without a connection the maps have the outline of Greece.
 - The "Data" page makes a backup file and moves your data to another device.
 - Older phones and computers work too, with a browser from 2022 or later: Chrome or Edge 104, Firefox 104, Safari 15.4. The AI needs Firefox 114 or Safari 16.4 (2023).
 - On an iPhone, an iPad and in Safari on a Mac, the browser may delete what a page has stored if you do not open it for 7 days. Add the app to the home screen before your first visit, or keep a copy: the app reminds you.
@@ -137,7 +137,7 @@ BlueGuardian AI is a project by the **BlueGuardian AI** student team of the **3r
 
 Maps: [OpenStreetMap](https://www.openstreetmap.org/copyright).
 Satellite imagery: Esri, Maxar, Earthstar Geographics.
-Usual sea temperatures: contains modified Copernicus Climate Change Service information 2016–2025 ([ERA5](https://doi.org/10.24381/cds.adbb2d47), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Photos from space: contain modified Copernicus Sentinel data 2017, 2026 ([Sentinel-2](https://sentiwiki.copernicus.eu/web/s2-mission)).
+Usual sea temperatures: contains modified Copernicus Climate Change Service information 2016–2025 ([ERA5](https://doi.org/10.24381/cds.adbb2d47), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Photos from space, and the outline of Greece: contain modified Copernicus Sentinel data 2017, 2026 ([Sentinel-2](https://sentiwiki.copernicus.eu/web/s2-mission)). Its borders: [Natural Earth](https://www.naturalearthdata.com/), public domain.
 Model: OpenAI's [CLIP](https://github.com/openai/CLIP), in ONNX form from [Transformers.js](https://github.com/huggingface/transformers.js).
 iPhone photos (HEIC): [libheif](https://github.com/strukturag/libheif) (LGPL), built by [libheif-js](https://github.com/catdad-experiments/libheif-js).
 

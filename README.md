@@ -70,7 +70,7 @@
 - Όλα μένουν στη συσκευή σας, στον browser.
 - Δεν υπάρχουν λογαριασμοί. Η AI τρέχει τοπικά.
 - Κοινοποιείται μόνο ό,τι επιλέξετε, με το κουμπί «Κοινοποίηση». Δείτε [τι ακριβώς και πώς αφαιρείται](https://blueguardianai.gr/privacy.html).
-- Μόνο οι χάρτες φορτώνουν από το διαδίκτυο (OpenStreetMap και Esri).
+- Μόνο οι εικόνες των χαρτών φορτώνουν από το διαδίκτυο (OpenStreetMap και Esri). Χωρίς σύνδεση οι χάρτες έχουν το περίγραμμα της Ελλάδας.
 - Από τη σελίδα «Δεδομένα» κρατάτε αντίγραφο ασφαλείας και μεταφέρετε τα δεδομένα σε άλλη συσκευή.
 - Λειτουργεί και σε παλιότερα κινητά και υπολογιστές, με browser από το 2022 και μετά: Chrome ή Edge 104, Firefox 104, Safari 15.4. Η AI χρειάζεται Firefox 114 ή Safari 16.4 (2023).
 - Σε iPhone, iPad και στο Safari του Mac ο browser μπορεί να σβήσει ό,τι έχει αποθηκεύσει μια σελίδα που δεν ανοίξατε για 7 ημέρες. Βάλτε την εφαρμογή στην οθόνη Αφετηρίας πριν από την πρώτη καταγραφή, ή κρατήστε αντίγραφο: η εφαρμογή το θυμίζει.
@@ -137,7 +137,7 @@ npm run record          # γυρίζει ξανά το βίντεο του ισ�
 
 Χάρτες: [OpenStreetMap](https://www.openstreetmap.org/copyright).
 Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics.
-Συνηθισμένες θερμοκρασίες της θάλασσας: περιέχει τροποποιημένες πληροφορίες της Υπηρεσίας Κλιματικής Αλλαγής του Copernicus, 2016–2025 ([ERA5](https://doi.org/10.24381/cds.adbb2d47), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.el)). Φωτογραφίες από το διάστημα: περιέχουν τροποποιημένα δεδομένα Copernicus Sentinel 2017, 2026 ([Sentinel-2](https://sentiwiki.copernicus.eu/web/s2-mission)).
+Συνηθισμένες θερμοκρασίες της θάλασσας: περιέχει τροποποιημένες πληροφορίες της Υπηρεσίας Κλιματικής Αλλαγής του Copernicus, 2016–2025 ([ERA5](https://doi.org/10.24381/cds.adbb2d47), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.el)). Φωτογραφίες από το διάστημα και περίγραμμα της Ελλάδας: περιέχουν τροποποιημένα δεδομένα Copernicus Sentinel 2017, 2026 ([Sentinel-2](https://sentiwiki.copernicus.eu/web/s2-mission)). Τα σύνορα: [Natural Earth](https://www.naturalearthdata.com/), δημόσιο κτήμα.
 Μοντέλο: [CLIP](https://github.com/openai/CLIP) της OpenAI, σε μορφή ONNX από το [Transformers.js](https://github.com/huggingface/transformers.js).
 Φωτογραφίες iPhone (HEIC): [libheif](https://github.com/strukturag/libheif) (LGPL), από το [libheif-js](https://github.com/catdad-experiments/libheif-js).
 
