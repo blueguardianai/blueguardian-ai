@@ -14,6 +14,7 @@ import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent } from './present.js';
 import { columns, line, strip, dumbbell, plot } from './charts.js';
 import { loadSea, usualAt, usualOn } from './sea.js';
+import { loadSpace, photoAt } from './space.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
@@ -1584,17 +1585,22 @@ function twinOf(key) {
   return { name: key === 'demo' ? DEMO_SITE : key.slice(4), lat, lon, limit: EU_LIMIT, visits: visits.map(o => ({ ...o, photos: o.photos.map(p => says(ai.url(p), classify(p)?.final, errors.has(p) ? '' : busyText())) })) };
 }
 
+let goUp = false; // the link app/#space begins at the satellite
 async function renderTwin() {
   const sel = $('#twin-site'), own = [...sites().keys()].map(site => [`own:${site}`, site]), example = hasDemo() ? [] : [['demo', `${DEMO_SITE} (${t('example')})`]];
   const map = onMap().filter(b => b.latest).map(b => [`map:${b.site}`, b.name]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)), keys = [...own, ...example, ...map].map(([key]) => key);
-  const wanted = sessionStorage.twin ?? `own:${sessionStorage.site}`, key = keys.includes(wanted) ? wanted : keys[0];
+  const wanted = sessionStorage.twin ?? `own:${sessionStorage.site}`;
+  await loadSpace().catch(() => {}); // no photos from space then
+  let key = keys.includes(wanted) ? wanted : keys[0];
+  if (goUp && !photoAt(twinOf(key))) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // the satellite's photos are of the coasts around the school, and of the map's beaches
   sel.innerHTML = [[t('twinYours'), [...own, ...example]], [t('twinMap'), map]].map(([label, list]) => list.length ? `<optgroup label="${label}">${list.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</optgroup>` : '').join('');
   sel.value = key;
   sel.onchange = () => { if (sel.value.startsWith('own:')) chooseSite(sel.value.slice(4)); else sessionStorage.twin = sel.value; renderTwin(); };
   if (key === 'demo') demoRead ??= await json('./demo/read.json').catch(() => ({}));
   const { showTwin } = await import('./twin.js');
   if (current !== 'twin' || sel.value !== key) return; // somebody has gone on
-  showTwin($('#twin-box'), twinOf(key), { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote') });
+  showTwin($('#twin-box'), twinOf(key), { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), up: goUp || undefined });
+  goUp = false;
 }
 
 // ---------- presentation ----------
@@ -1615,14 +1621,14 @@ async function slideData() {
   const beach = twinOf(done.after.date ? `own:${done.site}` : 'demo'), till = beach.visits.filter(o => !done.after.date || o.date <= done.after.date), start = till.findLast(o => o.stage === 'before' && o.litter != null);
   const twin = { ...beach, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
-  await refReady;
+  await Promise.all([refReady, loadSpace().catch(() => {})]);
   return {
     greece: await greece, limit: EU_LIMIT, measured: MEASURED, link: 'blueguardianai.gr', qr: qrSvg('https://blueguardianai.gr/app/'), school: localStorage.school || t('prSchool'),
     refs: refBeaches.map(b => ({ lat: b.lat, lon: b.lon, litter: b.latest.litter })),
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space: photoAt(twin), kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };
@@ -2286,6 +2292,7 @@ if (link) {
 } else if (['lab', 'game', 'quiz'].includes(hash)) { setSub(hash); show('ideas'); } // links from the website
 else if (hash.startsWith('model-')) { show('ideas'); openModel(hash.slice(6)); } // a 3D Lab model
 else if (Object.hasOwn(pages, hash)) show(hash); // e.g. app/#community from the website
+else if (hash === 'space') { goUp = true; show('twin'); }
 else if (hash === 'present') { render(); present(); }
 else if (hash === 'live') show('ai');
 else render();
@@ -2304,7 +2311,7 @@ else if (!stored) {
   renderIntro(welcome);
   // What a link asked for comes first. The presentation, the camera or a model: the welcome waits until it is closed (with both
   // open, one Esc would close the two of them). A page: until they go to another one, and if they have used the app by then it stays away.
-  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz'].includes(hash) ? 'ideas' : hash;
+  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz'].includes(hash) ? 'ideas' : hash === 'space' ? 'twin' : hash;
   const open = () => document.querySelector('dialog[open]') || db.observations.length || welcome.showModal();
   if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true });
   else if (Object.hasOwn(pages, on) && on !== 'dashboard') waiting = { on, then: open };

@@ -388,7 +388,21 @@ async function checkOffline() {
   tab.close();
 }
 
-await check('/', 1440, []);
+await check('/', 1440, [
+  ['the coast from space is not right', `(async () => {
+    const space = document.querySelector('.space-photos'), photos = [...space.querySelectorAll('img')], x = () => +getComputedStyle(space).getPropertyValue('--x');
+    space.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await Promise.all(photos.map(p => p.decode()));
+    const r = space.getBoundingClientRect(), wait = ms => new Promise(r => setTimeout(r, ms));
+    space.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: r.left + r.width * .25, clientY: r.top + 50 }));
+    await wait(500);
+    const pressed = x(), range = space.querySelector('input');
+    range.value = 80;
+    range.dispatchEvent(new Event('input'));
+    await wait(500);
+    return Math.abs(pressed - .25) < .01 && Math.abs(x() - .8) < .01 || 'the line is at ' + pressed + ', then at ' + x();
+  })()`, 0],
+]);
 await check('/', 390, []);
 await check('/privacy.html', 390, []);
 // The charts in a part of the page: each is there, and no text runs over another one or out of its chart.
@@ -467,9 +481,10 @@ const app = [
   [null, "document.querySelector('[data-tab=dashboard]').click(), document.querySelector('#present-open').click()", 0],
   ['the presentation does not open', until("document.querySelector('#present[open] .ps-title')"), 0],
   ['a slide of the presentation is broken', `(async () => {
-    const at = () => document.querySelector('#present-at').textContent.split(' / ').map(Number), wrong = [];
+    const at = () => document.querySelector('#present-at').textContent.split(' / ').map(Number), wrong = [], seen = [];
     for (let i = 1, n = at()[1]; i <= n; i++) {
       const slide = document.querySelector('#present .ps');
+      seen.push(slide.className);
       for (const [which, what] of [['.ps-see', '.see-bar'], ['.ps-twin', '.twin-view canvas']]) if (slide.matches(which)) for (let j = 0; j < 100 && !slide.querySelector(what); j++) await new Promise(r => setTimeout(r, 300));
       slide.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} }); // the waves never end
       await Promise.all([...slide.querySelectorAll('img')].map(img => img.decode().catch(() => wrong.push(i + ': picture ' + img.src))));
@@ -479,16 +494,18 @@ const app = [
       if (slide.matches('.ps-twin') && !slide.querySelector('.twin-view canvas')) wrong.push(i + ': no digital twin');
       if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     }
+    if (!seen.some(c => c.includes('ps-space'))) wrong.push('no view from space');
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
-  // As a PDF: a page for every slide but the camera's, and nothing on it cut off. By itself: the next slide comes.
+  // As a PDF: a page for every slide but the camera's, and nothing on it cut off (the photos from space are, by their frames).
+  // By itself: the next slide comes.
   [null, "window.print = () => { window.printed = document.title; }, document.querySelector('#present-pdf').click()", 0],
   ['the slides do not get ready for paper', until('window.printed'), 0],
   [null, async ({ send, js, expect }) => {
     await send('Emulation.setEmulatedMedia', { media: 'print' });
     await sleep(300);
     await expect('a slide does not fit on its page', `[...document.querySelectorAll('#slides .ps')].flatMap((s, i) => { const b = s.getBoundingClientRect();
-      return [...s.querySelectorAll('h1, h2, p, li, figcaption, svg, img, canvas')].some(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.ps-sea') && (r.bottom > b.bottom + 1 || r.top < b.top - 1 || r.right > b.right + 1); }) ? [i + 1] : []; }).join(', ') || true`);
+      return [...s.querySelectorAll('h1, h2, p, li, figcaption, svg, img, canvas')].some(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.ps-sea, .space-pic') && (r.bottom > b.bottom + 1 || r.top < b.top - 1 || r.right > b.right + 1); }) ? [i + 1] : []; }).join(', ') || true`);
     await send('Emulation.setEmulatedMedia', { media: '' });
     const { result } = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true }), slides = await js("+document.querySelector('#present-at').textContent.split(' / ')[1]");
     const pages = Buffer.from(result.data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g).length;
@@ -602,6 +619,30 @@ const app = [
     if (!($('.twin-num b').textContent.length && $('.twin-facts').innerText.includes('EMODnet'))) wrong.push('no beach of the common map');
     return wrong.join(', ') || true;
   })()`, 0],
+  // From the beach up to the satellite, where the line between the two photos moves, on to another beach, and down again.
+  ['the view from space is not right', `(async () => {
+    const $ = s => document.querySelector('#twin ' + s), wrong = [], until = async (f, what) => { for (let i = 0; i < 80; i++) { if (f()) return; await new Promise(r => setTimeout(r, 100)); } wrong.push(what); };
+    const photos = () => [...document.querySelectorAll('#twin .space img')], x = () => +getComputedStyle($('.space')).getPropertyValue('--x');
+    $('.twin-up').click();
+    await until(() => $('.twin-view.up'), 'it does not go up');
+    if (photos().length !== 2 || photos().some(p => p.naturalWidth < 700) || photos()[0].src === photos()[1].src) wrong.push('photos: ' + photos().map(p => p.src + ' ' + p.naturalWidth));
+    if (!$('.twin-facts').innerText.includes('Sentinel')) wrong.push('no word about the photos');
+    const r = $('.space').getBoundingClientRect(), spot = $('.space-spot').getBoundingClientRect();
+    if (spot.left < r.left || spot.left > r.right || spot.top < r.top || spot.top > r.bottom) wrong.push('the beach is outside the picture');
+    $('.space').dispatchEvent(new MouseEvent('click', { detail: 1, clientX: r.left + r.width * .3, clientY: r.top + 90 }));
+    await until(() => Math.abs(x() - .3) < .01, 'the line does not come');
+    $('.space input').value = 90;
+    $('.space input').dispatchEvent(new Event('input'));
+    await until(() => Math.abs(x() - .9) < .01, 'the line does not move');
+    const sel = $('#twin-site'), first = photos()[0].src;
+    sel.value = [...sel.options].at(-3).value;
+    sel.dispatchEvent(new Event('change'));
+    await until(() => $('.twin-view.up') && photos()[0]?.src !== first && photos()[0]?.naturalWidth, 'the next beach is not seen from space');
+    $('[data-visit]').click();
+    await until(() => !$('.twin-view.up') && !$('.twin-view.flying') && $('.twin-view canvas').clientWidth, 'it does not come down');
+    if (!$('.twin-facts').innerText.includes('EMODnet')) wrong.push('no facts about the visit');
+    return wrong.join(', ') || true;
+  })()`, 0],
   [null, async ({ send, expect }) => { // on paper it stands there at once, without fading in
     await send('Emulation.setEmulatedMedia', { media: 'print' });
     await expect('the digital twin is not on paper', "(() => { dispatchEvent(new Event('beforeprint')); const s = getComputedStyle(document.querySelector('.twin-paper')); return s.display === 'block' && s.opacity === '1' || s.display + ', opacity ' + s.opacity; })()");
@@ -684,6 +725,9 @@ await check('/app/#twin', 390, [ // a page: the welcome waits until they go to a
   ['the link to the digital twin does not show it', until("document.querySelector('.twin-facts .card') && !document.querySelector('dialog[open]')"), 0],
   [null, "document.querySelector('.tab[data-tab=dashboard]').click()", 1500],
   ['no welcome after the digital twin', "document.querySelector('#welcome').open", 0],
+]);
+await check('/app/#space', 1440, [
+  ['the link to the view from space does not show it', until("document.querySelector('.twin-view.up .space img')?.naturalWidth && !document.querySelector('dialog[open]')"), 0],
 ]);
 await check('/app/', 1440, app);
 await check('/app/', 390, app);

@@ -9,7 +9,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node test/predict.test.mjs && node test/scan.test.mjs && node test/store.test.mjs && node test/stats.test.mjs && node test/charts.test.mjs && node test/stl.test.mjs && node test/ar.test.mjs && node test/twin.test.mjs && node test/exif.test.mjs && node test/game.test.mjs && node test/kit.test.mjs && node test/events.test.mjs && node test/texts.test.mjs",
+    "test": "node test/predict.test.mjs && node test/scan.test.mjs && node test/store.test.mjs && node test/stats.test.mjs && node test/charts.test.mjs && node test/stl.test.mjs && node test/ar.test.mjs && node test/twin.test.mjs && node test/space.test.mjs && node test/exif.test.mjs && node test/game.test.mjs && node test/kit.test.mjs && node test/events.test.mjs && node test/texts.test.mjs",
     "prepare-model": "node scripts/prepare-model.mjs",
     "build:web": "node scripts/build-web.mjs",
     "check": "node scripts/smoke.mjs",

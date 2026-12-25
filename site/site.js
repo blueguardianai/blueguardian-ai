@@ -78,6 +78,32 @@ addEventListener('DOMContentLoaded', () => {
     film.onclick = () => film.classList.contains('on') || films.find(v => v.offsetParent).play().catch(() => {});
   }
 
+  // Our coast from space: the line between the two photos follows the pointer or the arrow keys, and shows once by itself what it does.
+  const space = document.querySelector('.space-photos');
+  if (space) {
+    const range = space.querySelector('input');
+    const to = x => { space.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); space.style.setProperty('--x', x); range.value = x * 100; };
+    const at = e => { const r = space.getBoundingClientRect(); to(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); };
+    range.oninput = () => to(range.value / 100);
+    let from = null; // where the finger or the mouse was pressed
+    space.onpointerdown = e => { if (!e.button) { space.setPointerCapture(e.pointerId); from = e.clientX; } };
+    space.onpointermove = e => {
+      if (from == null || (e.pointerType === 'touch' && Math.abs(e.clientX - from) < 8)) return; // a finger that goes up or down scrolls the page
+      from = -Infinity;
+      space.classList.add('held');
+      at(e);
+    };
+    space.onpointerup = space.onpointercancel = () => { from = null; space.classList.remove('held'); };
+    space.onclick = e => { if (e.detail) at(e); }; // a press or a tap calls the line; the finger of somebody who scrolls does not
+    const seen = new IntersectionObserver(async ([e]) => {
+      if (!e.isIntersecting) return;
+      seen.disconnect();
+      await Promise.all([...space.querySelectorAll('img')].map(i => i.decode())).catch(() => {});
+      if (!reduced.matches && !space.style.getPropertyValue('--x')) space.animate([.57, .94, .94, .06, .06, .57].map((x, i) => ({ '--x': x, offset: [0, .25, .35, .68, .78, 1][i], easing: 'ease-in-out' })), 6000);
+    }, { threshold: .6 });
+    seen.observe(space);
+  }
+
   // Tooltips: after one has been shown, the next ones skip the delay for a short while.
   let shownAt = 0, warmTimer;
   addEventListener('pointerover', e => { if (e.target.closest('[data-tip-el]')) shownAt = performance.now(); });

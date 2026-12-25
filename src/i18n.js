@@ -47,6 +47,21 @@ const T = {
   twinWhere: ['Στην άμμο είναι όσα μετρήθηκαν, αλλά σχεδιασμένα πολύ μεγαλύτερα. Πού ακριβώς ήταν το καθένα δεν το ξέρουμε: οι θέσεις είναι τυχαίες.',
     'On the sand is what was counted, but drawn much larger. We do not know where exactly each piece lay: the places are random.'],
 
+  // the shore from space (space.js)
+  spaceUp: ['Από το διάστημα', 'From space'],
+  spaceDown: ['Στην παραλία', 'To the beach'],
+  spaceTitle: ['Η περιοχή από το διάστημα', 'The area from space'],
+  spaceText: ['Δύο φωτογραφίες των δορυφόρων Sentinel-2 του Copernicus, από ύψος 786 χλμ.: {then} και {now}. Σύρετε τη γραμμή για να δείτε τι άλλαξε.',
+    'Two photos by the Sentinel-2 satellites of Copernicus, from 786 km up: {then} and {now}. Drag the line to see what has changed.'],
+  spaceAirport: ['Δίπλα στην Αργυρούπολη, στη θέση του παλιού αεροδρομίου, χτίζεται μια νέα συνοικία.', 'Next to Argyroupoli, on the site of the old airport, a new district is being built.'],
+  spaceWhy: ['Κάθε κουκκίδα της φωτογραφίας είναι 10 μέτρα. Φαίνεται ολόκληρη η περιοχή, όχι όμως ένα μπουκάλι στην άμμο: γι’ αυτό πάμε και στην παραλία.',
+    'Every dot of the photo is 10 metres. The whole area is there, but not a bottle on the sand: that is why we go to the beach too.'],
+  spaceSource: ['Περιέχει τροποποιημένα δεδομένα Copernicus Sentinel {years}.', 'Contains modified Copernicus Sentinel data {years}.'],
+  spaceColours: ['Τα χρώματα της παλιάς φωτογραφίας προσαρμόστηκαν στης νέας.', "The older photo's colours were matched to the newer one's."],
+  spaceAlt: ['{site} από δορυφόρο, {date}', '{site} from a satellite, {date}'],
+  spaceLine: ['Η γραμμή ανάμεσα στο {then} και στο {now}', 'The line between {then} and {now}'],
+  km: ['χλμ.', 'km'],
+
   // community + sharing
   communityHint: ['Ό,τι επέλεξαν να μοιραστούν τα σχολεία, σε έναν κοινό χάρτη.', 'What schools chose to share, on one common map.'],
   schools: ['Σχολεία', 'Schools'],
@@ -435,6 +450,9 @@ const T = {
   prKitTitle: ['Μετράμε και ό,τι δεν φαίνεται', "We also measure what you can't see"],
   prKitText: ['Arduino ή micro:bit με αισθητήρες: η θερμοκρασία και το pH του νερού πάνε κατευθείαν στην εφαρμογή.', "An Arduino or a micro:bit with sensors: the water's temperature and pH go straight into the app."],
   prKitWhy: ['Πιο ζεστό ή πιο όξινο νερό δυσκολεύει τη ζωή στη θάλασσα.', 'Warmer or more acidic water makes life in the sea harder.'],
+  prSpace: ['Η ακτή από το διάστημα', 'The shore from space'],
+  prSpaceText: ['Οι δορυφόροι Sentinel-2 φωτογραφίζουν την ίδια ακτή περίπου κάθε 5 μέρες, από ύψος 786 χλμ.', 'The Sentinel-2 satellites photograph the same shore about every 5 days, from 786 km up.'],
+  prSpaceWhy: ['Κάθε κουκκίδα είναι 10 μέτρα: ένα μπουκάλι δεν φαίνεται. Γι’ αυτό πάμε κι εμείς εκεί.', 'One dot is 10 metres: a bottle does not show. That is why we go there too.'],
   prTwin: ['Η παραλία, επίσκεψη με επίσκεψη', 'The beach, visit by visit'],
   prTwinNote: ['Στην άμμο είναι όσα μετρήθηκαν, πιο μεγάλα και σε τυχαίες θέσεις.', 'On the sand is what was counted, drawn larger and at random places.'],
   prResult: ['Το αποτέλεσμα', 'The result'],
@@ -579,8 +597,8 @@ const T = {
   demoText: ['Μια φανταστική παραλία με πέντε καταγραφές, για να δείτε πώς λειτουργεί η εφαρμογή. Τις φωτογραφίες της τις έχει διαβάσει από πριν η ίδια AI.',
     'A fictional beach with five visits, to see how the app works. The same AI has read its photos beforehand.'],
   aboutTitle: ['Σχετικά', 'About'],
-  aboutText: ['Το BlueGuardian AI είναι έργο της μαθητικής ομάδας BlueGuardian AI του 3ου Γυμνασίου Αργυρούπολης. Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics.',
-    'BlueGuardian AI is a project by the BlueGuardian AI student team of the 3rd Junior High School of Argyroupoli. Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics.'],
+  aboutText: ['Το BlueGuardian AI είναι έργο της μαθητικής ομάδας BlueGuardian AI του 3ου Γυμνασίου Αργυρούπολης. Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel.',
+    'BlueGuardian AI is a project by the BlueGuardian AI student team of the 3rd Junior High School of Argyroupoli. Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel.'],
 };
 
 // "{n} photos" with n = 1 uses the row called nPhotos1, if there is one.

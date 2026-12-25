@@ -61,6 +61,7 @@ b { font-weight: 650; }
 /* Masked edges: scrolling content fades out instead of being cut. The fade only shows where there is more to scroll. */
 @property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --x { syntax: "<number>"; inherits: true; initial-value: .62; } /* the line between two photos (space.js): next to the beach, not on it */
 .scroll-fade {
   overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
   mask-image: linear-gradient(to bottom, #0000, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), #0000);
@@ -1698,7 +1699,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-facts .card { --r: 20px; --p: 14px; }
 .twin-facts h2 { margin-bottom: 10px; }
 .twin-facts .hint { font-size: 13px; }
-.twin-facts .card .hint { margin-top: 10px; }
+.twin-facts .card :is(.hint, p + p) { margin-top: 10px; }
 .twin-facts .kit-now { display: grid; gap: 10px; }
 .twin-facts .kit-now .tile { padding: 12px 14px 8px; }
 .twin-facts .kit-now .tile b { font-size: 28px; }
@@ -1718,6 +1719,37 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-photos button { min-width: 0; text-align: left; font-size: 13px; font-weight: 550; line-height: 1.3; }
 .twin-photos img { display: block; width: 100%; height: 86px; object-fit: cover; margin-bottom: 5px; border-radius: 10px; outline: 1px solid var(--img-edge); outline-offset: -1px; }
 .twin-photos span { display: flex; align-items: baseline; gap: 6px; padding: 0; }
+/* The shore from space (space.js): the older photo lies on the newer one, up to the line. The photos fill the box, with the
+   beach as near to its middle as they allow. --s: a pixel for the mark and the line, more of it on a slide. */
+.space { --s: 1px; position: absolute; inset: 0; container-type: size; overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; color: #fff; background: oklch(0.25 0.05 250); transition: --x .3s var(--ease); }
+.space.held { transition: none; }
+.space figure { position: absolute; inset: 0; container-type: size; overflow: hidden; }
+.space .then { clip-path: inset(0 calc(100% - var(--x) * 100%) 0 0); }
+.space-pic { --w: max(100cqw, 150cqh); position: absolute; width: var(--w); aspect-ratio: 1.5; left: clamp(100cqw - var(--w), 50cqw - var(--mx) * var(--w), 0px); top: clamp(100cqh - var(--w) / 1.5, 50cqh - var(--my) * var(--w) / 1.5, 0px); }
+.space-pic img { display: block; width: 100%; height: 100%; }
+.space-spot { position: absolute; left: calc(var(--mx) * 100%); top: calc(var(--my) * 100%); }
+.space-spot::before { content: ""; position: absolute; inset: calc(var(--s) * -9); border: calc(var(--s) * 3) solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px oklch(0 0 0 / .45), inset 0 0 0 1.5px oklch(0 0 0 / .45); }
+.space-spot b { position: absolute; left: 50%; bottom: 17px; translate: -50%; padding: .2em .65em; border-radius: 8px; font-size: 13px; line-height: 1.35; white-space: nowrap; background: oklch(0.2 0.04 255 / .78); }
+.space figcaption { position: absolute; top: 12px; right: 14px; font-size: 22px; line-height: 1.2; font-weight: 720; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px oklch(0 0 0 / .6), 0 1px 8px oklch(0 0 0 / .7); }
+.space .then figcaption { left: 14px; right: auto; }
+.space-line { position: absolute; top: 0; bottom: 0; left: calc(var(--x) * 100%); width: calc(var(--s) * 3); translate: -50%; background: #fff; box-shadow: 0 0 6px oklch(0 0 0 / .5); }
+.space-line .i { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: calc(var(--s) * 38); height: calc(var(--s) * 38); padding: calc(var(--s) * 9); border-radius: 50%; color: oklch(0.3 0.05 255); background: #fff; box-shadow: 0 1px 8px oklch(0 0 0 / .45); }
+.space:has(input:focus-visible) .space-line .i { outline: 3px solid var(--accent); outline-offset: 2px; }
+.space input { position: absolute; bottom: 0; left: 0; width: 100%; opacity: 0; pointer-events: none; }
+.space-km { position: absolute; left: 14px; bottom: 12px; width: calc(max(100cqw, 150cqh) / var(--km)); min-width: max-content; border-bottom: 3px solid #fff; text-align: center; font-size: 12px; line-height: 1.5; font-weight: 650; text-shadow: 0 0 3px oklch(0 0 0 / .8), 0 0 8px oklch(0 0 0 / .8); }
+/* On its way there and back. */
+.twin-view.flying :is(.space-spot, .space-line, .space-km, .space figcaption, .twin-chip, .twin-tip), .twin-view.up :is(.twin-chip, .twin-tip, [data-rest]) { visibility: hidden; }
+.twin-view.up canvas:not(.twin-up *), .twin-view:not(.up, .flying) > .space { display: none; } /* a beach that nobody sees is not drawn */
+.twin-view:is(.up, .flying) > .space :is(.space-spot, .space-line, .space-km, figcaption) { transition: opacity .3s; @starting-style { opacity: 0; } }
+.twin-scene:has(> .flying, > .up) > :is(.twin-now, .twin-eu) { opacity: 0; }
+.twin-scene > :is(.twin-now, .twin-eu) { transition: opacity .3s; }
+.twin-up { position: absolute; right: 10px; bottom: 54px; z-index: 1; width: 96px; height: 74px; overflow: hidden; border: 2px solid var(--overlay); border-radius: 13px; color: #fff; background: oklch(0.45 0.09 245); box-shadow: var(--elev); }
+.twin-up :is(img, canvas, .i) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .3s var(--ease); }
+.twin-up img { width: 340%; height: auto; max-width: none; left: clamp(-240%, 50% - var(--mx) * 340%, 0%); top: calc(40% - var(--my) * 290%); } /* the coast next to the beach */
+.twin-view .twin-up canvas { cursor: inherit; animation: none; border-radius: 0; }
+.twin-up .i { padding: 6px 20px 26px; }
+.twin-up span { position: absolute; inset: auto 0 0; padding: 14px 4px 5px; font-size: 11.5px; line-height: 1.15; font-weight: 650; text-shadow: 0 0 4px oklch(0 0 0 / .7); background: linear-gradient(transparent, oklch(0.15 0.03 255 / .8) 60%); }
+@media (hover: hover) { .twin-up:hover :is(img, canvas) { scale: 1.08; } }
 /* From above, where the browser cannot draw in 3D. */
 .twin-flat svg { display: block; width: 100%; height: 100%; }
 .twin-flat .sand { fill: oklch(0.87 0.06 82); }
@@ -1732,6 +1764,20 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-card:fullscreen .twin-view { aspect-ratio: auto; max-height: none; }
 .twin-card:fullscreen .twin-num b { font-size: 8vmin; }
 .twin-card:fullscreen :is(.twin-num span, .twin-eu, .twin-chip, .twin-tip, .twin-days button) { font-size: max(13px, 1.8vmin); }
+/* The shore from space on its slide: the words on the left, the photos from the top to the bottom of the screen. */
+.ps-space { display: grid; grid-template-columns: calc(var(--u) * 35) minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 3); }
+.ps-space > div:first-child { display: grid; gap: calc(var(--u) * 1.3); }
+.ps-space h2 { font-size: calc(var(--u) * 4); }
+.ps-space .ps-lead { font-size: calc(var(--u) * 2.1); }
+.ps-sat { position: relative; align-self: stretch; margin: calc(var(--u) * -4) calc(var(--u) * -6) calc(var(--u) * -4) 0; }
+.ps .space { --s: max(1px, var(--u) * .085); }
+.ps .space figcaption { top: calc(var(--u) * 1.6); font-size: calc(var(--u) * 3); }
+.ps .space .then figcaption { left: calc(var(--u) * 2); }
+.ps .space .now figcaption { right: calc(var(--u) * 2); }
+.ps .space-spot b { bottom: calc(var(--u) * 1.6); font-size: calc(var(--u) * 1.4); }
+.ps .space-km { left: calc(var(--u) * 2); bottom: calc(var(--u) * 1.8); font-size: calc(var(--u) * 1.3); }
+.ps-twin .twin-up { right: calc(var(--u) * 2); bottom: calc(var(--u) * 1.5); width: calc(var(--u) * 9); height: calc(var(--u) * 7); border-radius: calc(var(--u) * 1); }
+.ps-twin .twin-up span { font-size: calc(var(--u) * 1.15); }
 /* On its slide: the words on the left, the beach next to them as large as it gets, the time line below. The buttons of the
    presentation have the corner on the right. */
 .ps-twin { display: grid; grid-template: auto auto auto 1fr auto / calc(var(--u) * 25) minmax(0, 1fr); gap: 0; padding-bottom: calc(var(--u) * 2); }
@@ -1757,6 +1803,8 @@ a.btn { text-decoration: none; color: var(--text); }
 #present .ps-twin .btn { min-width: 0; font-size: calc(var(--u) * 1.8); padding: .7em; border-radius: calc(var(--u) * 1); }
 .ps-twin [data-play] span { position: absolute; clip-path: inset(50%); } /* it is still read aloud */
 #present .ps-twin [data-full] { display: none; }
+#slides .ps-sat .space { position: absolute; inset: 0; grid-template: 1fr 1fr / 1fr; gap: calc(var(--u) * .5); }
+#slides .ps-sat figure { aspect-ratio: auto; }
 #slides .ps-twin { display: flex; gap: calc(var(--u) * 1.2); padding-bottom: calc(var(--u) * 2.5); }
 #slides .ps-twin .ps-source { align-self: start; max-width: none; margin: 0; }
 #slides .ps-beach { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: calc(var(--u) * 1) calc(var(--u) * 2); }
@@ -1765,6 +1813,8 @@ a.btn { text-decoration: none; color: var(--text); }
 #slides .ps-beach figcaption { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * .8); font-size: calc(var(--u) * 1.4); font-weight: 600; }
 #slides .ps-beach figcaption b { font-size: calc(var(--u) * 2.4); }
 @media screen and (max-aspect-ratio: 1/1) { /* a phone held upright */
+  .ps-space { grid-template-columns: minmax(0, 1fr); align-content: safe center; }
+  .ps-sat { height: calc(var(--u) * 34); margin: 0 calc(var(--u) * -2.4); }
   .ps-twin { grid-template: auto auto auto calc(var(--u) * 30) auto auto / minmax(0, 1fr); align-content: safe center; }
   .ps-twin .twin-view { grid-area: 4 / 1; margin: 0 calc(var(--u) * -2.4); }
   .ps-twin .twin-time { grid-area: 5 / 1; margin: 0; }
@@ -1792,10 +1842,18 @@ a.btn { text-decoration: none; color: var(--text); }
   .twin-view { aspect-ratio: 1.3; min-height: 0; border-radius: 0 0 var(--inner) var(--inner); }
   .twin-chip { gap: 5px; padding: 3px 8px; font-size: 12px; }
   .twin-chip small { display: none; } /* it is said again below the picture */
+  .twin-scene:has(> .flying, > .up) > :is(.twin-now, .twin-eu) { opacity: 1; }
+  .twin-up { width: 78px; height: 60px; }
 }
 @media (max-width: 560px) { .twin-card { --p: 10px; } }
 @media print {
   .twin-view canvas:not(.twin-paper), .twin-tools, .twin-press, .twin-time [data-play] { display: none; }
   .twin-view .twin-paper { display: block; animation: none; } /* a printer does not wait until it has faded in */
+  /* Nobody can drag a line on paper: the two photos from space stand next to each other. */
+  .twin-up, .space :is(.space-line, .space-km, input) { display: none; }
+  .twin-view.up { aspect-ratio: auto; min-height: 0; max-height: none; overflow: visible; }
+  .space { position: static; container-type: normal; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: none; }
+  .space figure { position: relative; inset: auto; order: 1; aspect-ratio: 1.5; }
+  .space .then { order: 0; clip-path: none; }
 }
 #dash-twin { margin-top: 16px; }

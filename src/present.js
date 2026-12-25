@@ -6,6 +6,7 @@ import { PROTOTYPES } from './ideas-data.js';
 import { kitTile, showKit, stopKit, kitAsks, kitMoves } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
 import { showModel, turnHtml, tableQr } from './model.js';
+import { files, spaceView, sweep, yearsOf } from './space.js';
 import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
 
 const $ = s => document.querySelector(s);
@@ -35,7 +36,7 @@ function tested({ all, table }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, kit, twin, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, space, twin, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   const steps = [['list', 'blue', 'prStep1'], ['scan', 'purple', 'prStep2'], ['flag', 'green', 'prStep3'], ['refresh', 'orange', 'prStep4']];
@@ -64,7 +65,10 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
         <div><div class="kit-now">${['temp', 'ph'].filter(k => kit[k] != null).map(k => kitTile(k, kit[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
       enter: el => { showKit(el); el.querySelector('[data-way]')?.setAttribute('data-main', ''); return stopKit; } }, // Enter connects
-    { stay: 5 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
+    space && { stay: 16, html: `<section class="ps ps-space"><div>${head('Copernicus', t('prSpace'))}<p class="ps-lead">${t('prSpaceText')}</p>${space.name === 'alimos' ? `<p>${t('spaceAirport')}</p>` : ''}<p>${t('prSpaceWhy')}</p>
+        <p class="ps-source">${t('spaceSource', { years: yearsOf(space).join(', ') })}</p></div><div class="ps-sat"></div></section>`,
+      soon: () => files(space).forEach(src => { new Image().src = src; }), enter: el => { sweep(fromSpace(el, space, twin)); }, print: el => fromSpace(el, space, twin) },
+    { stay: 7 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
         <p class="ps-source">${app.esc(twin.name)}${twin.demo ? ` · ${t('example')}` : ''}<br>${t('prTwinNote')}</p></section>`,
       soon: () => setTimeout(() => dlg.open && twinCode().then(code => code.warm()), 1200), enter: el => playTwin(el, twin), print: el => printTwin(el, twin) },
     { stay: 13, html: `<section class="ps ps-result ${result.pct < 0 ? 'good' : 'bad'}">${head(result.demo ? t('prExample') : t('prResult'), `${count(Math.abs(result.pct), result.pct < 0 ? '−' : '+', '%')} ${t('prLess')}`)}
@@ -92,11 +96,15 @@ function printModels(el) {
   setTimeout(() => el.isConnected && !box.querySelector('canvas') && print(), 900); // the slide and the photo arrive first
 }
 
-// The Digital Twin's slide: the beach goes through its visits, up to the end of the clean-up. On paper all of them are there at once.
+// The shore from space: the two photos with the line between them.
+const fromSpace = (el, photo, place) => { const view = spaceView(photo, place); el.querySelector('.ps-sat').append(view); return view; };
+
+// The Digital Twin's slide: down from the satellite to the beach, which goes through its visits, up to the end of the clean-up.
+// On paper all of them are there at once.
 const twinCode = () => import('./twin.js');
 function playTwin(el, beach) {
   let gone = false, shown;
-  twinCode().then(({ twinIn }) => { if (!gone) shown = twinIn(el.querySelector('.ps-beach'), beach, { from: 0 }); });
+  twinCode().then(({ twinIn }) => { if (!gone) shown = twinIn(el.querySelector('.ps-beach'), beach, { from: 0, up: 'down' }); });
   return () => { gone = true; shown?.stop(); };
 }
 async function printTwin(el, beach) {

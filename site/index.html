@@ -62,6 +62,7 @@
 <body>
   <svg style="display:none" aria-hidden="true">
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -295,6 +296,21 @@
         <li><img src="img/idea/cop-map.webp" width="900" height="360" loading="lazy" alt=""><h3><svg class="i"><use href="#i-sat"/></svg><span lang="el">Δεδομένα Παρατήρησης της Γης</span><span lang="en">Earth observation data</span></h3><p><span lang="el">Με τα δορυφορικά δεδομένα του Copernicus παρατηρούμε την ευρύτερη περιοχή και έχουμε μια μεγαλύτερη εικόνα.</span><span lang="en">With Copernicus satellite data we observe the wider area and get a bigger picture.</span></p></li>
         <li><img src="img/idea/cop-dash.webp" width="1000" height="570" loading="lazy" alt=""><h3><svg class="i"><use href="#i-layers"/></svg>BlueGuardian Dashboard</h3><p><span lang="el">Όλες οι πληροφορίες συγκεντρώνονται στον Πίνακα Ελέγχου BlueGuardian.</span><span lang="en">All the information comes together in the BlueGuardian Dashboard.</span></p></li>
       </ol>
+      <!-- The app's own photos (scripts/build-space.py). The line between them: site.js. -->
+      <div class="split from-space">
+        <div class="art space-photos">
+          <figure><img src="app/space/alimos-2026.avif" width="1500" height="1000" loading="lazy" draggable="false" alt="Η ακτή από το Φάληρο ως τη Βούλα, από δορυφόρο, το καλοκαίρι του 2026" data-alt="The coast from Faliro to Voula, from a satellite, in the summer of 2026"><figcaption>2026</figcaption></figure>
+          <figure class="then"><img src="app/space/alimos-2017.avif" width="1500" height="1000" loading="lazy" draggable="false" alt="Η ίδια ακτή το καλοκαίρι του 2017" data-alt="The same coast in the summer of 2017"><figcaption>2017</figcaption></figure>
+          <span class="space-line" aria-hidden="true"><svg class="i"><use href="#i-compare"/></svg></span>
+          <label><span class="vh"><span lang="el">Η γραμμή ανάμεσα στο 2017 και στο 2026</span><span lang="en">The line between 2017 and 2026</span></span><input type="range" min="0" max="100" value="57"></label>
+        </div>
+        <div>
+          <h3><span lang="el">Η ακτή μας από το διάστημα</span><span lang="en">Our coast from space</span></h3>
+          <p><span lang="el">Δύο φωτογραφίες των δορυφόρων Sentinel-2 του Copernicus, από ύψος 786 χιλιομέτρων, με εννέα χρόνια διαφορά. Σύρετε τη γραμμή: εκεί που ήταν οι διάδρομοι του παλιού αεροδρομίου χτίζεται μια νέα συνοικία, δίπλα στην Αργυρούπολη και στο σχολείο μας.</span><span lang="en">Two photos by the Sentinel-2 satellites of Copernicus, taken from 786 kilometres up, nine years apart. Drag the line: where the runways of the old airport were, a new district is being built, right next to Argyroupoli and our school.</span></p>
+          <p class="fine"><span lang="el">Στην εφαρμογή θα βρείτε και τις παραλίες του κοινού χάρτη από ψηλά.</span><span lang="en">In the app you will also find the beaches of the common map from above.</span></p>
+          <div class="row"><a class="btn primary" href="app/#space"><span lang="el">Δείτε το στην εφαρμογή</span><span lang="en">See it in the app</span><svg class="i"><use href="#i-arrow"/></svg></a></div>
+        </div>
+      </div>
       <div class="equation">
         <p><b><span lang="el">Έδαφος + Διάστημα = Μεγαλύτερη εικόνα</span><span lang="en">Ground + Space = Bigger Picture</span></b></p>
         <img src="img/idea/cop-island.webp" width="800" height="470" loading="lazy" alt="">
@@ -590,6 +606,7 @@
         <li><b>EMODnet Chemistry · MIO-ECSDE · HELMEPA</b><span lang="el">Οι παραλίες αναφοράς: μετρήσεις απορριμμάτων από τα δεδομένα <a class="link" href="https://emodnet.ec.europa.eu/geonetwork/srv/api/records/7789d2d1-5076-47ab-bf23-c37661a37468">Beach litter Mediterranean 2024</a> και την έκθεση <a class="link" href="https://mio-ecsde.org/wp-content/uploads/2019/03/ML-on-Med-beaches_Report_final-2.pdf">Marine litter on Mediterranean beaches</a> (2019). Είναι στον κοινό χάρτη και η εφαρμογή συγκρίνει τις δικές σας μετρήσεις μαζί τους.</span><span lang="en">The reference beaches: litter counts from the <a class="link" href="https://emodnet.ec.europa.eu/geonetwork/srv/api/records/7789d2d1-5076-47ab-bf23-c37661a37468">Beach litter Mediterranean 2024</a> dataset and the report <a class="link" href="https://mio-ecsde.org/wp-content/uploads/2019/03/ML-on-Med-beaches_Report_final-2.pdf">Marine litter on Mediterranean beaches</a> (2019). They are on the common map, and the app compares your own counts with them.</span></li>
         <li><b>NOAA OISST · Copernicus Marine</b><span lang="el">Η θερμοκρασία και το pH της θάλασσας στις παραλίες αναφοράς.</span><span lang="en">Sea temperature and pH at the reference beaches.</span></li>
         <li><b>Copernicus Climate Change Service (ECMWF)</b><span lang="el">Πόσο ζεστή είναι συνήθως η θάλασσα σε κάθε μέρος και κάθε μήνα: δικός μας υπολογισμός από τα δεδομένα <a class="link" href="https://doi.org/10.24381/cds.adbb2d47">ERA5</a> για το 2016–2025, με άδεια <a class="link" href="https://creativecommons.org/licenses/by/4.0/deed.el">CC BY 4.0</a>. Περιέχει τροποποιημένες πληροφορίες της υπηρεσίας.</span><span lang="en">How warm the sea usually is at each place in each month: our own calculation from the <a class="link" href="https://doi.org/10.24381/cds.adbb2d47">ERA5</a> data for 2016–2025, under the <a class="link" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence. Contains modified Copernicus Climate Change Service information.</span></li>
+        <li><b>Copernicus Sentinel-2 (ESA)</b><span lang="el">Οι φωτογραφίες των ακτών από το διάστημα, του 2017 και του 2026 (<a class="link" href="https://sentiwiki.copernicus.eu/web/s2-mission">οι δορυφόροι</a>). Περιέχουν τροποποιημένα δεδομένα Copernicus Sentinel 2017, 2026.</span><span lang="en">The photos of the coasts from space, from 2017 and 2026 (<a class="link" href="https://sentiwiki.copernicus.eu/web/s2-mission">the satellites</a>). They contain modified Copernicus Sentinel data 2017, 2026.</span></li>
         <li><b>Cascafico, Ignotus Homo, Sylva-ae, böhringer friedrich, George Chorafas, C messier, Vadim Indeikin, El Nino</b><span lang="el">Οι φωτογραφίες των παραλιών αναφοράς, από το Wikimedia Commons με άδειες CC BY / CC BY-SA (<a class="link" href="app/preset/CREDITS.txt">λεπτομέρειες</a>).</span><span lang="en">The photos of the reference beaches, from Wikimedia Commons under CC BY / CC BY-SA licences (<a class="link" href="app/preset/CREDITS.txt">details</a>).</span></li>
         <li><b>Tinkercad</b><span lang="el">Σχεδιασμός των πρωτοτύπων του 3D Innovation Lab.</span><span lang="en">Designing the 3D Innovation Lab prototypes.</span></li>
         <li><b>Supabase</b><span lang="el">Η βάση δεδομένων του κοινού χάρτη.</span><span lang="en">The database behind the common map.</span></li>
@@ -604,7 +621,7 @@
 
   <footer>
     <p><b>BlueGuardian AI</b> · <span lang="el">Έργο της μαθητικής ομάδας BlueGuardian AI, 3ο Γυμνάσιο Αργυρούπολης.</span><span lang="en">A project by the BlueGuardian AI student team, 3rd Junior High School of Argyroupoli.</span></p>
-    <p><span lang="el">Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics.</span><span lang="en">Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics.</span> <a class="link" href="#credits"><span lang="el">Όλες οι πηγές</span><span lang="en">All sources</span></a></p>
+    <p><span lang="el">Χάρτες: OpenStreetMap. Δορυφορικές εικόνες: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel.</span><span lang="en">Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel.</span> <a class="link" href="#credits"><span lang="el">Όλες οι πηγές</span><span lang="en">All sources</span></a></p>
     <p><a class="link" href="privacy.html"><span lang="el">Απόρρητο και κοινοποίηση</span><span lang="en">Privacy and sharing</span></a> · <a class="link" href="data.html"><span lang="el">Τα δεδομένα</span><span lang="en">The data</span></a> · <a class="link" href="teachers.html"><span lang="el">Για εκπαιδευτικούς</span><span lang="en">For teachers</span></a> · <a class="link" href="poster.html"><span lang="el">Αφίσα A4 για εκτύπωση</span><span lang="en">Printable A4 poster</span></a> · <a class="link" href="https://github.com/blueguardianai/blueguardian-ai">GitHub</a> · <a class="link" href="mailto:BlueGuardianAI@gmail.com">BlueGuardianAI@gmail.com</a></p>
     <p id="views" hidden><span lang="el">Προβολές ιστότοπου</span><span lang="en">Website views</span>: <b></b></p>
   </footer>

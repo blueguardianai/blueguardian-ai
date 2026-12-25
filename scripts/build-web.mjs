@@ -272,7 +272,7 @@ fs.writeFileSync(page, must(fs.readFileSync(page, 'utf8'), /<\/head>/, `${[...mo
 // What the app needs without internet: read by the app (offline.json) and by its service worker (sw.js).
 const list = (dir, keep = () => true) => fs.readdirSync(path.join(out, 'app', dir)).filter(keep).map(f => [`${dir}/${f}`, sizeOf(`${dir}/${f}`)]);
 const ai = [...model, ...runtimeFiles.map(f => [f, sizeOf(f)])];
-const media = [...list('img'), ...list('lab'), ...list('kit'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg'))];
+const media = [...list('img'), ...list('lab'), ...list('kit'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg')), ...list('space')];
 fs.writeFileSync(path.join(out, 'app/offline.json'), JSON.stringify({ runtime, model, ai, media }));
 const sw = path.join(out, 'app/sw.js');
 fs.writeFileSync(sw, must(fs.readFileSync(sw, 'utf8'), /const BUILD = .*/, `const BUILD = ${JSON.stringify({ version,

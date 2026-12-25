@@ -1,14 +1,16 @@
 // The Digital Twin: a beach in miniature (shore.js), as it was at each of its visits, with a time line to press, to walk
 // through with the arrow keys or to play. Next to it: what was found, what the kit measured and what is usual there (sea.js),
-// and what the AI saw in the photos. app.js has it on a page, present.js on a slide.
+// and what the AI saw in the photos. From the beach it goes up to the satellite and back (space.js). app.js has it on a page,
+// present.js on a slide.
 import { t, lang, inMonth } from './i18n.js';
 import { shore } from './shore.js';
 import { calm } from './gl.js';
 import { KINDS, BUOY, HALF, colors, lay, places, shoreline } from './shapes.js';
 import { kitTile } from './kit.js';
 import { usualAt, seaYears } from './sea.js';
+import { photoAt, files, spot, spaceView, spaceText } from './space.js';
 
-const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', STEP = 3000; // milliseconds from one visit to the next when it plays
+const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', STEP = 3000, FLY = 1500; // milliseconds from one visit to the next when it plays, and from the beach up to the satellite
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const show = (v, digits = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
@@ -61,30 +63,32 @@ function picture() {
 const cleaned = (visits, a, b) => a < b && (visits[a].stage === 'action' || visits.slice(a + 1, b + 1).some(o => o.stage === 'action' || o.stage === 'after'));
 
 // beach: { name, lat, lon, limit, visits: [{ date, stage, litter, items, temp, ph }] }, the oldest visit first.
-// from: the visit to start playing at; without it, it shows the last one. then(i): hears which visit is shown.
+// from: the visit to start playing at; without it, it shows the last one. up: begin at the satellite; 'down': and come down
+// from there first. then(i): hears which visit is shown, and when it goes up or down.
 export const warm = picture; // it takes a moment the first time
 export function twinIn(box, beach, options = {}) {
   on?.stop();
-  const { visits, limit } = beach, { from, then } = options, last = visits.length - 1, top = Math.max(1, ...visits.map(o => o.litter ?? 0)), counted = visits.some(o => o.litter != null);
+  const { visits, limit } = beach, { from, then } = options, photo = photoAt(beach), last = visits.length - 1, top = Math.max(1, ...visits.map(o => o.litter ?? 0)), counted = visits.some(o => o.litter != null);
   box.innerHTML = `
     <div class="twin-scene">
       <div class="twin-now"><p class="twin-day"></p><p class="twin-num"><b></b> <span></span></p></div><p class="twin-eu" role="status"></p>
       <div class="twin-view"><p class="twin-chip" data-at="sky" hidden></p><p class="twin-chip" data-at="buoy" hidden></p><p class="twin-tip" hidden></p>
-      <div class="twin-tools"><button type="button" class="btn icon" data-rest data-tip="${t('twinRest')}" aria-label="${t('twinRest')}">${icon('refresh')}</button>${document.fullscreenEnabled
+      ${photo ? '<button type="button" class="twin-up"></button>' : ''}<div class="twin-tools"><button type="button" class="btn icon" data-rest data-tip="${t('twinRest')}" aria-label="${t('twinRest')}">${icon('refresh')}</button>${document.fullscreenEnabled
         ? `<button type="button" class="btn icon" data-full data-tip="${t('mapFull')}" aria-label="${t('mapFull')}">${icon('expand')}</button>` : ''}</div></div>
     </div>
     <div class="twin-time" ${last ? '' : 'hidden'}><button type="button" class="btn primary" data-play></button>
       <div class="twin-days" role="group" aria-label="${t('twinTime')}">${visits.map((o, i) => `<button type="button" data-visit="${i}" style="--v:${((o.litter ?? 0) / top).toFixed(3)}"><b>${o.litter == null ? '' : `${show(o.litter)}<span class="vh"> ${
         t(o.litter === 1 ? 'item' : 'items')}</span>`}</b><i></i><span>${stage(o) || day(o.date, { year: 'numeric' })}</span><small>${day(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}</div></div>`;
   const $ = s => box.querySelector(s), scene = $('.twin-view'), row = $('.twin-days'), days = [...row.children], [sky, buoy] = box.querySelectorAll('.twin-chip'), tip = $('.twin-tip');
-  let at = from ?? last, timer, counting, playing = false;
+  let at = from ?? last, timer, counting, playing = false, space; // space: the view from there, once somebody has gone up
 
   const mine = on = {
-    box, beach, options, per: 1, // per: how many counted pieces one in the picture stands for
+    box, beach, options, photo, per: 1, up: false, // per: how many counted pieces one in the picture stands for
     get at() { return at; },
     only: kind => pic.only(kind),
     icons: kinds => pic.icons(kinds),
     paper() { // the picture as it is now, for the printer: it cannot take one that WebGL draws
+      if (mine.up) return; // photos
       const c = pic.photo(at, 1600, Math.round(1600 * scene.clientHeight / scene.clientWidth) || 1000, false);
       scene.querySelector('.twin-paper')?.remove();
       if (c) canvas.after(Object.assign(c, { className: 'twin-paper' }));
@@ -145,13 +149,54 @@ export function twinIn(box, beach, options = {}) {
     row.scrollTo({ left: days[at].offsetLeft - (row.clientWidth - days[at].offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' }); // only the row moves, not the page
     then?.(at);
   }
+
+  // Up to the satellite, or down to the beach: the photo opens out of the very spot where the beach is, and closes into it.
+  const lift = $('.twin-up');
+  let flight = [];
+  function sign() { // on the button is where it leads to
+    const small = mine.up ? pic.photo(at, 200, 140) : Object.assign(new Image(), { src: files(photo)[1], alt: '', onerror: () => { lift.hidden = true; } }); // without internet, and never seen before
+    lift.innerHTML = `${small ? '' : icon('twin')}<span>${t(mine.up ? 'spaceDown' : 'spaceUp')}</span>`;
+    if (small) lift.prepend(small);
+    lift.style = spot(photo, beach).map((v, i) => `--m${'xy'[i]}:${v.toFixed(4)}`).join(';');
+  }
+  const loaded = () => Promise.race([Promise.all([...space.querySelectorAll('img')].map(i => i.decode())).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+  async function fly(up) {
+    if (up === mine.up) return;
+    mine.up = up;
+    if (up) play(false);
+    sign();
+    then?.(at);
+    if (!space) {
+      scene.insertBefore(space = spaceView(photo, beach), lift);
+      await loaded();
+    }
+    scene.classList.replace('up', 'flying') || scene.classList.add('flying');
+    if (flight.length) flight.forEach(a => a.reverse()); // somebody has turned round on the way
+    else {
+      const r = scene.getBoundingClientRect(), s = space.querySelector('.space-spot').getBoundingClientRect(), far = calm.matches ? 1 : 16;
+      const how = { duration: calm.matches ? 300 : FLY, easing: 'cubic-bezier(.45, 0, .35, 1)', direction: up ? 'normal' : 'reverse', fill: 'both' };
+      const way = (from, clear) => Array.from({ length: 11 }, (_, i) => ({ scale: from * far ** (-i / 10), opacity: clear(i / 10) })); // as if one flew: every moment by the same part
+      space.style.transformOrigin = canvas.style.transformOrigin = `${(s.x - r.x).toFixed()}px ${(s.y - r.y).toFixed()}px`;
+      flight = [space.animate(way(far, k => Math.min(1, k * 2.5)), how), canvas.animate(way(1, k => Math.max(0, 1 - k * 2)), how)];
+    }
+    await Promise.all(flight.map(a => a.finished)).catch(() => {});
+    if (mine.up !== up) return;
+    scene.classList.remove('flying');
+    scene.classList.toggle('up', up);
+    flight.splice(0).forEach(a => a.cancel());
+  }
+  if (lift) lift.onclick = () => fly(!mine.up);
+
   function go(i) {
+    if (mine.up) fly(false);
     if (i === at) return;
     pic.to(i, true, cleaned(visits, at, i));
     at = i;
     words();
   }
   function play(yes) { // from where it is
+    const first = STEP / 2 + (yes && mine.up ? FLY : 0);
+    if (yes) fly(false);
     clearTimeout(timer);
     playing = yes;
     $('[data-play]').innerHTML = `${icon(yes ? 'pause' : 'play')}<span>${t(yes ? 'yearsPause' : 'twinPlay')}</span>`; // on a small screen without the words
@@ -160,7 +205,7 @@ export function twinIn(box, beach, options = {}) {
       go(at + 1);
       if (at < last) timer = setTimeout(next, STEP); else play(false);
     };
-    if (yes) timer = setTimeout(next, STEP / 2);
+    if (yes) timer = setTimeout(next, first);
   }
   $('[data-play]').onclick = () => { if (!playing && at === last) go(0); play(!playing); }; // at the end it starts again
   days.forEach((b, i) => { b.onclick = () => { play(false); go(i); }; });
@@ -191,7 +236,18 @@ export function twinIn(box, beach, options = {}) {
   scene.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') tip.hidden = true; });
 
   words();
-  play(from != null && at < last);
+  const start = () => play(from != null && at < last);
+  if (lift && options.up) {
+    play(false);
+    scene.insertBefore(space = spaceView(photo, beach), lift);
+    mine.up = true;
+    if (options.up === 'down') { // all of the newer photo, for a moment, and down
+      space.style.setProperty('--x', 0);
+      scene.classList.add('flying');
+      loaded().then(() => { if (on === mine) timer = setTimeout(start, 1000); });
+    } else scene.classList.add('up');
+  } else start();
+  if (lift) sign();
   return mine;
 }
 addEventListener('beforeprint', () => on?.box.closest('.page.active') && on.paper());
@@ -222,11 +278,12 @@ let page = null; // what it shows: { key, now, facts }
 const small = {}; // the little pictures of the kinds, once they are drawn
 
 // Each visit of the beach also has { notes, photos: [{ url, name, color }] }, or { url, busy } while the AI has no answer yet: what to say meanwhile.
-// wire(box): lets photos open. source: who counted.
-export function showTwin(box, beach, { wire, source }) {
+// wire(box): lets photos open. source: who counted. up: begin at the satellite.
+export function showTwin(box, beach, { wire, source, up }) {
   const key = JSON.stringify([beach.name, beach.lat, beach.lon, beach.visits.map(({ date, stage, litter, items, temp, ph }) => [date, stage, litter, items, temp, ph])]);
   let now = page?.now, chosen = page?.chosen; // chosen: the kind that stands out, as long as a visit has it
   const facts = i => {
+    if (now.up) { box.querySelector('.twin-facts').innerHTML = spaceText(now.photo); return; }
     const o = beach.visits[i], items = Object.entries(o.items ?? {}).filter(([k, n]) => n > 0 && KINDS.includes(k)).sort((a, b) => b[1] - a[1]), side = box.querySelector('.twin-facts');
     const here = usualAt(beach.lat, beach.lon, o.date), read = ['temp', 'ph'].filter(k => o[k] != null), missing = items.map(([k]) => k).filter(k => !small[k]);
     if (missing.length) Object.assign(small, now.icons(missing));
@@ -254,9 +311,10 @@ export function showTwin(box, beach, { wire, source }) {
     }; });
   };
   if (page?.key !== key || on !== now) { // else it is the same beach, only the AI has read on
+    up ??= now?.up; // the next beach is seen from where the last one was
     page = chosen = null;
     box.innerHTML = '<div class="card twin-card"></div><div class="twin-facts"></div>';
-    now = twinIn(box.firstElementChild, beach, { then: i => page?.facts(i) });
+    now = twinIn(box.firstElementChild, beach, { up, then: i => page?.facts(i) });
   }
   page = { key, now, facts, chosen };
   facts(now.at);
