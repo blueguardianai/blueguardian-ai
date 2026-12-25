@@ -723,8 +723,10 @@ const MAP_OPTS = { zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, whe
 function newMap(id, tools = true, view = DEFAULT_VIEW) {
   const m = L.map(id, MAP_OPTS);
   m.getContainer().dataset.offline = t('offMap'); // shown by style.css when the connection is gone
+  const scaled = () => m.getContainer().classList.toggle('scaled', devicePixelRatio !== 1 || m.getZoom() % 1 !== 0); // its tiles, by the browser: see style.css
+  m.on('zoomend', scaled);
   if (view) m.setView(...view);
-  new ResizeObserver(() => m.invalidateSize()).observe(m.getContainer()); // full screen, a turned phone, a card that grew
+  new ResizeObserver(() => { m.invalidateSize(); scaled(); }).observe(m.getContainer()); // full screen, a turned phone, a card that grew
   baseMap(m);
   if (!tools) return m;
   m.pins = L.layerGroup().addTo(m);
@@ -2090,7 +2092,7 @@ let offline = null;
 async function checkOffline() {
   offline = await api.offline().catch(() => null);
   const ready = offline && !offline.ai && !offline.media && offline.app;
-  const mb = n => (n / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 0 }) + ' MB';
+  const mb = n => (n / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 0 }) + '\u00a0MB';
   $('#offline-text').textContent = t(offline ? 'offText' : 'offCannot');
   $('#offline-list').innerHTML = !offline ? '' : [[t('offApp'), offline.app ? 0 : 1e6], ['BlueVision AI', offline.ai], [t('offMedia'), offline.media]]
     .map(([name, left]) => `<li class="${left ? '' : 'ok'}">${left ? '<i></i>' : icon('check')}<span>${name}</span>${left ? `<small>${mb(left)}</small>` : ''}</li>`).join('');

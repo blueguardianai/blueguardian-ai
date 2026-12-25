@@ -735,10 +735,7 @@ const app = [
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
   // The game and the quiz: a reload in the middle, then on to the end.
   [null, "document.querySelector('.tab[data-tab=ideas]').click(), document.querySelector('[data-sub=game]').click(), document.querySelector('.game-start').click()", 300],
-  ['the marker of a switch is not on its button', `(() => {
-    const s = document.querySelector('#ideas-seg'), on = s.querySelector('[data-sub=game].active'), at = getComputedStyle(s, '::before').translate;
-    return parseFloat(at) === on.offsetLeft || at + ', not ' + on.offsetLeft;
-  })()`, 0],
+  ['the marker of a switch does not come to its button', until("parseFloat(getComputedStyle(document.querySelector('#ideas-seg'), '::before').translate) === document.querySelector('[data-sub=game].active').offsetLeft"), 0],
   ['the next round of the game is not in view', `(() => {
     document.querySelector('.choice:enabled').click();
     document.querySelector('#game-next').click();

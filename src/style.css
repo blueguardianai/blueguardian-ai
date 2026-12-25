@@ -225,6 +225,8 @@ ul.legend { list-style: none; margin: 8px 0 0; padding: 0; }
 .leaflet-popup-content { margin: 10px 14px; font: inherit; font-size: 13px; }
 .leaflet-container .leaflet-control-attribution { font-size: 11.5px; font-weight: 500; background: color-mix(in oklab, var(--surface) 80%, transparent); color: var(--muted); }
 .leaflet-container a { color: var(--accent); }
+/* Between two whole zooms, or on a sharp screen, the browser scales the tiles, and light lines would show where they meet: there each is a pixel larger than its place. */
+.leaflet-container.scaled img.leaflet-tile { mix-blend-mode: normal; width: 257px !important; height: 257px !important; }
 
 /* observations */
 .obs { display: flex; gap: 16px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s, translate .2s var(--ease-move); }
@@ -1862,7 +1864,7 @@ a.btn { text-decoration: none; color: var(--text); }
   .twin-time [data-play] span { position: absolute; clip-path: inset(50%); }
   .twin-days { gap: 2px; }
   .twin-days button { flex-basis: 52px; }
-  .twin-view { aspect-ratio: 1.3; min-height: 0; border-radius: 0 0 var(--inner) var(--inner); }
+  .twin-view { aspect-ratio: 1.3; min-height: 0; margin-top: 10px; border-radius: 0 0 var(--inner) var(--inner); }
   .twin-chip { gap: 5px; padding: 3px 8px; font-size: 12px; }
   .twin-chip small { display: none; } /* it is said again below the picture */
   .twin-scene:has(> .flying, > .up) > :is(.twin-now, .twin-eu) { opacity: 1; }
