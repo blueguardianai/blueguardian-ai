@@ -68,6 +68,8 @@ export const METERS = [
   ['community', ['Κοινότητα', 'Community'], 'pink'],
   ['economy', ['Γαλάζια Οικονομία', 'Blue Economy'], 'orange'],
 ];
+// They go from 0 to 10. fx: what a card or a decision adds to them.
+export const change = (m, fx) => { for (const k in fx) m[k] = Math.max(0, Math.min(10, m[k] + fx[k])); };
 
 // Each role argues for the option that scores best by its own priorities, so the team doesn't always agree.
 export const ROLES = [
@@ -183,3 +185,15 @@ export const LEVELS = {
   normal: { name: ['Κανονικό', 'Normal'], coins: 0, start: 0 },
   hard: { name: ['Δύσκολο', 'Hard'], coins: -2, start: 0 },
 };
+
+// How the bay did in a game: its indicators at the start and after every round, played again from the decisions.
+export function course({ deck, log, round, start }) {
+  const m = Object.fromEntries(METERS.map(([k]) => [k, start])), all = [{ ...m }];
+  for (let n = 0; n <= round; n++) {
+    const card = EVENTS.find(e => e.id === deck[n]);
+    change(m, card.hit);
+    change(m, card.options[log[n]]?.fx); // lost before the decision: there is none
+    all.push({ ...m });
+  }
+  return all;
+}

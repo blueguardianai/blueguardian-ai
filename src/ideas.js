@@ -1,7 +1,8 @@
 // "Solutions" page: the 3D Innovation Lab and the Save Symphonia Bay strategy game, from the team's presentation.
 import { t, lang } from './i18n.js';
 import { openModel } from './model.js';
-import { CYCLE, PROTOTYPES, METERS, ROLES, EVENTS, INCOME, MODES, LEVELS } from './ideas-data.js';
+import { line, plot } from './charts.js';
+import { CYCLE, PROTOTYPES, METERS, ROLES, EVENTS, INCOME, MODES, LEVELS, change, course } from './ideas-data.js';
 
 const L = pair => pair[lang === 'el' ? 0 : 1];
 const $ = s => document.querySelector(s);
@@ -81,16 +82,15 @@ const letter = i => L([['Α', 'Β'][i], ['A', 'B'][i]]);
 let mode = 'classic', level = 'normal';
 const setup = () => ({ rounds: MODES[mode].rounds, coins: MODES[mode].coins + LEVELS[level].coins, start: MODES[mode].start + LEVELS[level].start });
 
-// null: no game. deck: the names of its event cards, log: which option was chosen in each round. Kept in this tab: a
-// reload, the other language or a phone that puts the page to sleep goes on with the same game.
+// null: no game. deck: the names of its event cards, log: which option was chosen in each round, start: where the
+// indicators began. Kept in this tab: a reload, the other language or a phone that puts the page to sleep goes on
+// with the same game.
 let game = null;
 try { game = JSON.parse(sessionStorage.game ?? 'null'); } catch {}
 const event = n => EVENTS.find(e => e.id === game.deck[n]);
-if (game && !game.deck.every((_, n) => event(n))) game = null; // from another version of the app
+if (game && !(game.start && game.deck.every((_, n) => event(n)))) game = null; // from another version of the app
 const keep = () => { try { sessionStorage.game = JSON.stringify(game); } catch {} };
 
-const clamp = v => Math.max(0, Math.min(10, v));
-const apply = fx => { for (const k in fx) game.m[k] = clamp(game.m[k] + fx[k]); };
 const lost = () => METERS.some(([k]) => game.m[k] <= 0);
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const coins = n => `${n} ${L(n === 1 ? ['νόμισμα', 'coin'] : ['νομίσματα', 'coins'])}`;
@@ -101,13 +101,13 @@ const fxChips = (fx, cost) => [
 
 function startGame() {
   const { rounds, coins, start } = setup();
-  game = { deck: shuffle(EVENTS.map(e => e.id)).slice(0, rounds), round: 0, coins, m: { ocean: start, bio: start, community: start, economy: start }, log: [] };
+  game = { deck: shuffle(EVENTS.map(e => e.id)).slice(0, rounds), round: 0, coins, start, m: { ocean: start, bio: start, community: start, economy: start }, log: [] };
   drawCard();
 }
 function drawCard() {
   if (game.round) game.coins += INCOME;
   game.picked = null;
-  apply(event(game.round).hit);
+  change(game.m, event(game.round).hit);
   game.over = lost();
   show();
 }
@@ -115,7 +115,7 @@ function choose(i) {
   const o = event(game.round).options[i];
   game.picked = i;
   game.coins -= o.cost;
-  apply(o.fx);
+  change(game.m, o.fx);
   game.log.push(i);
   game.over = lost() || game.round === game.deck.length - 1;
   if (game.over) return show();
@@ -220,12 +220,14 @@ export function renderGame() {
 
 function renderEnd(box) {
   const saved = !lost() && METERS.every(([k]) => game.m[k] >= 5);
+  const zero = METERS.filter(([k]) => game.m[k] <= 0).map(([, name]) => L([`«${L(name)}»`, `"${L(name)}"`])), names = new Intl.ListFormat(lang).format(zero);
   const result = lost()
-    ? [L(['Ο κόλπος χάθηκε', 'The bay was lost']), L([`Ο δείκτης «${L(METERS.find(([k]) => game.m[k] <= 0)[1])}» έφτασε στο 0.`, `"${L(METERS.find(([k]) => game.m[k] <= 0)[1])}" reached 0.`]), 'bad']
+    ? [L(['Ο κόλπος χάθηκε', 'The bay was lost']), L([zero.length > 1 ? `Οι δείκτες ${names} έφτασαν στο 0.` : `Ο δείκτης ${names} έφτασε στο 0.`, `${names} reached 0.`]), 'bad']
     : saved
       ? [L(['Σώσατε τον Κόλπο της Symphonia!', 'You saved Symphonia Bay!']), L(['Όλοι οι δείκτες τελείωσαν στο 5 ή πάνω.', 'Every indicator ended at 5 or higher.']), 'good']
       : [L(['Ο κόλπος σώθηκε εν μέρει', 'The bay was partly saved']), L(['Κανένας δείκτης δεν χάθηκε, αλλά κάποιοι έμειναν κάτω από το 5.', 'No indicator was lost, but some stayed below 5.']), 'warm'];
-  const score = METERS.reduce((n, [k]) => n + game.m[k], 0);
+  const score = METERS.reduce((n, [k]) => n + game.m[k], 0), after = course(game), goal = L(['Στόχος: 5 ή πάνω', 'Goal: 5 or higher']);
+  const early = game.log.length <= game.round && event(game.round); // the card that ended it before there was a decision
   box.innerHTML = `
     <div class="card end ${result[2]}">
       <h2>${result[0]}</h2><p>${result[1]}</p>
@@ -234,9 +236,20 @@ function renderEnd(box) {
     </div>
     ${meters()}
     <div class="card">
+      <h2>${L(['Πώς πήγε ο κόλπος', 'How the bay did'])}</h2>
+      <p class="hint">${L(['Κάθε δείκτης μετά από κάθε γύρο. Η πράσινη ζώνη είναι ο στόχος: 5 ή πάνω.', 'Every indicator after each round. The green zone is the goal: 5 or higher.'])}</p>
+      <div class="course">${METERS.map(([k, name, c]) => `<figure style="--c:var(--c-${c})"><figcaption><img src="img/ind-${k}.svg" alt="">${L(name)}</figcaption><div class="plot"></div></figure>`).join('')}</div>
+    </div>
+    <div class="card">
       <h2>${L(['Οι αποφάσεις σας', 'Your decisions'])}</h2>
-      <ol class="log">${game.log.map((i, n) => `<li><b>${L(event(n).title)}</b> · ${L(event(n).options[i].text)}</li>`).join('')}</ol>
+      <p class="hint">${L(['Ποια θα αλλάζατε αν παίζατε ξανά;', 'Which one would you change if you played again?'])}</p>
+      <ol class="log">${game.log.map((i, n) => `<li><b>${L(event(n).title)}</b> · ${L(event(n).options[i].text)} <span class="fxs">${fxChips(event(n).options[i].fx, event(n).options[i].cost)}</span></li>`).join('')}
+        ${early ? `<li><b>${L(early.title)}</b> · ${L(['Ο κόλπος χάθηκε πριν προλάβετε να αποφασίσετε.', 'The bay was lost before you could decide.'])}</li>` : ''}</ol>
     </div>
     ${agree()}`;
+  box.querySelectorAll('.course .plot').forEach((e, i) => {
+    const [k, name] = METERS[i], points = after.map((m, n) => ({ at: n, value: m[k], label: `${n}`, say: `${n ? `${L(['Γύρος', 'Round'])} ${n}` : L(['Αρχή', 'Start'])}: ${m[k]}` }));
+    plot(e, width => line(points, { width, height: 118, range: [0, 10], band: { from: 5, to: 10, label: goal }, name: L(name) }), points);
+  });
   $('#game-again').onclick = startGame;
 }

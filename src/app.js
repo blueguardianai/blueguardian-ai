@@ -2141,3 +2141,7 @@ else if (!stored) {
   $('#welcome-demo').onclick = async () => { welcome.close(); await loadDemo(); setTimeout(startTour, 250); };
 }
 if (hash === 'live' && canLive) openLive(ai); // from the website
+// The same links while the app is open, pasted or from the menu of its icon (manifest.webmanifest). Closing what a link
+// opened takes the link out of the address: it can then be followed again.
+addEventListener('hashchange', () => location.hash && location.reload());
+for (const id of ['#present', '#live', '#model']) $(id).addEventListener('close', () => $('#present').open || address());

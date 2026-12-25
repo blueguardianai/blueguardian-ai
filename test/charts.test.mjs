@@ -34,6 +34,11 @@ assert.ok(Math.abs((xs[2] - xs[0]) / (xs[1] - xs[0]) - 4) < .02, 'ten and forty 
 const [y, h] = [nums(l, 'rect', 'y')[0], nums(l, 'rect', 'height')[0]];
 assert.ok(nums(l, 'circle', 'cy').every(cy => cy > y && cy < y + h), 'these values are inside the usual range');
 fine(line([{ at: 5, value: 20, label: 'x', say: 'x' }], { width: 200 })); // one visit
+// With a range the axis is given: 0 at the bottom, 10 at the top, 5 in the middle.
+const fixed = line([0, 10, 5].map((value, at) => ({ at, value, label: `${at}`, say: `${value}` })), { width: 200, height: 118, range: [0, 10], band: { from: 5, to: 10, label: 'goal' } });
+fine(fixed);
+assert.deepEqual(nums(fixed, 'circle', 'cy'), [96, 14, 55]);
+assert.deepEqual(nums(fixed, 'rect', 'height'), [41], 'the goal is the upper half');
 
 // The strip: a dot per beach, further right the more litter, and the own count between the right ones.
 const s = strip([5, 20, 200, 2000], { value: 100, label: 'Mine' }, { width: 600, limit: { value: 20, labels: ['EU limit', '20'] } });

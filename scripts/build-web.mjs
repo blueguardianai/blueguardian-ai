@@ -13,8 +13,10 @@ const cp = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), { 
 fs.rmSync(out, { recursive: true, force: true });
 cp('site', '.');
 cp('src', 'app');
-cp('build/icon.png', 'build/icon.png');
-cp('build/favicon.png', 'build/favicon.png'); // transparent, cropped tab icon
+for (const f of ['icon.png', 'icon-maskable.png', 'favicon.png']) cp(`build/${f}`, `build/${f}`); // maskable: for Android's round shapes; favicon: transparent, cropped
+// The install card shows the README's pictures of the app.
+const card = JSON.parse(fs.readFileSync(path.join(root, 'src/manifest.webmanifest'), 'utf8'));
+for (const { src } of card.screenshots) cp(`.github/assets/${path.basename(src)}`, src.slice(3));
 for (const f of ['leaflet.js', 'leaflet.css', 'images']) cp(`node_modules/leaflet/dist/${f}`, `app/vendor/leaflet/${f}`);
 cp('node_modules/qrcode-generator/qrcode.js', 'app/vendor/qrcode.js');
 
@@ -170,7 +172,8 @@ parts.story = `
         <li>${t(['Απορρίμματα', 'Litter'])}: <a class="link" href="https://emodnet.ec.europa.eu/geonetwork/srv/api/records/7789d2d1-5076-47ab-bf23-c37661a37468">EMODnet Chemistry, Beach litter Mediterranean 2024</a> ${t(['(παρακολούθηση της ΕΕ και εθελοντικοί καθαρισμοί) και', '(EU monitoring and volunteer clean-ups) and'])} <a class="link" href="https://mio-ecsde.org/wp-content/uploads/2019/03/ML-on-Med-beaches_Report_final-2.pdf">MIO-ECSDE & HELMEPA (2019)</a>.</li>
         <li>${t(['Θερμοκρασία θάλασσας: NOAA OISST v2.1, από δορυφόρους, την ημέρα της καταγραφής.', 'Sea temperature: NOAA OISST v2.1, from satellites, on the day of the record.'])}</li>
         <li>${t(['pH: Copernicus Marine, μηνιαία εκτίμηση για την περιοχή.', 'pH: Copernicus Marine, monthly estimate for the area.'])}</li>
-        <li>${t(['Όπου μετρήθηκαν πολλά κομμάτια των 100 m την ίδια μέρα, κρατάμε τον μέσο όρο τους. Όριο της ΕΕ για καθαρή παραλία: 20 αντικείμενα ανά 100 m (MSFD, 2020).', 'Where several 100 m sections were counted on the same day, we keep their average. EU limit for a clean beach: 20 items per 100 m (MSFD, 2020).'])}</li>
+        <li>${t(['Όπου μετρήθηκαν πολλά κομμάτια των 100 m την ίδια μέρα, κρατάμε τον μέσο όρο τους.', 'Where several 100 m sections were counted on the same day, we keep their average.'])}</li>
+        <li>${t(['Όριο της ΕΕ για καθαρή παραλία, 20 αντικείμενα ανά 100 m', 'EU limit for a clean beach, 20 items per 100 m'])}: <a class="link" href="https://publications.jrc.ec.europa.eu/repository/handle/JRC121707">JRC (2020), A European threshold value and assessment method for macro litter on coastlines</a>.</li>
       </ul>
     </section>`;
 const story = path.join(out, 'data.html');

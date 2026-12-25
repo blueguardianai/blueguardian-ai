@@ -843,7 +843,15 @@ button, a, .btn { touch-action: manipulation; }
 .end h2 { font-size: 22px; font-weight: 800; margin-bottom: 4px; color: color-mix(in oklab, var(--c) 65%, var(--text)); }
 .score { margin-top: 8px; color: var(--muted); }
 .score b { font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; }
-.log { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.log { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 10px; }
+#game-view > .card + .card { margin-top: 16px; }
+#game-view h2 + .hint { margin-top: -6px; }
+.log .fxs { margin-top: 3px; }
+.course { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 22px; margin-top: 12px; }
+.course figure { margin: 0; min-width: 0; }
+.course figcaption { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 700; }
+.course figcaption img { width: 24px; height: 24px; }
+.course .plot { position: relative; }
 .page.entering :is(.proto, .role, .meter, .cycle li) { animation: row-in .3s var(--ease) both; animation-delay: calc(min(sibling-index() - 1, 12) * 30ms); }
 @media (max-width: 800px) {
   .lab-hero, .game-how { grid-template-columns: 1fr; }
@@ -852,6 +860,7 @@ button, a, .btn { touch-action: manipulation; }
 @media (max-width: 560px) {
   .event img { width: 76px; height: 76px; }
   .meters { grid-template-columns: 1fr 1fr; }
+  .course { grid-template-columns: 1fr 1fr; gap: 14px; }
   .meter.coins { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding-block: 10px; }
   .deck { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-size: 11px; }
   .game-modes { grid-template-columns: 1fr; }
@@ -872,9 +881,12 @@ button, a, .btn { touch-action: manipulation; }
   @page { margin: 14mm; }
   :root, :root[data-theme] { color-scheme: light; --text: #111; --muted: #555; --line: #ccc; --surface: #fff; }
   body { display: block; height: auto; overflow: visible; background: #fff; color: #111; }
-  body > :not(main), main > :not(#compare), #compare > :not(#report) { display: none !important; }
+  /* Ctrl+P prints the page one is on; the report and the slides, once made, are printed alone. */
+  body > :not(main, #slides), body:has(#report > *) :is(main > :not(#compare), #compare > :not(#report)), body:has(#slides > *) > main { display: none !important; }
   main { padding: 0; }
-  #compare { display: block; }
+  body:has(#report > *) #compare { display: block; }
+  .page :is(.btn, .seg, .leaflet-top) { display: none; }
+  .page :is(.card, .photo, .beach-card, .plot) { break-inside: avoid; }
   #report { display: block; font-size: 10.5pt; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact; } /* bars and dots too, not only ink */
   #report header { display: flex; gap: 14px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid var(--accent); margin-bottom: 14px; }
   #report .logo { width: 52px; height: auto; }
@@ -911,6 +923,14 @@ button, a, .btn { touch-action: manipulation; }
   #report tr { break-inside: avoid; }
   #report footer { margin-top: 12px; padding-top: 6px; border-top: 1px solid #ccc; break-before: avoid; }
   #report * { animation: none !important; }
+  /* The slides (present.js), one on a page: as wide as the paper, 16:9. */
+  #slides { --u: 1vw; display: block; font-size: calc(var(--u) * 1.9); line-height: 1.42; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #slides .ps { position: relative; inset: auto; width: 100vw; height: 56.25vw; overflow: hidden; break-inside: avoid;
+    background: linear-gradient(155deg in oklab, color-mix(in oklab, var(--accent) 13%, var(--bg)), var(--bg) 55%, color-mix(in oklab, var(--accent) 7%, var(--bg))); }
+  #slides .ps + .ps { break-before: page; }
+  #slides *, #slides .ps { animation: none !important; }
+  #slides .ps-map { height: calc(var(--u) * 51); }
+  #slides :is(.ps-keys, .ps-strip) { display: none; }
 }
 
 /* Map pins: colour and size by litter; a thicker ring on hover. */
@@ -1182,7 +1202,7 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .years output { min-width: 15ch; margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* Quiz (Solutions). */
-.quiz-intro, .quiz-q, .quiz-end { max-width: 760px; }
+.quiz-intro, .quiz-q, .quiz-end, .quiz-missed { max-width: 760px; }
 .quiz-q .round { margin: 0 0 8px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 .quiz-bar { height: 6px; border-radius: 99px; background: color-mix(in oklab, var(--text) 8%, transparent); overflow: hidden; margin-bottom: 18px; }
 .quiz-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: inherit; background: var(--accent); transition: width .4s var(--ease); }
@@ -1205,6 +1225,13 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .quiz-score { margin: 0; font-size: 22px; font-weight: 700; color: var(--muted); }
 .quiz-score b { font-size: 64px; font-weight: 800; line-height: 1; color: var(--accent); }
 .quiz-end h2 { justify-content: center; text-align: center; }
+.quiz-missed { margin-top: 14px; }
+.quiz-missed ul { margin: 0; padding: 0; list-style: none; }
+.quiz-missed li { padding-block: 12px; border-top: 1px solid var(--line); text-wrap: pretty; }
+.quiz-missed li:last-child { padding-bottom: 0; }
+.quiz-missed b { display: block; font-weight: 650; }
+.quiz-missed em { display: flex; align-items: center; gap: 6px; margin-block: 3px; font-style: normal; font-weight: 650; }
+.quiz-missed em .i { flex: none; color: var(--good); }
 a.btn { text-decoration: none; color: var(--text); }
 .com-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .com-links .btn { font-size: 13.5px; white-space: normal; text-align: left; }
@@ -1489,9 +1516,13 @@ a.btn { text-decoration: none; color: var(--text); }
 .ps-bar { position: absolute; right: 14px; bottom: 16px; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 14px; font-size: 14px; background: color-mix(in oklch, var(--overlay) 82%, transparent); border: 1px solid var(--line); backdrop-filter: blur(10px); transition: opacity .3s; }
 .ps-bar span { min-width: 6ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ps-bar .btn { background: none; border-color: transparent; box-shadow: none; }
-#present.still .ps-bar:not(:focus-within) { opacity: 0; }
+#present.still .ps-bar:not(:focus-within, [aria-busy=true]) { opacity: 0; }
+.ps-bar [data-tip]::after { left: auto; right: 0; top: auto; bottom: calc(100% + 12px); translate: 0 3px; }
+@media (hover: hover) { .ps-bar [data-tip]:hover::after { translate: 0 0; } }
+.ps-bar #present-pdf { padding-inline: 8px; font-size: 13px; font-weight: 700; }
+@media screen { #slides { display: none; } }
 
-@media (max-aspect-ratio: 1/1) { /* a phone held upright: one column */
+@media screen and (max-aspect-ratio: 1/1) { /* a phone held upright: one column. On paper it would count as one too */
   #present { --u: min(2.15vw, 1.15vh); }
   .ps { padding: calc(var(--u) * 3) calc(var(--u) * 2.4) calc(var(--u) * 9); overflow-y: auto; }
   .ps h1 { font-size: calc(var(--u) * 5.6); }

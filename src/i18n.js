@@ -331,6 +331,10 @@ const T = {
   // presentation (present.js)
   present: ['Παρουσίαση', 'Present'],
   prKeys: ['→ επόμενο   ·   ← προηγούμενο   ·   Esc τέλος', '→ next   ·   ← back   ·   Esc to end'],
+  prAuto: ['Να αλλάζουν μόνες τους', 'Let them change by themselves'],
+  prPdf: ['Διαφάνειες σε PDF', 'Slides as a PDF'],
+  prPdfName: ['Παρουσίαση', 'Presentation'],
+  prPdfWait: ['Ετοιμάζονται…', 'Preparing…'],
   prSchool: ['Μαθητική ομάδα · 3ο Γυμνάσιο Αργυρούπολης', 'Student team · 3rd Junior High School of Argyroupoli'],
   prMap: ['Χάρτης της Ελλάδας με τις παραλίες που μετρήθηκαν', 'Map of Greece with the measured beaches'],
   prProblem: ['Το πρόβλημα', 'The problem'],

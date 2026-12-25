@@ -311,8 +311,8 @@ async function film(chrome, lang) {
       }
       await mouse('mouseReleased', { x: hand.x + way.x, y: hand.y + way.y }, { button: 'left', clickCount: 1 });
       await wait(700);
-      js(`stage.zoom(null, 1, 500)`);
-      await click('#model [data-close]', 600);
+      await zoom(null, 1, 500); // before the hand looks for the button: it is somewhere else until then
+      await click('#model [data-close]', 550);
       await wait(250);
     },
     async game() {

@@ -143,7 +143,8 @@ function start() {
     const { layers, scale, around, reach, size: [, , tall] } = model, done = layer >= layers, cut = done ? 1e6 : layer * LAYER / scale;
     gl.enable(gl.DEPTH_TEST);
     gl.bindVertexArray(thing.all);
-    drawShade(cut, Math.round(Math.min(48, Math.max(12, (printing ? 1e6 : 25e5) / model.corners))));
+    const steps = SECONDS * 12 / layers; // while it is printed the shadow grows 12 times a second: enough for it, and light for a phone
+    drawShade(printing ? Math.ceil(layer * steps) / steps * LAYER / scale : cut, Math.round(Math.min(48, Math.max(12, (printing ? 1e6 : 25e5) / model.corners))));
 
     // The camera looks at the middle of the model, far enough away for all of it, whichever way it turns.
     const [c, s, ct, st] = [Math.cos(turn), Math.sin(turn), Math.cos(tilt), Math.sin(tilt)], wide = FOV * width / height, h = tall / 2;

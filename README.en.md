@@ -29,9 +29,10 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |
 | **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. |
 | **Dashboard** | A high-resolution satellite map, charts per beach with the EU limit, a comparison with 65 Greek beaches, and findings in plain language. |
-| **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI live, the result of your action. For a class, an event or a jury, with or without internet. |
+| **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI live, the result of your action. For a class, an event or a jury, with or without internet. It also comes as a PDF, and at a stand the slides change by themselves. |
 | **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. Turn every model in 3D with a finger and watch it being printed, layer by layer. |
-| **Save Symphonia Bay** | A strategy game for the classroom: four roles, few resources and 16 event cards. Three sizes (Mini 5, Classic 8, Big 12 rounds) and three difficulty levels. Data helps, but people decide. |
+| **Save Symphonia Bay** | A strategy game for the classroom: four roles, few resources and 16 event cards. Three sizes (Mini 5, Classic 8, Big 12 rounds) and three difficulty levels. Data helps, but people decide. At the end you see how the bay did in every round and what each decision changed. |
+| **Quiz** | Ten questions about litter in the sea, some of them from the data of the Greek beaches. At the end, what is worth remembering. |
 | **Community** | If you want, you share a visit under your school's name. Every shared visit appears on one common map. |
 | **PDF report** | A printable report per beach, with charts, findings, before/after and a QR code that opens a new visit there. Litter counts are compared with 65 Greek beaches from the EMODnet and MIO-ECSDE & HELMEPA surveys. |
 | **Open data** | Export every visit to CSV, and back everything up to one file. |
@@ -102,7 +103,7 @@ A static website, with no server code of its own. Secret keys live in Supabase, 
 npm install
 npm run prepare-model   # downloads the model once (models/ and src/ai/text-embeds-web.json)
 npm run web             # builds dist/web and serves it at http://localhost:8080
-npm test                # the maths (AI, charts, saving) and the texts in both languages
+npm test                # the maths (AI, charts, saving, the game) and the texts in both languages
 npm run check           # tries the built website and app in a real Chrome
 npm run measure-ai      # counts how often the AI is right, on 405 public photos
 npm run pictures        # takes this page's pictures again from today's app

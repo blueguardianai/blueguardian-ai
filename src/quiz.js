@@ -74,7 +74,7 @@ const BANK = [
     why: () => ['Οι περισσότερες τσίχλες, τα υγρά μαντηλάκια και τα φίλτρα έχουν πλαστικό μέσα τους.', 'Most chewing gum, wet wipes and filters have plastic in them.'] },
 ];
 
-// { i: question, score, picked, qs: [{ n: its place in the bank, order }] }. Kept in this tab, as the game is (ideas.js).
+// { i: question, qs: [{ n: its place in the bank, order, picked: 0 is right }] }. Kept in this tab, as the game is (ideas.js).
 let quiz = null;
 try { quiz = JSON.parse(sessionStorage.quiz ?? 'null'); } catch {}
 const shuffle = xs => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -82,9 +82,10 @@ const val = (x, f) => (typeof x === 'function' ? x(f) : x);
 const needsFacts = q => [q.q, q.a, q.why].some(x => typeof x === 'function' && x.length);
 function start() {
   const bank = [...BANK.keys()].filter(n => facts || !needsFacts(BANK[n])); // without data, skip data questions
-  quiz = { i: 0, score: 0, picked: null, qs: shuffle(bank).slice(0, ROUND).map(n => ({ n, order: shuffle([0, 1, 2, 3]) })) };
-  renderQuiz();
+  quiz = { i: 0, qs: shuffle(bank).slice(0, ROUND).map(n => ({ n, order: shuffle([0, 1, 2, 3]) })) };
+  turn();
 }
+const turn = () => renderQuiz().then(() => $('#quiz-view h2').focus()); // the button that was pressed is gone: the keyboard goes on from the new title
 
 export async function renderQuiz() {
   const box = $('#quiz-view');
@@ -105,37 +106,40 @@ export async function renderQuiz() {
     $('#quiz-start').onclick = start;
     return;
   }
+  const score = quiz.qs.filter(q => q.picked === 0).length;
   if (quiz.i >= quiz.qs.length) {
     let best = 0;
-    try { best = Math.max(+(localStorage.quizBest ?? 0), quiz.score); localStorage.quizBest = best; } catch {}
-    const msg = quiz.score >= 9 ? ['Φύλακας της θάλασσας!', 'Guardian of the sea!'] : quiz.score >= 6 ? ['Πολύ καλά!', 'Well done!'] : ['Δοκιμάστε ξανά: κάθε φορά οι ερωτήσεις αλλάζουν.', 'Try again: the questions change each time.'];
+    try { best = Math.max(+(localStorage.quizBest ?? 0), score); localStorage.quizBest = best; } catch {}
+    const missed = quiz.qs.filter(q => q.picked).map(q => BANK[q.n]);
+    const msg = score >= 9 ? ['Φύλακας της θάλασσας!', 'Guardian of the sea!'] : score >= 6 ? ['Πολύ καλά!', 'Well done!'] : ['Δοκιμάστε ξανά: κάθε φορά οι ερωτήσεις αλλάζουν.', 'Try again: the questions change each time.'];
     box.innerHTML = `
       <div class="card quiz-end">
-        <p class="quiz-score"><b>${quiz.score}</b>/${quiz.qs.length}</p>
-        <h2>${L(msg)}</h2>
+        <p class="quiz-score"><b>${score}</b>/${quiz.qs.length}</p>
+        <h2 tabindex="-1">${L(msg)}</h2>
         <p class="hint">${L(['Καλύτερο σκορ', 'Best score'])}: ${best}/${ROUND}</p>
         <div class="row"><button class="btn primary" id="quiz-again">${L(['Ξανά', 'Play again'])}</button>
           <a class="btn" href="../data.html">${L(['Τι λένε τα δεδομένα', 'What the data says'])}</a></div>
-      </div>`;
+      </div>
+      ${missed.length ? `<div class="card quiz-missed"><h2>${L(['Αξίζει να θυμάστε', 'Worth remembering'])}</h2>
+        <ul>${missed.map(q => `<li><b>${L(val(q.q, facts))}</b><em>${icon('check')}${L(val(q.a, facts)[0])}</em>${L(q.why(facts))}</li>`).join('')}</ul></div>` : ''}`;
     $('#quiz-again').onclick = start;
     return;
   }
-  const { n, order } = quiz.qs[quiz.i], q = BANK[n], opts = val(q.a, facts), done = quiz.picked != null;
+  const now = quiz.qs[quiz.i], { n, order, picked } = now, q = BANK[n], opts = val(q.a, facts), done = picked != null;
   box.innerHTML = `
     <div class="card quiz-q">
-      <p class="round">${L(['Ερώτηση', 'Question'])} ${quiz.i + 1} / ${quiz.qs.length} · ${L(['Σωστές', 'Correct'])}: ${quiz.score}</p>
+      <p class="round">${L(['Ερώτηση', 'Question'])} ${quiz.i + 1} / ${quiz.qs.length} · ${L(['Σωστές', 'Correct'])}: ${score}</p>
       <div class="quiz-bar" style="--v:${(quiz.i / quiz.qs.length).toFixed(3)}"><i></i></div>
-      <h2>${L(val(q.q, facts))}</h2>
-      <div class="quiz-opts">${order.map(k => `<button type="button" class="quiz-opt${done && k === 0 ? ' right' : ''}${done && k === quiz.picked && k ? ' wrong' : ''}" data-k="${k}"${done ? ' disabled' : ''}>
-        ${done && k === 0 ? icon('check') : done && k === quiz.picked ? icon('x') : ''}<span>${L(opts[k])}</span></button>`).join('')}</div>
-      ${done ? `<p class="quiz-why ${quiz.picked === 0 ? 'right' : 'wrong'}" role="status"><b>${L(quiz.picked === 0 ? ['Σωστά!', 'Right!'] : ['Όχι ακριβώς.', 'Not quite.'])}</b> ${L(q.why(facts))}</p>
+      <h2 tabindex="-1">${L(val(q.q, facts))}</h2>
+      <div class="quiz-opts">${order.map(k => `<button type="button" class="quiz-opt${done && k === 0 ? ' right' : ''}${done && k === picked && k ? ' wrong' : ''}" data-k="${k}"${done ? ' disabled' : ''}>
+        ${done && k === 0 ? icon('check') : done && k === picked ? icon('x') : ''}<span>${L(opts[k])}</span></button>`).join('')}</div>
+      ${done ? `<p class="quiz-why ${picked === 0 ? 'right' : 'wrong'}" role="status"><b>${L(picked === 0 ? ['Σωστά!', 'Right!'] : ['Όχι ακριβώς.', 'Not quite.'])}</b> ${L(q.why(facts))}</p>
         <div class="row"><button class="btn primary" id="quiz-next">${L(quiz.i + 1 < quiz.qs.length ? ['Επόμενη', 'Next'] : ['Το σκορ μου', 'My score'])}${icon('arrow')}</button></div>` : ''}
     </div>`;
   box.querySelectorAll('.quiz-opt:not([disabled])').forEach(b => b.onclick = () => {
-    quiz.picked = +b.dataset.k;
-    if (quiz.picked === 0) quiz.score++;
+    now.picked = +b.dataset.k;
     renderQuiz().then(() => $('#quiz-next')?.focus());
   });
   const next = $('#quiz-next');
-  if (next) next.onclick = () => { quiz.i++; quiz.picked = null; renderQuiz(); };
+  if (next) next.onclick = () => { quiz.i++; turn(); };
 }

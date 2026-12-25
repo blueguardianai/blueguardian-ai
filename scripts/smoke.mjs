@@ -1,10 +1,10 @@
 // Pre-deploy check: serves dist/web, opens the website and the app in headless Chrome (desktop and phone width)
 // and fails if a page throws, scrolls sideways, the app's tabs or community list come up empty, a beach sheet does not open,
 // the AI does not answer on the example photos, cannot say where the litter is, does not learn from the live camera
-// (Chrome plays a moving test picture as the camera), or a slide of the presentation is broken. Then it tries to lose a
-// student's work: Esc in a half-filled form, a closed photo picker, a reload, two open tabs, a full disk, a broken photo in
-// a backup. Last, it switches the server off: the app and the AI must still work. In between, every page is tried at ten
-// widths: nothing may stick out.
+// (Chrome plays a moving test picture as the camera), a slide of the presentation is broken, on the screen or as a PDF, or
+// the card for installing the app is. Then it tries to lose a student's work: Esc in a half-filled form, a closed photo
+// picker, a reload, two open tabs, a full disk, a broken photo in a backup. Last, it switches the server off: the app and
+// the AI must still work. In between, every page is tried at ten widths: nothing may stick out.
 // Run after `npm run build:web`: npm run check
 import { sleep, start } from './chrome.mjs';
 
@@ -34,7 +34,7 @@ async function check(page, width, steps) {
   await js('(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { scrollTo(0, y); await new Promise(r => setTimeout(r, 50)); } scrollTo(0, 0); })()');
   await expect('the page scrolls sideways', 'document.documentElement.scrollWidth <= innerWidth');
   for (const [what, expression, wait = 600] of steps) {
-    if (what) await expect(what, expression); else await js(expression);
+    if (typeof expression === 'function') await expression({ send, js, expect }); else if (what) await expect(what, expression); else await js(expression);
     await sleep(wait);
   }
   close();
@@ -237,6 +237,21 @@ const app = [
     }
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
+  // As a PDF: a page for every slide but the camera's, and nothing on it cut off. By itself: the next slide comes.
+  [null, "window.print = () => { window.printed = document.title; }, document.querySelector('#present-pdf').click()", 0],
+  ['the slides do not get ready for paper', until('window.printed'), 0],
+  [null, async ({ send, js, expect }) => {
+    await send('Emulation.setEmulatedMedia', { media: 'print' });
+    await sleep(300);
+    await expect('a slide does not fit on its page', `[...document.querySelectorAll('#slides .ps')].flatMap((s, i) => { const b = s.getBoundingClientRect();
+      return [...s.querySelectorAll('h1, h2, p, li, figcaption, svg, img')].some(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.ps-sea') && (r.bottom > b.bottom + 1 || r.top < b.top - 1 || r.right > b.right + 1); }) ? [i + 1] : []; }).join(', ') || true`);
+    await send('Emulation.setEmulatedMedia', { media: '' });
+    const { result } = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true }), slides = await js("+document.querySelector('#present-at').textContent.split(' / ')[1]");
+    const pages = Buffer.from(result.data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g).length;
+    if (pages !== slides - 1) failures.push(`the PDF of the ${slides} slides has ${pages} pages`);
+  }, 0],
+  [null, "document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' })), document.querySelector('#present-auto').click()", 0],
+  ['the slides do not change by themselves', until("document.querySelector('#present-at').textContent.startsWith('2 ')"), 0],
   [null, "document.querySelector('#present-close').click()", 600],
   ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],
   // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
@@ -295,9 +310,10 @@ const app = [
   })()`, 0],
   [null, 'window.before = true, location.reload()', 2500],
   ['a reload ends the running game', "!window.before && document.querySelector('#game-view').innerText === sessionStorage.check", 0],
-  ['the game does not come to its end', "(() => { for (let i = 0; i < 40 && !document.querySelector('.end'); i++) document.querySelector('#game-next, .choice:enabled').click(); return !!document.querySelector('.end #game-again'); })()", 0],
+  ['the game does not come to its end', "(() => { for (let i = 0; i < 40 && !document.querySelector('.end'); i++) document.querySelector('#game-next, .choice:enabled').click(); return !!document.querySelector('.end #game-again'); })()", 300],
+  ['a chart of the game is wrong', charts('#game-view', 4), 0],
   [null, "document.querySelector('[data-sub=quiz]').click()", 300],
-  ['the quiz does not come to its end', "(async () => { for (let i = 0; i < 40 && !document.querySelector('.quiz-end'); i++) { document.querySelector('#quiz-start, #quiz-again, #quiz-next, .quiz-opt:enabled').click(); await new Promise(r => setTimeout(r, 40)); } return !!document.querySelector('.quiz-end'); })()", 0],
+  ['the quiz does not come to its end, or not with what was missed', "(async () => { for (let i = 0; i < 40 && !document.querySelector('.quiz-end'); i++) { document.querySelector('#quiz-start, #quiz-again, #quiz-next, .quiz-opt:enabled').click(); await new Promise(r => setTimeout(r, 40)); } return +document.querySelector('.quiz-score b').textContent + document.querySelectorAll('.quiz-missed li').length === 10; })()", 0],
   // The other language, and back: the same page each time.
   ...[1, 2].flatMap(() => [
     [null, "document.querySelector('.tab[data-tab=compare]').click()", 500],
@@ -315,6 +331,22 @@ await check('/app/', 390, app);
 await check('/app/#live', 390, [
   ['the link to the live camera does not open it', until("document.querySelector('#live').open"), 0],
   [null, "document.querySelector('#live').close()", 300],
+  [null, "location.hash !== '#live' && (location.hash = 'model-river-gate')", 2500], // closed, and another link while the app is open
+  ['a link does not work while the app is open', until("document.querySelector('#model').open"), 0],
+  // The install card: Chrome finds no mistake in it, and every picture is there, as big as the card says.
+  [null, async ({ send, expect }) => {
+    for (const { message } of (await send('Page.getAppManifest')).result.errors) failures.push(`the install card: ${message}`);
+    await expect('a picture of the install card is wrong', `(async () => {
+      const { href } = document.querySelector('link[rel=manifest]'), card = await (await fetch(href)).json(), wrong = [];
+      for (const { src, sizes } of [...card.icons, ...card.screenshots]) {
+        const img = new Image();
+        img.src = new URL(src, href);
+        await img.decode().catch(() => {});
+        if (img.naturalWidth + 'x' + img.naturalHeight !== sizes) wrong.push(src);
+      }
+      return wrong.join(', ') || true;
+    })()`);
+  }, 0],
 ]);
 await checkWidths();
 await checkSaving();

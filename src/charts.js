@@ -67,13 +67,14 @@ export function columns(points, { width, height = 200, limit, format = String, n
 }
 
 // Values over time, at their true distance: points { at (ms), value, label, say }. band: { from, to, label }, the usual range.
-export function line(points, { width, height = 132, band, format = String, name = '' }) {
+// range: [from, to] of the axis, so that several charts can be compared; without it, what the values need.
+export function line(points, { width, height = 132, band, range, format = String, name = '' }) {
   points = points.filter(p => p.value != null);
   const values = points.map(p => p.value), top = 14, bottom = height - 22;
   let lo = Math.min(...values, band?.from ?? Infinity), hi = Math.max(...values, band?.to ?? -Infinity);
   const room = Math.max((hi - lo) * .12, .05);
-  [lo, hi] = [lo - room, hi + room];
-  const axis = band ? [band.from, band.to] : ticks(lo, hi, 3), half = widest(points.map(p => p.label)) / 2;
+  [lo, hi] = range ?? [lo - room, hi + room];
+  const axis = range ? ticks(lo, hi, 2) : band ? [band.from, band.to] : ticks(lo, hi, 3), half = widest(points.map(p => p.label)) / 2;
   const left = Math.ceil(Math.max(widest(axis.map(format)) + 8, half - 6)), right = width - Math.max(wide(format(points.at(-1)?.value ?? ''), true) + 12, half - 6);
   const y = v => bottom - (v - lo) / (hi - lo) * (bottom - top), t0 = points[0]?.at, span = points.at(-1)?.at - t0;
   const x = p => (span ? left + 6 + (p.at - t0) / span * (right - left - 12) : (left + right) / 2), xs = points.map(x), last = points.length - 1;

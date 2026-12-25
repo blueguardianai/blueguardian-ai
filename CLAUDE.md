@@ -6,7 +6,7 @@ A school project against beach litter. Website only: no desktop apps.
 - `src/` is the web app, served at `/app/`. The AI (CLIP, onnxruntime-web) runs in the browser, in a thread of its own (`src/ai/worker.js`).
 - `src/ai/classes.json` holds the AI's categories: 12 descriptions each, in English (what the AI compares photos with) and Greek (what people read). After changing one, run `npm run prepare-model` and then `npm run measure-ai`: keep the change only if the AI is right at least as often. The README quotes the result.
 - `src/ai/nothing.json` is the same for "something else" (neither a beach nor litter). `measure-ai` also writes `src/ai/measured.json`, which the app shows.
-- `src/present.js` is the presentation: slides from the app's own data. `src/preset/greece.json` is its map of Greece (Natural Earth, public domain), so it needs no internet.
+- `src/present.js` is the presentation: slides from the app's own data, also as a PDF (the browser prints `#slides`) and running by themselves. `src/preset/greece.json` is its map of Greece (Natural Earth, public domain), so it needs no internet.
 - `src/model.js` draws the 3D Lab models with WebGL, from the printable files in `src/lab/` (`src/stl.js` reads them), for the Lab page and the presentation. Without WebGL the model's photo stays.
 - `src/charts.js` draws the charts as SVG, for the dashboard, the comparison and the printed report. The smoke test fails if a chart's texts overlap or run out of it.
 - `src/why.js` shows what the AI sees in a photo and why (`src/ai/scan.js` cuts the photo into pieces). `src/live.js` is the live camera.
@@ -19,7 +19,7 @@ A school project against beach litter. Website only: no desktop apps.
   - cuts the AI model into parts, so an interrupted download can go on.
 - `lab3d/` holds the 3D Innovation Lab models as Sculta scripts. `node lab3d/build.mjs` renders each into `src/img/lab-<id>.jpg` (Blender) and exports `src/lab/<id>.stl`. Run it by hand after changing a model; it is not part of the website build.
 - `scripts/record.mjs` (`npm run record`) films the website's demo video from the real app, in both languages. Run it by hand after changing how the app looks. `scripts/chrome.mjs` is the headless Chrome that it, the pictures and the check share.
-- `scripts/pictures.mjs` (`npm run pictures`) takes the READMEs' pictures, their banner and GitHub's social preview from the real app into `.github/assets/`. By hand, like the video. Somebody then has to upload the social preview in GitHub's settings.
+- `scripts/pictures.mjs` (`npm run pictures`) takes the READMEs' pictures, their banner and GitHub's social preview from the real app into `.github/assets/`. The card for installing the app (`src/manifest.webmanifest`) shows five of them. By hand, like the video. Somebody then has to upload the social preview in GitHub's settings.
 - `scripts/build-presets.py` rebuilds `src/preset/beaches.json`, the community map's reference beaches. Sources: EMODnet litter, NOAA OISST sea temperature, Copernicus pH.
 
 ## Rules
@@ -39,7 +39,7 @@ A school project against beach litter. Website only: no desktop apps.
 Run all three before every commit, and fix any failure:
 
 ```sh
-npm test            # the maths (AI, charts, saving) and the texts in both languages
+npm test            # the maths (AI, charts, saving, the game) and the texts in both languages
 npm run build:web   # build dist/web
 npm run check       # headless Chrome smoke test of the built site and app
 ```
