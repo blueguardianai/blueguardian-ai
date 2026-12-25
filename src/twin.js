@@ -40,7 +40,8 @@ function flat(look) {
     },
     to(i) { its().forEach((c, n) => c.classList.toggle('gone', !all.there[i][n])); say(); },
     only(kind) { its().forEach((c, n) => c.classList.toggle('dim', !!kind && all.pieces[n].kind !== kind)); },
-    rest() {}, space() {}, under: () => null, icons: () => ({}), photo: () => null,
+    space: say, // the two chips have new words: they stand anew
+    rest() {}, under: () => null, icons: () => ({}), photo: () => null,
   };
 }
 
@@ -138,12 +139,12 @@ export function twinIn(box, beach, options = {}) {
     eu.className = `twin-eu ${n == null ? '' : n <= limit ? 'good' : 'bad'}`;
     eu.textContent = n == null ? t(!counted ? 'twinNone' : before != null ? 'twinLast' : 'twinNotYet')
       : n <= limit ? t('underLimit') : t('timesOver', { x: show(n / limit, n / limit < 10 ? 1 : 0) });
-    pic.space(!!here);
     sky.hidden = !here;
     if (here) sky.innerHTML = `${icon('sat')}<span><b>${show(here.from)}–${show(here.to)} °C</b><small>${t('twinUsual', { month: inMonth(o.date) })}</small></span>`;
     buoy.hidden = o.temp == null && o.ph == null;
     buoy.innerHTML = [o.temp != null && `${icon('thermometer')}<b>${show(o.temp)} °C</b>`, o.ph != null && `${icon('droplet')}<b>pH ${show(o.ph)}</b>`].filter(Boolean).join('');
     measure();
+    pic.space(!!here);
     tip.hidden = true;
     days.forEach((b, i) => { b.setAttribute('aria-pressed', i === at); b.tabIndex = i === at ? 0 : -1; });
     row.scrollTo({ left: days[at].offsetLeft - (row.clientWidth - days[at].offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' }); // only the row moves, not the page
@@ -161,7 +162,7 @@ export function twinIn(box, beach, options = {}) {
   }
   function photos() {
     scene.insertBefore(space = spaceView(photo, beach), lift);
-    space.querySelectorAll('img').forEach(i => { i.onerror = () => { lift.hidden = true; fly(false); }; }); // without them there is only the beach
+    space.querySelectorAll('img').forEach(i => { i.onerror = () => { i.style.visibility = 'hidden'; lift.hidden = true; fly(false); }; }); // without them there is only the beach
   }
   const loaded = () => Promise.race([Promise.all([...space.querySelectorAll('img')].map(i => i.decode())).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
   async function fly(up) {

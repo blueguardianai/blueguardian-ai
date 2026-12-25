@@ -2,6 +2,7 @@
 // Everything stays on the device: data in IndexedDB, photos in Cache Storage (served back by sw.js),
 // and the AI runs in a thread of the page (ai/worker.js).
 // A cloud backend would be a third implementation of this same object.
+'use strict'; // without it, Safari 16 does not find `waiting` in the functions below
 if (!window.api) {
   let idb;
   const open = () => idb ??= new Promise((resolve, reject) => {
@@ -34,13 +35,15 @@ if (!window.api) {
   const photoUrl = name => blobs.get(name) ?? new URL('userdata/' + encodeURIComponent(name), location.href).href;
   const photos = async () => caches.open('photos');
 
+  // The AI's program needs SIMD, which Safari knows since 16.4 (2023). Asked with a tiny program that uses it.
+  const canAi = WebAssembly.validate(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11));
   // The AI's thread starts with the first photo. Answers come back by number.
   const waiting = new Map();
   let worker, asked = 0, started;
   function startWorker() {
     started = false;
     worker = new Worker('./ai/worker.js', { type: 'module', name: localStorage.aiThreads ?? '' });
-    worker.onerror = () => stopWorker('the AI did not start');
+    worker.onerror = e => stopWorker(e.message || 'the AI did not start');
     worker.onmessage = ({ data }) => {
       if ('progress' in data) {
         started ||= data.progress === null;
@@ -63,7 +66,7 @@ if (!window.api) {
   }
 
   // What the AI and the pictures consist of: { runtime, model, ai, media }, files as [address, bytes]. Written by build-web.mjs.
-  const lists = async () => (await fetch('./offline.json')).json();
+  const lists = async () => ({ ...await (await fetch('./offline.json')).json(), ...(!canAi && { ai: [] }) });
   const missing = async files => {
     const kept = await Promise.all(files.map(([url]) => caches.match(url)));
     return files.filter((_, i) => !kept[i]);
@@ -158,8 +161,10 @@ if (!window.api) {
       await kv('readwrite', s => s.clear());
       await window.caches?.delete('photos');
     },
+    canAi,
     // A photo (Blob) or a camera frame (ImageBitmap, handed over) in, its embedding out.
     embed: image => new Promise((resolve, reject) => {
+      if (!canAi) return reject(new Error('no SIMD')); // before 100 MB are downloaded for nothing
       if (!worker) startWorker();
       waiting.set(++asked, { resolve, reject });
       worker.postMessage({ id: asked, image }, image instanceof ImageBitmap ? [image] : []);

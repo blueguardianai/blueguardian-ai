@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- The print button's onclick is the only script: allowed by its hash. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'unsafe-hashes' 'sha256-Ul1RMxNBbPGH9E+ofhdT7m0RVSwiCXU33cMrTtNPpo8='">
+  <!-- The print button's onclick is allowed by its hash. The theme's script is here for old browsers: it calls older.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self' 'unsafe-hashes' 'sha256-Ul1RMxNBbPGH9E+ofhdT7m0RVSwiCXU33cMrTtNPpo8='">
   <title>Αφίσα · BlueGuardian AI</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="build/favicon.png">
   <!-- Printable A4 poster for noticeboards and beaches, Greek and English together. scripts/build-web.mjs draws the QR code. -->
+  <script src="app/theme.js"></script>
   <style>
     @font-face { font-family: "Rounded"; font-weight: 800; src: url(fonts/rounded-greek.woff2) format("woff2"); unicode-range: U+0370-03FF; }
     @font-face { font-family: "Rounded"; font-weight: 800; src: url(fonts/rounded-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }

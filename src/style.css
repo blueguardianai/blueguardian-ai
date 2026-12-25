@@ -832,7 +832,7 @@ button, a, .btn { touch-action: manipulation; }
 .agree img { width: 220px; flex: none; border-radius: 14px; }
 .game-how { display: grid; gap: 16px; }
 .deck { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
-.deck li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; hyphens: auto; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.2; color: var(--muted); }
+.deck li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; hyphens: auto; -webkit-hyphens: auto; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.2; color: var(--muted); }
 .deck img { width: 100%; aspect-ratio: 1; border-radius: 12px; }
 .game-modes { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; margin-top: 14px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .game-modes .seg { justify-self: start; flex-wrap: wrap; margin-bottom: 8px; }
@@ -1035,7 +1035,7 @@ button, a, .btn { touch-action: manipulation; }
 /* Photo viewer */
 #viewer { width: min(1100px, 100dvw - 32px); background: oklch(0.13 0.01 250); border-color: oklch(1 0 0 / .12); color: #fff; touch-action: pan-y; }
 #viewer figure { display: grid; }
-#viewer img { width: 100%; max-height: calc(100dvh - 90px); object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; }
+#viewer img { width: 100%; max-height: calc(100dvh - 90px); object-fit: contain; display: block; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
 #viewer figcaption { padding: 10px 16px; font-size: 13px; color: oklch(1 0 0 / .75); }
 #viewer .btn { position: absolute; top: 50%; translate: 0 -50%; border-radius: 99px; color: #fff; background: oklch(0 0 0 / .45); border-color: oklch(1 0 0 / .2); box-shadow: none; backdrop-filter: blur(6px); }
 #viewer-prev { left: 12px; }
@@ -1367,7 +1367,7 @@ a.btn { text-decoration: none; color: var(--text); }
 #kit details .hint { margin: 8px 0 12px; }
 
 /* ---- A 3D Lab model (model.js): its photo until the model is there, then the model, turning on the printer's floor ---- */
-.turn { position: relative; margin: 0; user-select: none; aspect-ratio: 1.2; max-height: 66dvh; width: 100%; overflow: hidden; border-radius: 14px; background: radial-gradient(circle at 50% 38%, var(--surface), color-mix(in oklab, var(--c) 16%, var(--surface))); }
+.turn { position: relative; margin: 0; user-select: none; -webkit-user-select: none; aspect-ratio: 1.2; max-height: 66dvh; width: 100%; overflow: hidden; border-radius: 14px; background: radial-gradient(circle at 50% 38%, var(--surface), color-mix(in oklab, var(--c) 16%, var(--surface))); }
 .turn :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
 .turn img { object-fit: cover; transition: opacity .5s; }
 .turn.ready img { opacity: 0; }
@@ -1494,7 +1494,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .back > .ps { animation-name: ps-back; }
 @keyframes ps-in { from { opacity: 0; translate: calc(var(--u) * 5) 0; } }
 @keyframes ps-back { from { opacity: 0; translate: calc(var(--u) * -5) 0; } }
-@keyframes ps-pop { from { opacity: 0; scale: .2; } }
+@keyframes ps-pop { from { opacity: 0; transform: scale(.2); } } /* `scale` would leave the map's dots small in Safari 16.0 */
 @keyframes ps-up { from { opacity: 0; translate: 0 calc(var(--u) * 2); } }
 .ps-two { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: calc(var(--u) * 4); }
 .ps-two > div { display: grid; gap: calc(var(--u) * 1.5); }
@@ -1507,7 +1507,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .ps kbd { font: inherit; font-size: .62em; padding: .25em .6em; margin-left: .5em; border-radius: .5em; border: 1px solid currentColor; opacity: .7; }
 /* Numbers count up: --n runs from 0 to the value. */
 .ps-num { --n: var(--to); display: inline-block; font-weight: 800; font-variant-numeric: tabular-nums; animation: ps-count 1.4s .2s var(--ease) backwards; }
-.ps-num i { font-style: normal; counter-reset: n var(--n); }
+.ps-num i { font-style: normal; counter-reset: n calc(var(--n)); } /* calc: Safari 16 counts with decimals, and shows them as 0 */
 .ps-num i::after { content: counter(n); }
 @keyframes ps-count { from { --n: 0; } }
 
@@ -1710,7 +1710,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-time [data-play] { flex: none; min-width: 12.2em; justify-content: center; } /* as wide with one word as with the other */
 .twin-days { --tall: 28px; flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .twin-days button {
-  position: relative; flex: 1 0 64px; max-width: 14em; display: grid; grid-template-rows: 1lh calc(var(--tall) + 4px) auto auto; justify-items: center; padding: 6px 4px; border-radius: 11px;
+  position: relative; flex: 1 0 64px; max-width: 14em; display: grid; grid-template-rows: 1.3em calc(var(--tall) + 4px) auto auto; justify-items: center; padding: 6px 4px; border-radius: 11px;
   font-size: 12.5px; line-height: 1.3; font-weight: 550; color: var(--muted); transition: background .15s;
 }
 .twin-days button:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }

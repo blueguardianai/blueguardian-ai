@@ -268,6 +268,7 @@ stamp(page, /((?:src|href)=")([\w/.-]+\.(?:js|css))(")/g);
 const scripts = fs.readdirSync(path.join(out, 'app')).filter(f => f.endsWith('.js') && f !== 'sw.js');
 for (const f of scripts) stamp(path.join(out, 'app', f), /(['"]\.\/)([\w/.-]+\.(?:js|json))(['"])/g);
 code.delete('sw.js');
+code.add('older.js'); // theme.js asks for it, with its own version
 // The browser finds the modules one inside the other; naming them in the page loads them all at once.
 const modules = new Set(scripts.flatMap(f => [...fs.readFileSync(path.join(out, 'app', f), 'utf8').matchAll(/ from '\.\/([^']+)'/g)].map(m => m[1])));
 fs.writeFileSync(page, must(fs.readFileSync(page, 'utf8'), /<\/head>/, `${[...modules].map(f => `  <link rel="modulepreload" href="${f}">\n`).join('')}</head>`));

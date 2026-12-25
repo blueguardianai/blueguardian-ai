@@ -17,12 +17,13 @@ export const SENSORS = {
   sound: { says: /sound(?: level)?|noise|[ήη]χο\p{L}*|θ[όο]ρυβ\p{L}*/u, from: 0, to: 100, live: true, digits: 0, name: 'kitSound', unit: '%', scale: [0, 100], ends: ['kitQuiet', 'kitLoud'] },
 };
 export const SENSED = Object.keys(SENSORS);
-const SAID = new RegExp(`(?<!\\p{L})(?:${SENSED.map(k => `(?<${k}>${SENSORS[k].says.source})`).join('|')})["'\\s]*(?:\\([^)]*\\))?\\s*[:=]?\\s*(?<n>-?\\d+(?:[.,]\\d+)?)`, 'giu');
+let pattern; // made when a kit talks: an iPhone from before 2023 cannot read `(?<!`, and has no kit
+const said = () => pattern ??= new RegExp(`(?<!\\p{L})(?:${SENSED.map(k => `(?<${k}>${SENSORS[k].says.source})`).join('|')})["'\\s]*(?:\\([^)]*\\))?\\s*[:=]?\\s*(?<n>-?\\d+(?:[.,]\\d+)?)`, 'giu');
 
 // The numbers that a line names. What cannot be true is left out: with -127 or 85 °C a DS18B20 says that something is wrong.
 export function readings(line) {
   const found = {};
-  for (const { groups } of line.matchAll(SAID)) {
+  for (const { groups } of line.matchAll(said())) {
     const key = SENSED.find(k => groups[k]), n = Number(groups.n.replace(',', '.'));
     if (n >= SENSORS[key].from && n <= SENSORS[key].to) found[key] = n;
   }

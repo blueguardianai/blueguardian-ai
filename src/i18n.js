@@ -536,6 +536,7 @@ const T = {
   somethingElse: ['Κάτι άλλο', 'Something else'],
   somethingElseHint: ['Η AI δεν βλέπει παραλία ούτε απορρίμματα. Δοκιμάστε από πιο κοντά, με το αντικείμενο στη μέση.', 'The AI sees neither a beach nor litter. Try from closer, with the object in the middle.'],
   aiNoNet: ['Η AI δεν έχει κατέβει ακόμα σε αυτή τη συσκευή. Συνδεθείτε μία φορά στο ίντερνετ.', 'The AI is not on this device yet. Connect to the internet once.'],
+  aiOld: ['Η AI χρειάζεται νεότερο browser ή νεότερη συσκευή. Όλα τα άλλα λειτουργούν και εδώ.', 'The AI needs a newer browser or a newer device. Everything else works here too.'],
   again: ['Δοκιμή ξανά', 'Try again'],
   isChecked: ['ελεγμένη', 'checked'],
   isGuess: ['πρόβλεψη AI', 'AI prediction'],

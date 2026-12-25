@@ -229,7 +229,7 @@ function photoCard(photo, { onChange, onRemove } = {}) {
 const errors = new WeakMap(); // photo -> what went wrong
 const noNet = e => /fetch|load|import/i.test(e.message); // Safari says "Load failed"
 const aiProblem = e => (/decod/i.test(e.message) ? t('badFiles', { n: 1 }) // not a photo, or of a kind that this browser cannot open
-  : t(noNet(e) ? 'aiNoNet' : 'aiError', { msg: e.message }));
+  : t(/SIMD|OffscreenCanvas|import\.meta/.test(e.message) ? 'aiOld' : noNet(e) ? 'aiNoNet' : 'aiError', { msg: e.message }));
 // The AI reads the photos one after the other. New ones go to the front: somebody has just added them and is waiting.
 let queue = new Map(), reading = false; // photo -> what to draw again once it is read
 async function analyzeAll(photos, redraw = photoRead) {
@@ -757,7 +757,8 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
   let me;
   m.on('locationfound', e => {
     (me ??= L.circleMarker(e.latlng, { radius: 7, className: 'me', interactive: false }).addTo(m)).setLatLng(e.latlng);
-    m.flyTo(e.latlng, 12, { duration: 1.2 });
+    if (m.getSize().x) m.flyTo(e.latlng, 12, { duration: 1.2 });
+    else m.setView(e.latlng, 12); // its page was left before the answer came: a hidden map cannot fly
   });
   m.on('locationerror', () => toast(t('locateFail'), true));
   m.on('zoomend', () => m.pins.eachLayer(p => p.size && p.setRadius(p.size * pinScale(m))));
@@ -1351,6 +1352,7 @@ $('#draft-drop').onclick = async () => {
 };
 
 $('#obs-form').onsubmit = () => {
+  if (!draft) return; // the second click of a double click: it is saved
   const visit = readForm();
   delete visit.demo; // an edited example becomes the student's own visit
   if (visit.shared && (!original || onTheMap(visit) !== onTheMap(original))) visit.shared.old = true;
@@ -2109,7 +2111,7 @@ async function checkOffline() {
   const ready = offline && !offline.ai && !offline.media && offline.app;
   const mb = n => (n / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 0 }) + '\u00a0MB';
   $('#offline-text').textContent = t(offline ? 'offText' : 'offCannot');
-  $('#offline-list').innerHTML = !offline ? '' : [[t('offApp'), offline.app ? 0 : 1e6], ['BlueVision AI', offline.ai], [t('offMedia'), offline.media]]
+  $('#offline-list').innerHTML = !offline ? '' : [[t('offApp'), offline.app ? 0 : 1e6], ['BlueVision AI', offline.ai], [t('offMedia'), offline.media]].filter((_, i) => i !== 1 || api.canAi)
     .map(([name, left]) => `<li class="${left ? '' : 'ok'}">${left ? '<i></i>' : icon('check')}<span>${name}</span>${left ? `<small>${mb(left)}</small>` : ''}</li>`).join('');
   $('#offline-get').hidden = !offline || ready;
   $('#offline-get span').textContent = t('offGet');

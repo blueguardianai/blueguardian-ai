@@ -4,7 +4,8 @@
 // (Chrome plays a moving test picture as the camera), a slide of the presentation is broken, on the screen or as a PDF, or
 // the card for installing the app is. Then it tries to lose a student's work: Esc in a half-filled form, a closed photo
 // picker, a reload, two open tabs, a full disk, a broken photo in a backup. Last, it switches the server off: the app and
-// the AI must still work. In between, every page is tried at ten widths: nothing may stick out.
+// the AI must still work. In between, every page is tried at ten widths: nothing may stick out. And in a browser that
+// says it is an older one: it gets the same colours, through older.js.
 // Run after `npm run build:web`: npm run check
 import fs from 'node:fs';
 import { sleep, start } from './chrome.mjs';
@@ -13,11 +14,13 @@ import { exif } from '../test/exif-photo.mjs';
 const { origin: ORIGIN, server, openTab: newTab, stop } = await start({ port: 8799, debug: 9339, flags: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const failures = [];
 async function openTab(label, width) {
-  const tab = await newTab({ width, mobile: width < 600, on: (method, { exceptionDetails: d }) => {
+  const tab = await newTab({ width, mobile: width < 600, on: (method, { exceptionDetails: d, entry }) => {
+    if (method === 'Log.entryAdded' && entry.source === 'security' && entry.level === 'error') failures.push(`${label}: ${entry.text}`); // its own Content-Security-Policy stops something
     if (method !== 'Runtime.exceptionThrown') return;
     const url = d.url || d.stackTrace?.callFrames?.[0]?.url || '';
     if (!url || url.startsWith(ORIGIN)) failures.push(`${label}: ${d.exception?.description ?? d.text}`); // not third-party scripts
   } });
+  await tab.send('Log.enable');
   const js = expression => tab.js(expression).catch(e => { failures.push(`${label}: ${e.message}, at ${expression.slice(0, 100)}`); });
   const expect = async (what, expression) => { // false is a failure; so is a text, which says more about it
     const v = await tab.js(expression).catch(e => e.message);
@@ -146,6 +149,43 @@ async function checkWindows({ send, js }, lang) {
     await js(`(async () => { // the one on top first; a form that was not touched closes without a question
       for (const d of [...document.querySelectorAll('dialog[open]')].reverse()) { if (d.id === 'obs-dialog') document.querySelector('#obs-cancel').click(); else d.close(); await new Promise(r => setTimeout(r, 100)); }
     })()`);
+  }
+}
+
+// A browser from before the summer of 2024, as far as a new one can play it: it says that it knows none of the new styles, and
+// has none of the new functions. Then older.js does its work, and everything must have the colours that it has in a new one.
+const OLDER = `CSS.supports = what => what === 'translate'; // it is not too old
+  for (const [from, name] of [[Map, 'groupBy'], [Array.prototype, 'toSorted'], [Array.prototype, 'toReversed'], [window, 'OffscreenCanvas'], [HTMLElement.prototype, 'showPopover'], [HTMLElement.prototype, 'hidePopover']]) delete from[name];`;
+const colours = `(() => {
+  const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const seen = colour => { g.clearRect(0, 0, 1, 1); g.fillStyle = colour; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
+  return ['body', 'h1', 'h2', 'p', 'a', 'button', '.btn', '.btn.primary', '.card', '.tab', 'footer:not(dialog *)'].flatMap(what => {
+    const e = document.querySelector((document.querySelector('.page.active') && !/body|tab|footer/.test(what) ? '.page.active ' : '') + what);
+    return e ? ['color', 'backgroundColor', 'borderTopColor'].map(part => [what + ' ' + part, seen(getComputedStyle(e)[part])]) : [];
+  });
+})()`;
+async function checkOlder() {
+  for (const page of ['/', '/data.html', '/app/']) for (const theme of ['light', 'dark']) {
+    const both = [];
+    for (const older of [false, true]) {
+      const { send, js, expect, close } = await openTab(`${page} (${theme})${older ? ' in an older browser' : ''}`, 1280);
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.theme = '${theme}'; ${older ? OLDER : ''}` });
+      await send('Page.navigate', { url: ORIGIN + page });
+      await sleep(1500);
+      await expect(older ? 'older.js does not help' : 'older.js is there for nothing', `!!document.querySelector('style.older') === ${older}`);
+      if (page === '/app/') {
+        await js("document.querySelectorAll('dialog[open]').forEach(d => d.close())");
+        for (const tab of await js("[...document.querySelectorAll('.tab[data-tab]')].map(b => b.dataset.tab)")) {
+          await js(`document.querySelector('.tab[data-tab=${tab}]').click()`);
+          await sleep(500);
+          (both[+older] ??= []).push(...(await js(colours)).map(([what, colour]) => [`${tab}: ${what}`, colour]));
+        }
+      } else both.push(await js(colours));
+      close();
+    }
+    const wrong = both[0].filter(([, colour], i) => colour.some((c, k) => Math.abs(c - both[1][i][1][k]) > 4)).map(([what]) => what);
+    if (wrong.length) failures.push(`${page} (${theme}) in an older browser: other colours (${wrong.slice(0, 5).join(', ')})`);
   }
 }
 
@@ -858,6 +898,7 @@ await check('/app/#live', 390, [
   }, 0],
 ]);
 await checkWidths();
+await checkOlder();
 await checkSaving();
 await checkOffline();
 
