@@ -64,7 +64,7 @@
 
   // A whole stylesheet, for this browser. base: the folder it comes from.
   function translate(css, base) {
-    css = css.replace(/\/\*[^]*?\*\//g, '').replace(/url\((?!["']?(?:data:|#|\/|https?:))/g, `url(${base}`);
+    css = css.replace(/\/\*[^]*?\*\//g, '').replace(/url\((["']?)(?!["']?(?:data:|#|\/|https?:))/g, `url($1${base}`);
     const root = () => (css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').match(/:root \{[^}]*\}/g) || []).join(''), tokens = { transparent: [0, 0, 0, 0], white: [1, 0, 0, 1], black: [0, 0, 0, 1] };
     for (const said of root().match(/--[\w-]+:[^;]*/g) || []) tokens[`var(${said.split(':')[0]})`] = said.slice(said.indexOf(':') + 1).trim();
     // What a colour is in the light or in the dark look (0, 1). Nothing, if its place on the page decides: var(--c).

@@ -48,7 +48,7 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8')
   .replaceAll('../node_modules/qrcode-generator/', 'vendor/'));
 
 // The 3D Lab's models as a phone puts them on a table, in their colours: a .glb for Android, a .usdz for iPhones.
-const { PROTOTYPES, ROLES, METERS, EVENTS, MODES, LEVELS } = await import('../src/ideas-data.js');
+const { PROTOTYPES, ROLES, METERS, EVENTS, MODES, LEVELS, origins } = await import('../src/ideas-data.js');
 const css = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
 fs.mkdirSync(path.join(out, 'app/ar'));
 for (const p of PROTOTYPES) {
@@ -117,9 +117,10 @@ const median = xs => { const v = [...xs].sort((a, b) => a - b), m = v.length >> 
 const sites = Map.groupBy(presets, r => r.site);
 const latest = [...sites.values()].map(rs => rs.reduce((a, b) => (b.visited_at > a.visited_at ? b : a)));
 const over = latest.filter(r => r.litter > 20).length;
-const sumOf = key => presets.reduce((acc, r) => { for (const [k, x] of Object.entries(r[key] ?? {})) acc[k] = (acc[k] ?? 0) + x; return acc; }, {});
+const sumOf = (key, of = presets) => of.reduce((acc, r) => { for (const [k, x] of Object.entries(r[key] ?? {})) acc[k] = (acc[k] ?? 0) + x; return acc; }, {});
 const itemSum = sumOf('items'), itemAll = Object.values(itemSum).reduce((a, b) => a + b, 0);
 const withItems = presets.filter(r => r.items).length;
+const from = origins([...sites.values()].map(rs => sumOf('items', rs))); // the same as in the app: every beach counts the same
 const topItems = Object.entries(itemSum).filter(([k]) => k !== 'other').sort((a, b) => b[1] - a[1]).slice(0, 10);
 const matSum = sumOf('materials'), matAll = Object.values(matSum).reduce((a, b) => a + b, 0);
 const mats = Object.entries(matSum).sort((a, b) => b[1] - a[1]);
@@ -128,8 +129,8 @@ const yearsOf = Map.groupBy(presets, r => r.visited_at.slice(0, 4));
 const yearRows = [...yearsOf.entries()].sort().map(([y, rs]) => [y, median(rs.map(r => r.litter)), rs.length]);
 const temps = presets.map(r => r.temp).filter(x => x != null), phs = presets.map(r => r.ph).filter(x => x != null);
 const name = r => r.name ?? [r.site, r.site], area = r => r.area ?? ['', ''];
-const bars = (rows, max, cls = '') => `<ul class="bars ${cls}">${rows.map(([label, x, note = '', c]) => `
-      <li style="--v:${(x / max).toFixed(3)}${c ? `;--c:var(--${c})` : ''}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, '\u202f')}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
+const bars = (rows, max, cls = '', unit = '') => `<ul class="bars ${cls}">${rows.map(([label, x, note = '', c]) => `
+      <li style="--v:${(x / max).toFixed(3)}${c ? `;--c:var(--${c})` : ''}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, '\u202f')}${unit}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
 const beachRow = r => [`${t(name(r))} <small>${t(area(r))}, ${r.visited_at.slice(0, 4)}</small>`, r.litter, '', colour(r.litter)];
 const [y0, y1] = [Math.min(...years), Math.max(...years)];
 const mid = median(latest.map(r => r.litter));
@@ -149,6 +150,13 @@ parts.story = `
       <h2>${t(['Τι βρίσκουμε', 'What we find'])}</h2>
       <p>${t([`Τα 10 πιο συχνά αντικείμενα: μέσος όρος ανά 100 m στις ${withItems} καταγραφές που τα μετρούν ένα ένα.`, `The 10 most common items: average per 100 m over the ${withItems} records that count them one by one.`])}</p>
       ${bars(topItems.map(([k, x]) => [t(names['it_' + k] ?? [k, k]), Math.round(x / withItems)]), topItems[0][1] / withItems)}
+    </section>
+    <section>
+      <h2>${t(['Από πού έρχονται', 'Where it comes from'])}</h2>
+      <p>${t([`Κάθε είδος έχει έναν συνηθισμένο δρόμο ως την παραλία. Εδώ είναι ο μέσος όρος ${from.beaches} παραλιών: κάθε παραλία μετρά το ίδιο, όσο βρώμικη κι αν είναι. Για το υπόλοιπο ${pct(from.other, 1)} ο δρόμος δεν είναι γνωστός.`,
+        `Each type has a usual way to the beach. This is the average of ${from.beaches} beaches: each counts the same, however dirty it is. For the other ${pct(from.other, 1)} the way is unknown.`])}</p>
+      ${bars(from.ways.map(s => [t(s.name), Math.round(s.share * 100), t(s.way)]), from.ways[0].share * 100, '', '%')}
+      <p class="ctas"><a class="btn" href="app/#ways">${t(['Τι μπορεί να τα σταματήσει', 'What can stop it'])}</a></p>
     </section>
     <section>
       <h2>${t(['Από τι είναι φτιαγμένα', 'What they are made of'])}</h2>

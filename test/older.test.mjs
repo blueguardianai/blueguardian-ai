@@ -28,6 +28,7 @@ for (const [file, css] of [['src/style.css', read('src/style.css')], ['site/site
     assert.equal(out.match(what)?.[0], undefined, `${file}: an older browser does not know this`);
   for (const [open, shut] of ['{}', '()', '[]']) assert.equal(count(out, open), count(out, shut), `${file}: a ${open} without its ${shut}`);
   assert.ok(count(out, '{') >= count(plain(css), '{'), `${file}: a rule got lost`);
+  for (const [, to] of out.matchAll(/url\(([^)]{0,60})/g)) assert.match(to, /^["']?(https:\/\/x\.gr\/app\/[^"']|data:|#)/, `${file}: a picture whose address is wrong now`);
 }
 
 // Colours: what the browsers show for the same ones
@@ -51,7 +52,7 @@ assert.doesNotMatch(translate(':root { --a: light-dark(oklch(1 0 0), oklch(0 0 0
 // Boxes and menus
 assert.match(translate('.b:has(> i, .x) .c { top: 0; }', ''), / \.b\.has-\d+ \.c \{ top: 0; \}/);
 assert.equal(one('width: max(100cqw, 150cqh)'), 'width: max(100vw, 150vh)');
-assert.match(translate('@font-face { src: url(fonts/a.woff2); } a { background: url("data:image/svg+xml,x"); }', 'https://x.gr/'), /url\(https:\/\/x\.gr\/fonts\/a\.woff2\).*url\("data:/s);
+assert.match(translate('@font-face { src: url(fonts/a.woff2); } a { background: url("data:image/svg+xml,x"); } b { background: url("img/a.webp") 0 / 2px; }', 'https://x.gr/'), /url\(https:\/\/x\.gr\/fonts\/a\.woff2\).*url\("data:.*url\("https:\/\/x\.gr\/img\/a\.webp"\) 0/s);
 
 // A browser that only does not know light-dark() keeps everything else as it is
 const newer = browser((what, value = '') => !value.includes('light-dark')).translate;

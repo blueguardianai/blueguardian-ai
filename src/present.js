@@ -2,6 +2,7 @@
 // (Page Up / Page Down), a click or a swipe move it, B or . makes the screen black, Esc ends it. For a stand at an
 // exhibition it runs by itself, and as a PDF it can be handed in.
 import { t, lang } from './i18n.js';
+import { waysHtml } from './ideas.js';
 import { PROTOTYPES } from './ideas-data.js';
 import { kitTile, showKit, stopKit, kitAsks, kitMoves, SENSED } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
@@ -36,9 +37,10 @@ function tested({ all, table }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, kit, space, twin, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, space, twin, ways, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
+  first = Math.max(0, PROTOTYPES.findIndex(p => p.id === ways?.from.ways[0].models[0]));
   const steps = [['list', 'blue', 'prStep1'], ['scan', 'purple', 'prStep2'], ['flag', 'green', 'prStep3'], ['refresh', 'orange', 'prStep4']];
   // stay: how many seconds when it runs by itself. hands: it needs somebody, so it is left out there and on paper. soon: what
   // to get ready while the slide before it is on.
@@ -75,7 +77,10 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <p class="ps-lead">${app.esc(result.site)}</p>
         <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
           <figcaption>${s.name}<b>${s.litter}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
-    { stay: 17, html: `<section class="ps ps-two ps-lab"><div class="ps-model">${modelHtml(0)}</div>
+    ways && { stay: 16, html: `<section class="ps ps-ways"><div class="ps-head">${head(app.esc(ways.name), t('prWays'))}<p class="ps-lead">${t('prWaysText')}</p></div>${waysHtml(ways.from, ways.greece)}
+        <p class="ps-source">${t('wayNote')}</p></section>`,
+      soon: litter, print: litter, enter: el => el.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => { first = PROTOTYPES.findIndex(p => p.id === b.dataset.model); go(at + 1); }; }) },
+    { stay: 17, html: `<section class="ps ps-two ps-lab"><div class="ps-model">${modelHtml(first)}</div>
         <div>${head('3D Innovation Lab', t('prLab', { n: PROTOTYPES.length }))}<div class="ps-models">${PROTOTYPES.map((p, i) => `<button type="button" data-model="${i}" style="--i:${i}" aria-label="${L(p.name)}"><img src="img/lab-${p.id}.jpg" alt=""></button>`).join('')}</div>
         <p>${t('prGame')}</p></div></section>`,
       enter: printModels },
@@ -83,13 +88,17 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
   ].filter(Boolean);
 }
 
-// The Lab slide: a model is printed in front of everyone; the small pictures choose another one.
+// The pictures of the pieces lie in the background of their strips, for which paper does not wait.
+let pieces;
+const litter = () => { pieces = Object.assign(new Image(), { src: 'img/litter.webp' }); return pieces.decode().catch(() => {}); };
+// The Lab slide: a model is printed in front of everyone, at first the one against the most litter; the small pictures choose another one.
+let first = 0;
 const modelHtml = i => `${turnHtml(PROTOTYPES[i])}<p class="ps-lead"><b>${L(PROTOTYPES[i].name)}</b></p>
   <div class="ps-table"><div><p>${L(PROTOTYPES[i].does)}</p><p class="ps-scan">${t('prTable')} ${app.icon('arrow')}</p></div>${tableQr(PROTOTYPES[i])}</div>`;
 function printModels(el) {
   const box = el.querySelector('.ps-model'), small = el.querySelectorAll('[data-model]');
-  let chosen = round % PROTOTYPES.length;
-  if (chosen) box.innerHTML = modelHtml(chosen);
+  let chosen = (first + round) % PROTOTYPES.length;
+  box.innerHTML = modelHtml(chosen);
   const mark = () => small.forEach((b, i) => b.classList.toggle('on', i === chosen)), print = () => showModel(box.firstElementChild, PROTOTYPES[chosen].id);
   small.forEach((b, i) => { b.onclick = () => { chosen = i; box.innerHTML = modelHtml(i); mark(); print(); }; });
   mark();

@@ -375,9 +375,9 @@ export function shore(look) {
       });
       return best;
     },
-    // One piece of each of these kinds as a small picture, for a list: { kind: PNG }.
-    icons(list, size = 96) {
-      const kept = [canvas.width, canvas.height], three = ways({ turn: -1.15, tilt: .6 }), high = [0, 0, 60], out = {}; // so high that nothing throws a shadow on it
+    // One piece of each of these kinds as a small picture, for a list: { kind: PNG }. look: in its first colour, or in another one and turned.
+    icons(list, size = 96, look = 0) {
+      const kept = [canvas.width, canvas.height], three = ways({ turn: -1.15 + look * 1.3, tilt: .6 }), high = [0, 0, 60], out = {}; // so high that nothing throws a shadow on it
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.clear(gl.DEPTH_BUFFER_BIT); // no shadows
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -389,7 +389,7 @@ export function shore(look) {
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.bindVertexArray(kinds[k].all);
         for (let i = 3; i < 6; i++) gl.disableVertexAttribArray(i);
-        gl.vertexAttrib4f(4, ...color(colors(kind)[0]), k);
+        gl.vertexAttrib4f(4, ...color(colors(kind)[look % colors(kind).length]), k);
         gl.vertexAttrib4f(5, 1, 1, 1, -1);
         thing({ time, since: 9, only: -1, cam: lens(three, eye, FOV, FOV, away - round * 2, away + round * 2), sun, eye, put: Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...high, 1]) });
         gl.drawArrays(gl.TRIANGLES, 0, kinds[k].corners);

@@ -287,7 +287,7 @@ const small = {}; // the little pictures of the kinds, once they are drawn
 
 // Each visit of the beach also has { notes, photos: [{ url, name, color }] }, or { url, busy } while the AI has no answer yet: what to say meanwhile.
 // wire(box): lets photos open. source: who counted. up: begin at the satellite.
-export function showTwin(box, beach, { wire, source, up }) {
+export function showTwin(box, beach, { wire, source, up, ways }) {
   const key = JSON.stringify([beach.name, beach.lat, beach.lon, beach.visits.map(o => [o.date, o.stage, o.litter, o.items, ...SENSED.map(k => o[k])])]);
   let now = page?.now, chosen = page?.chosen; // chosen: the kind that stands out, as long as a visit has it
   const facts = i => {
@@ -298,7 +298,7 @@ export function showTwin(box, beach, { wire, source, up }) {
     side.innerHTML = `
       ${o.litter ? `<section class="card"><h2>${t('twinFound')}</h2>${items.length ? `<ul class="twin-kinds">${items.map(([k, n]) => `<li><button type="button" data-kind="${k}" aria-pressed="false" style="--v:${(n / items[0][1]).toFixed(3)}">
         ${small[k] ? `<img src="${small[k]}" alt="">` : `<i class="dot" style="--c:${colors(k)[0]}"></i>`}<span>${kindName(k)}</span><b>${show(n)}</b></button></li>`).join('')}</ul>
-        <p class="hint twin-press">${t('twinPress')}</p>` : `<p class="hint">${t('twinNoKinds')}</p>`}${now.per > 1 ? `<p class="hint">${t('twinPer', { n: show(now.per) })}</p>` : ''}</section>` : ''}
+        <p class="hint twin-press">${t('twinPress')}</p>${ways ? `<button type="button" class="btn twin-ways">${t('twinWays')}${icon('arrow')}</button>` : ''}` : `<p class="hint">${t('twinNoKinds')}</p>`}${now.per > 1 ? `<p class="hint">${t('twinPer', { n: show(now.per) })}</p>` : ''}</section>` : ''}
       ${read.length ? `<section class="card"><h2>${t('twinSea')}</h2><div class="kit-now">${read.map(k => kitTile(k, o[k], { here: k === 'temp' && here && { ...here, says: t('twinHere', { from: show(here.from), to: show(here.to) }) } })).join('')}</div>
         ${here && o.temp != null ? `<p class="hint">${t('twinSpace', { month: inMonth(o.date), years: seaYears() })}</p>` : ''}</section>` : ''}
       ${o.photos.length ? `<section class="card"><h2>${t('twinAi')}</h2><div class="twin-photos" data-photos="${esc(JSON.stringify(o.photos.map(p => p.url)))}" data-cap="${esc(beach.name)}">${o.photos.map((p, n) => `<button type="button" data-i="${n}"
@@ -307,6 +307,7 @@ export function showTwin(box, beach, { wire, source, up }) {
       ${o.notes ? `<section class="card"><h2>${t('fNotes')}</h2><p class="notes">${esc(o.notes)}</p></section>` : ''}
       <p class="hint">${t('twinWhere')}</p>${source ? `<p class="hint">${source}</p>` : ''}`;
     wire(side);
+    side.querySelector('.twin-ways')?.addEventListener('click', ways);
     const kinds = [...side.querySelectorAll('[data-kind]')], choose = kind => {
       page.chosen = chosen = kinds.some(b => b.dataset.kind === kind) ? kind : null;
       kinds.forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === chosen));

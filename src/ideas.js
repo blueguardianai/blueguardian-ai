@@ -2,11 +2,47 @@
 import { t, lang } from './i18n.js';
 import { openModel } from './model.js';
 import { line, plot } from './charts.js';
-import { CYCLE, PROTOTYPES, METERS, ROLES, EVENTS, INCOME, MODES, LEVELS, change, course } from './ideas-data.js';
+import { CYCLE, PROTOTYPES, SOURCES, METERS, ROLES, EVENTS, INCOME, MODES, LEVELS, change, course, origins, pictures } from './ideas-data.js';
 
 const L = pair => pair[lang === 'el' ? 0 : 1];
 const $ = s => document.querySelector(s);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// ---------- from the data to a solution ----------
+
+const LITTER = SOURCES.flatMap(s => s.kinds); // the rows of img/litter.webp (scripts/litter.mjs), with five looks in each
+const pct = v => (v < .01 ? '<1%' : `${Math.round(v * 100)}%`);
+const lab3d = id => { const p = PROTOTYPES.find(p => p.id === id); return `<button type="button" class="way-model" data-model="${id}"><img src="img/lab-${id}.jpg" alt=""><span><b>${L(p.name)}</b><small>${L(p.does)}</small></span></button>`; };
+
+// The ways of what was counted: each a strip of sand as long as its share, with the litter that came this way lying on it,
+// and what stops it there. greece: the same for the measured beaches, to compare with.
+export function waysHtml({ ways, n }, greece) {
+  const each = n && n <= 50 ? 1 / n : .02;
+  return `<ol class="ways-list">${ways.map((s, i) => {
+    const all = pictures(s, Math.max(1, Math.round(s.share / each))), there = greece?.ways.find(g => g.id === s.id);
+    return `<li style="--v:${(s.share / ways[0].share).toFixed(3)};--i:${i}">
+      <div class="way-from"><header${there ? ' class="two"' : ''}><b>${pct(s.share)}</b><h3>${L(s.name)}</h3>${there ? `<small>${t('wayGreece', { pct: pct(there.share) })}</small>` : ''}</header>
+        <div class="way-sand" role="img" aria-label="${s.kinds.map(([k, v]) => `${t('it_' + k)} ${pct(v)}`).join(', ')}">${all.map((k, j) => `<i style="--row:${LITTER.indexOf(k)};--look:${j % 5};--j:${j}"></i>`).join('')}</div>
+        <p>${L(s.way)}</p></div>
+      <div class="way-stop">${s.models.map(lab3d).join('') || `<a class="way-none" href="https://www.tinkercad.com/" target="_blank" rel="noopener">${icon('bulb')}<span>${t('wayNone')}</span></a>`}
+        <p><b>${t('wayToday')}</b> ${L(s.today)}</p></div></li>`;
+  }).join('')}</ol>`;
+}
+
+// The card of the Lab: app.js says which beaches there are and what was counted there. It stays when the Lab is drawn again.
+const card = Object.assign(document.createElement('section'), { className: 'card ways', id: 'ways' });
+export function showWays({ choices, key, counted, greece, pick }) {
+  const from = origins(counted), all = greece && origins(greece);
+  card.innerHTML = `<header><div><h2>${t('wayTitle')}</h2><p class="hint">${t('wayHint')}</p></div><select id="way-site" aria-label="${t('fBeach')}">${choices}</select></header>
+    ${waysHtml(from, all)}
+    <p class="hint">${t(from.n && from.n <= 50 ? 'wayEach' : 'wayEach2')} ${from.other >= .005 ? t('wayOther', { pct: pct(from.other) }) : ''} ${t('wayNote')}</p>
+    <div class="callout small" style="--c:var(--c-blue)">${icon('flag')}<span>${t('wayEu')}</span></div>
+    <p class="hint">${t('waySources')} <a href="https://www.noaa.gov/explainers/what-is-marine-debris" target="_blank" rel="noopener">NOAA</a> · <a href="https://fidra.org.uk/projects/cotton-buds/" target="_blank" rel="noopener">Fidra</a> · <a href="https://eur-lex.europa.eu/eli/dir/2019/904/oj" target="_blank" rel="noopener">${t('wayDirective')}</a></p>`;
+  const sel = card.querySelector('select');
+  sel.value = key;
+  sel.onchange = () => pick(sel.value);
+  card.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => openModel(b.dataset.model); });
+}
 
 // ---------- 3D Innovation Lab ----------
 
@@ -31,6 +67,7 @@ export function renderLab() {
         <a class="btn primary" href="https://www.tinkercad.com/" target="_blank" rel="noopener">${L(['Άνοιγμα Tinkercad', 'Open Tinkercad'])}${icon('arrow')}</a>
       </div>
     </div>
+    <i class="ways-spot"></i>
     <div class="protos">${PROTOTYPES.map(p => {
       const s = lab[p.id] ?? { done: 0, version: 1 };
       return `<article class="card proto" style="--c:var(--c-${p.c})">
@@ -55,8 +92,9 @@ export function renderLab() {
         <figure class="kid"><img src="img/lab-kid.jpg" alt=""><figcaption>${L(['Νέες ιδέες για πιο καθαρές θάλασσες!', 'New ideas for cleaner seas!'])}</figcaption></figure>
       </div>
     </div>`;
+  box.querySelector('.ways-spot').replaceWith(card);
   box.querySelectorAll('.proto details').forEach(d => d.ontoggle = () => opened[d.open ? 'add' : 'delete'](d.dataset.id));
-  box.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => openModel(b.dataset.model); });
+  box.querySelectorAll('.protos [data-model]').forEach(b => { b.onclick = () => openModel(b.dataset.model); });
   // Clicking a step marks everything up to it done; clicking the last done step undoes it.
   box.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
     const s = lab[b.dataset.proto] ??= { done: 0, version: 1 };

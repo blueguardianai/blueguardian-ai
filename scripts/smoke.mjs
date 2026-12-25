@@ -589,7 +589,7 @@ const app = [
       if (slide.matches('.ps-twin') && !slide.querySelector('.twin-view canvas')) wrong.push(i + ': no digital twin');
       if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     }
-    if (!seen.some(c => c.includes('ps-space'))) wrong.push('no view from space');
+    for (const what of ['ps-space', 'ps-ways']) if (!seen.some(c => c.includes(what))) wrong.push('no ' + what);
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
   // As a PDF: a page for every slide but the camera's, and nothing on it cut off (the photos from space are, by their frames).
@@ -653,6 +653,29 @@ const app = [
   [null, "document.querySelector('.tab[data-tab=data]').click(), document.querySelector('#check-go').click()", 500],
   ['the check before a presentation does not get to its end', until("document.querySelectorAll('#check-list .ok, #check-list .no').length >= 6 && document.querySelectorAll('#check-list .ok').length >= 4"), 0],
   // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
+  // Before it, where the litter comes from: the dashboard's finding leads to the beach's own ways, then those of all measured beaches.
+  ['the ways from the litter to a solution are not right', `(async () => {
+    const $ = s => document.querySelector(s), wrong = [], until = async (f, what) => { for (let i = 0; i < 80; i++) { if (f()) return; await new Promise(r => setTimeout(r, 100)); } wrong.push(what); };
+    const strips = () => [...document.querySelectorAll('#ways .way-sand')], share = s => parseInt(s.previousElementSibling.querySelector('b').textContent), wide = s => s.getBoundingClientRect().width;
+    $('.tab[data-tab=dashboard]').click();
+    await until(() => $('#insights [data-go=ideas]'), 'no finding about it');
+    $('#insights [data-go=ideas]')?.click();
+    await until(() => $('#ideas.active #way-site')?.value.startsWith('own:') && $('#ways').getBoundingClientRect().top < 90, 'the finding does not lead to it');
+    if (!strips()[0].previousElementSibling.querySelector('small')) wrong.push('nothing to compare with');
+    $('#way-site').value = 'all';
+    $('#way-site').dispatchEvent(new Event('change'));
+    await until(() => strips().length === 5, 'not all ways');
+    const [a, b] = strips(), pictures = new Image();
+    if (Math.abs(wide(b) / wide(a) - share(b) / share(a)) > .04) wrong.push('the strips are not as long as their shares');
+    if (Math.abs(a.children.length * 2 - share(a)) > 1) wrong.push(a.children.length + ' pictures for ' + share(a) + '%');
+    pictures.src = getComputedStyle(a.firstElementChild, '::before').backgroundImage.slice(5, -2);
+    await pictures.decode().catch(() => {});
+    if (pictures.naturalWidth !== 480) wrong.push('no pictures');
+    $('#ways [data-model=drain-filter]').click();
+    await until(() => $('#model[open]')?.dataset.link === '#model-drain-filter', 'a solution does not open');
+    $('#model [data-close]').click();
+    return wrong.join(', ') || true;
+  })()`, 500],
   [null, "document.querySelector('[data-tab=ideas]').click(), document.querySelector('[data-sub=lab]').click()", 300],
   [null, "document.querySelector('#lab-view [data-model=turtle-guard]').click()", 0],
   ['the 3D model does not appear', until("document.querySelector('#model[open] .turn.ready canvas') && document.querySelector('#model output').textContent"), 0],

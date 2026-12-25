@@ -62,6 +62,41 @@ export const PROTOTYPES = [
     test: ['Δοκιμή: βιδώστε τη σε ένα κουτί με άμμο και μετρήστε με δυναμόμετρο πόση δύναμη χρειάζεται για να βγει.', 'Test: screw it into a box of sand and measure with a spring scale how much force it takes to pull out.'] },
 ];
 
+// Where the litter comes from: every kind the app counts (ITEM_KEYS in app.js) with its usual way to the sea, the designs of
+// the Lab that stop it there, and what everybody can do today. from: its name inside a sentence. `other` has no known origin, so it is in none of them.
+export const SOURCES = [
+  { id: 'smoke', kinds: ['butts', 'packs', 'lighters'], models: ['drain-filter'], name: ['Κάπνισμα', 'Smoking'], from: ['από το κάπνισμα', 'from smoking'],
+    way: ['Τα αποτσίγαρα πέφτουν στην άμμο ή στον δρόμο, και η βροχή τα κατεβάζει στη θάλασσα από τα φρεάτια.', 'Butts are dropped on the sand or in the street, and the rain washes them into the sea through the storm drains.'],
+    today: ['Τασάκια στην είσοδο της παραλίας.', 'Ashtrays at the entrance to the beach.'] },
+  { id: 'food', kinds: ['caps', 'straws', 'wrappers', 'bottles', 'bags', 'cups', 'sticks', 'glass', 'paper', 'cans'], models: ['river-gate', 'recycling-bin'], name: ['Φαγητό, ποτό, ψώνια', 'Food, drink, shopping'], from: ['από φαγητό, ποτό και ψώνια', 'from food, drink and shopping'],
+    way: ['Ό,τι μένει πίσω στην παραλία ή στον δρόμο, το παίρνουν ο αέρας και η βροχή.', 'What is left behind on the beach or in the street is taken by the wind and the rain.'],
+    today: ['Παγούρι αντί για πλαστικό μπουκάλι.', 'A refillable bottle instead of a plastic one.'] },
+  { id: 'broken', kinds: ['pieces', 'foam', 'sheets'], models: ['sand-sieve'], name: ['Σπασμένα πλαστικά', 'Broken plastics'], from: ['από πλαστικά που έσπασαν', 'from plastics that broke up'],
+    way: ['Ο ήλιος και τα κύματα έσπασαν μεγαλύτερα πλαστικά και φελιζόλ. Από πού ήρθαν, δεν φαίνεται πια.', 'The sun and the waves broke up bigger plastics and polystyrene. Where they came from can no longer be seen.'],
+    today: ['Μαζεύουμε τα μεγάλα κομμάτια πριν σπάσουν.', 'Pick up the big pieces before they break.'] },
+  { id: 'fishing', kinds: ['string'], models: ['waste-collector'], name: ['Ψάρεμα και σκάφη', 'Fishing and boats'], from: ['από ψάρεμα και σκάφη', 'from fishing and boats'],
+    way: ['Σχοινιά και δίχτυα κόβονται ή πέφτουν στο νερό από βάρκες, λιμάνια και ιχθυοκαλλιέργειες.', 'Ropes and nets are cut loose or lost in the water from boats, harbours and fish farms.'],
+    today: ['Ένας κάδος στο λιμάνι για παλιά σχοινιά και δίχτυα.', 'A bin at the harbour for old ropes and nets.'] },
+  { id: 'toilet', kinds: ['buds'], models: [], name: ['Τουαλέτα', 'The toilet'], from: ['από την τουαλέτα', 'from the toilet'],
+    way: ['Όσες μπατονέτες πέφτουν στη λεκάνη μπορεί να φτάσουν ως τη θάλασσα: είναι τόσο λεπτές, που περνούν από τις σχάρες του βιολογικού καθαρισμού.', 'Cotton buds that are flushed away can get as far as the sea: they are so thin that they slip through the screens of the sewage works.'],
+    today: ['Οι μπατονέτες στον κάδο, ποτέ στη λεκάνη.', 'Cotton buds go in the bin, never down the toilet.'] },
+];
+// How much of what was counted came which way, the most first. beaches: what was counted at each, { kind: number }. Of
+// several, each one counts the same, or the dirtiest would speak for all. n: how many pieces, if it is one beach.
+export function origins(beaches) {
+  const counted = beaches.map(b => [b, sum(b)]).filter(([, n]) => n > 0), part = k => counted.reduce((a, [b, n]) => a + (b[k] ?? 0) / n, 0) / counted.length;
+  const ways = SOURCES.map(s => ({ ...s, kinds: s.kinds.map(k => [k, part(k)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]) }))
+    .map(s => ({ ...s, share: s.kinds.reduce((a, [, v]) => a + v, 0) })).filter(s => s.share > 0).sort((a, b) => b.share - a.share);
+  return { ways, other: Math.max(0, 1 - ways.reduce((a, s) => a + s.share, 0)), beaches: counted.length, n: counted.length === 1 ? counted[0][1] : null };
+}
+// n pictures for a way: its kinds, each as often as its part in it (the largest remainders get what is left).
+export function pictures({ kinds, share }, n) {
+  const want = kinds.map(([k, v]) => [k, v / share * n]), out = want.map(([k, v]) => [k, Math.floor(v + 1e-9)]);
+  const left = want.map(([, v], i) => [v - out[i][1], i]).sort((a, b) => b[0] - a[0]);
+  for (let i = 0, missing = n - out.reduce((a, [, v]) => a + v, 0); i < missing; i++) out[left[i][1]][1]++;
+  return out.flatMap(([k, v]) => Array(v).fill(k));
+}
+
 export const METERS = [
   ['ocean', ['Υγεία Θάλασσας', 'Ocean Health'], 'blue'],
   ['bio', ['Βιοποικιλότητα', 'Biodiversity'], 'green'],

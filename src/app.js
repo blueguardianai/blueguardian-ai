@@ -2,7 +2,8 @@ import { Scorer, predict, softmax, dot } from './ai/predict.js';
 import { snapshot, mergeVisits, unsaved, recover } from './store.js';
 import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate, inMonth } from './i18n.js';
-import { renderLab, renderGame } from './ideas.js';
+import { renderLab, renderGame, showWays } from './ideas.js';
+import { origins } from './ideas-data.js';
 import { openModel, apple } from './model.js';
 import { qrSvg } from './qr.js';
 import { taken } from './exif.js';
@@ -957,6 +958,9 @@ function insights(only) {
       text: t(last.litter > EU_LIMIT ? 'insRefOver' : 'insRef', { site: esc(site), n: show2(last.litter), x: timesLimit(last.litter), limit: EU_LIMIT, k: cmp.dirtier, of: cmp.of })
         + (cmp.near ? ' ' + t('insNear', { name: esc(cmp.near.b.name), m: cmp.near.b.latest.litter, km: Math.round(cmp.near.km) }) : ''),
     });
+    // Which way most of it came, once enough was counted by kind. What stops it there is in the Lab.
+    const from = !i && origins([counted(v)]), top = from.n >= 20 && from.ways[0];
+    if (top) out.push({ go: 'ideas', site, text: t('insWay', { site: esc(site), from: top.from[lang === 'el' ? 0 : 1], pct: Math.round(top.share * 100) }) });
   }
   if (only) return out;
   const todo = allPhotos().filter(p => !p.label && p.emb).length;
@@ -987,8 +991,8 @@ function renderDashboard() {
   $('#insights').hidden = !found.length;
   $('#insights').innerHTML = `<h2>${t('insights')}</h2><ul>${found.map(f => `
     <li class="${f.tone ?? ''}"><i class="dot"></i><span>${f.text}</span>
-      ${f.go ? `<button data-go="${f.go}" data-site="${esc(f.site ?? '')}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
-  document.querySelectorAll('#insights button').forEach(b => b.onclick = () => (b.dataset.site ? openCompare(b.dataset.site) : show(b.dataset.go)));
+      ${f.go ? `<button data-go="${f.go}" data-site="${esc(f.site ?? '')}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community', ideas: 'Ideas' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
+  document.querySelectorAll('#insights button').forEach(b => b.onclick = () => (b.dataset.go === 'ideas' ? openWays(`own:${b.dataset.site}`) : b.dataset.site ? openCompare(b.dataset.site) : show(b.dataset.go)));
 
   map ??= newMap('map', true, null); // its first view comes from fitTo below
   map.pins.clearLayers();
@@ -1488,7 +1492,30 @@ function renderIdeas() {
   $('#lab-view').hidden = sub !== 'lab';
   $('#game-view').hidden = sub !== 'game';
   $('#quiz-view').hidden = sub !== 'quiz';
-  ({ lab: renderLab, game: renderGame, quiz: renderQuiz })[sub]();
+  ({ lab: () => { renderLab(); renderWays(); }, game: renderGame, quiz: renderQuiz })[sub]();
+}
+
+// Where the litter of a beach comes from, and what stops it there: the first card under the Lab's title. The beaches have the
+// same keys as in the twin; "all" are the measured ones of the map together.
+const counted = visits => { const all = {}; for (const o of visits) for (const [k, n] of Object.entries(o.items ?? {})) all[k] = (all[k] ?? 0) + n; return all; };
+const ownCounts = () => [...sites().keys()].map(site => ({ site, demo: visitsAt(site).every(o => o.demo), items: counted(visitsAt(site)) })).filter(b => Object.keys(b.items).length);
+const mapCounts = beaches => beaches.map(b => ({ site: b.site, name: b.name, items: counted(b.visits) })).filter(b => Object.keys(b.items).length);
+let toWays = false; // somebody came for this card: the page opens at it
+const openWays = key => { sessionStorage.ways = key; toWays = true; setSub('lab'); show('ideas'); };
+async function renderWays() {
+  await refReady;
+  const own = ownCounts(), map = mapCounts(onMap());
+  const from = new Map([...own.map(b => [`own:${b.site}`, b]), ...(hasDemo() ? [] : [['demo', { items: counted(DEMO) }]]), ...map.map(b => [`map:${b.site}`, b])]);
+  const mine = own.filter(b => !b.demo), first = mine.find(b => b.site === sessionStorage.site) ?? mine[0], all = mapCounts(refBeaches).map(b => b.items);
+  const key = [sessionStorage.ways, first && `own:${first.site}`].find(k => k === 'all' || from.has(k)) ?? (all.length ? 'all' : from.keys().next().value);
+  showWays({
+    key, counted: key === 'all' ? all : [from.get(key).items], greece: key !== 'all' && all.length ? all : null,
+    choices: options([[t('twinYours'), [...own.map(b => [`own:${b.site}`, b.site]), ...(from.has('demo') ? [['demo', `${DEMO_SITE} (${t('example')})`]] : [])]],
+      [t('twinMap'), [...(all.length ? [['all', t('wayAll', { n: all.length })]] : []), ...map.map(b => [`map:${b.site}`, b.name]).sort((a, b) => a[1].localeCompare(b[1], LOCALE))]]]),
+    pick: async k => { sessionStorage.ways = k; await renderWays(); $('#way-site').focus({ preventScroll: true }); },
+  });
+  if (toWays) $('#ways').scrollIntoView({ block: 'start' });
+  toWays = false;
 }
 
 // ---------- before / after ----------
@@ -1619,6 +1646,7 @@ function twinOf(key) {
   return { name: key === 'demo' ? DEMO_SITE : key.slice(4), lat, lon, limit: EU_LIMIT, visits: visits.map(o => ({ ...o, photos: o.photos.map(p => says(ai.url(p), classify(p)?.final, errors.has(p) ? '' : busyText())) })) };
 }
 
+const options = groups => groups.map(([label, list]) => list.length ? `<optgroup label="${label}">${list.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</optgroup>` : '').join('');
 let goUp = false; // the link app/#space begins at the satellite
 async function renderTwin() {
   const sel = $('#twin-site'), own = [...sites().keys()].map(site => [`own:${site}`, site]), example = hasDemo() ? [] : [['demo', `${DEMO_SITE} (${t('example')})`]];
@@ -1627,13 +1655,13 @@ async function renderTwin() {
   await loadSpace().catch(() => {}); // no photos from space then
   let key = keys.includes(wanted) ? wanted : keys[0];
   if (goUp && !photoAt(twinOf(key))) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // the satellite's photos are of the coasts around the school, and of the map's beaches
-  sel.innerHTML = [[t('twinYours'), [...own, ...example]], [t('twinMap'), map]].map(([label, list]) => list.length ? `<optgroup label="${label}">${list.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</optgroup>` : '').join('');
+  sel.innerHTML = options([[t('twinYours'), [...own, ...example]], [t('twinMap'), map]]);
   sel.value = key;
   sel.onchange = () => { if (sel.value.startsWith('own:')) chooseSite(sel.value.slice(4)); else sessionStorage.twin = sel.value; renderTwin(); };
   if (key === 'demo') demoRead ??= await json('./demo/read.json').catch(() => ({}));
   const { showTwin } = await import('./twin.js');
   if (current !== 'twin' || sel.value !== key) return; // somebody has gone on
-  showTwin($('#twin-box'), twinOf(key), { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), up: goUp || undefined });
+  showTwin($('#twin-box'), twinOf(key), { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), up: goUp || undefined, ways: origins([counted(twinOf(key).visits)]).ways.length && (() => openWays(key)) });
   goUp = false;
 }
 
@@ -1657,13 +1685,15 @@ async function slideData() {
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
   await Promise.all([refReady, loadSpace().catch(() => {})]);
   const coast = photoAt(twin), space = coast && await shows(coast) ? coast : null;
+  // Where the litter comes from: on the school's own beach once enough was counted there by kind, else on the measured ones.
+  const all = origins(mapCounts(refBeaches).map(b => b.items)), here = ownCounts().filter(b => !b.demo).map(b => ({ name: b.site, from: origins([b.items]) })).find(b => b.from.n >= 20 && b.from.ways.length > 1);
   return {
     greece: await greece, limit: EU_LIMIT, measured: MEASURED, link: 'blueguardianai.gr', qr: qrSvg('https://blueguardianai.gr/app/'), school: localStorage.school || t('prSchool'),
     refs: refBeaches.map(b => ({ lat: b.lat, lon: b.lon, litter: b.latest.litter })),
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, space, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };
@@ -2334,6 +2364,7 @@ if (link) {
   render();
   openObs(null, { site: String(link.site ?? '').slice(0, 80), ...(ok && { lat, lon }) });
 } else if (['lab', 'game', 'quiz'].includes(hash)) { setSub(hash); show('ideas'); } // links from the website
+else if (hash === 'ways') { toWays = true; show('ideas'); }
 else if (hash.startsWith('model-')) { show('ideas'); openModel(hash.slice(6)); } // a 3D Lab model
 else if (Object.hasOwn(pages, hash)) show(hash); // e.g. app/#community from the website
 else if (hash === 'space') { goUp = true; show('twin'); }
@@ -2355,7 +2386,7 @@ else if (!stored) {
   renderIntro(welcome);
   // What a link asked for comes first. The presentation, the camera or a model: the welcome waits until it is closed (with both
   // open, one Esc would close the two of them). A page: until they go to another one, and if they have used the app by then it stays away.
-  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz'].includes(hash) ? 'ideas' : hash === 'space' ? 'twin' : hash;
+  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz', 'ways'].includes(hash) ? 'ideas' : hash === 'space' ? 'twin' : hash;
   const open = () => document.querySelector('dialog[open]') || db.observations.length || welcome.showModal();
   if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true });
   else if (Object.hasOwn(pages, on) && on !== 'dashboard') waiting = { on, then: open };
