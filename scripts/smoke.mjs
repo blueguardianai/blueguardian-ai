@@ -390,7 +390,7 @@ async function checkOffline() {
 
 await check('/', 1440, [
   ['the coast from space is not right', `(async () => {
-    const space = document.querySelector('.space-photos'), photos = [...space.querySelectorAll('img')], x = () => +getComputedStyle(space).getPropertyValue('--x');
+    const space = document.querySelector('.space-photos'), photos = [...space.querySelectorAll('img')], x = () => +getComputedStyle(space).getPropertyValue('--split');
     space.scrollIntoView({ block: 'center', behavior: 'instant' });
     await Promise.all(photos.map(p => p.decode()));
     const r = space.getBoundingClientRect(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -401,6 +401,13 @@ await check('/', 1440, [
     range.dispatchEvent(new Event('input'));
     await wait(500);
     return Math.abs(pressed - .25) < .01 && Math.abs(x() - .8) < .01 || 'the line is at ' + pressed + ', then at ' + x();
+  })()`, 0],
+  ['the circles of the share button lie on each other', `(async () => {
+    const plus = document.querySelector('#share-toggle');
+    plus.click();
+    await new Promise(r => setTimeout(r, 1000));
+    const at = [plus, ...document.querySelectorAll('#share-opts > :not([hidden])')].map(b => b.getBoundingClientRect());
+    return at.every((a, i) => at.slice(i + 1).every(b => Math.hypot(a.x - b.x, a.y - b.y) > 50)) || at.map(r => Math.round(r.x) + ' ' + Math.round(r.y)).join(', ');
   })()`, 0],
 ]);
 await check('/', 390, []);
@@ -631,7 +638,7 @@ const app = [
   // From the beach up to the satellite, where the line between the two photos moves, on to another beach, and down again.
   ['the view from space is not right', `(async () => {
     const $ = s => document.querySelector('#twin ' + s), wrong = [], until = async (f, what) => { for (let i = 0; i < 80; i++) { if (f()) return; await new Promise(r => setTimeout(r, 100)); } wrong.push(what); };
-    const photos = () => [...document.querySelectorAll('#twin .space img')], x = () => +getComputedStyle($('.space')).getPropertyValue('--x');
+    const photos = () => [...document.querySelectorAll('#twin .space img')], x = () => +getComputedStyle($('.space')).getPropertyValue('--split');
     $('.twin-up').click();
     await until(() => $('.twin-view.up'), 'it does not go up');
     if (photos().length !== 2 || photos().some(p => p.naturalWidth < 700) || photos()[0].src === photos()[1].src) wrong.push('photos: ' + photos().map(p => p.src + ' ' + p.naturalWidth));
@@ -719,6 +726,10 @@ const app = [
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
   // The game and the quiz: a reload in the middle, then on to the end.
   [null, "document.querySelector('.tab[data-tab=ideas]').click(), document.querySelector('[data-sub=game]').click(), document.querySelector('.game-start').click()", 300],
+  ['the marker of a switch is not on its button', `(() => {
+    const s = document.querySelector('#ideas-seg'), on = s.querySelector('[data-sub=game].active'), at = getComputedStyle(s, '::before').translate;
+    return parseFloat(at) === on.offsetLeft || at + ', not ' + on.offsetLeft;
+  })()`, 0],
   ['the next round of the game is not in view', `(() => {
     document.querySelector('.choice:enabled').click();
     document.querySelector('#game-next').click();

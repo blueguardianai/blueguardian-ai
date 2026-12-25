@@ -34,7 +34,7 @@ export function spaceView(photo, place) {
       <span class="space-spot" ${i ? '' : 'aria-hidden="true"'}><b>${esc(place.name)}</b></span></div><figcaption>${i ? now : then}</figcaption></figure>`).reverse().join('')}
     <span class="space-line" aria-hidden="true"><svg class="i"><use href="#i-compare"/></svg></span><span class="space-km" aria-hidden="true">1 ${t('km')}</span>
     <input type="range" min="0" max="100" value="62" aria-label="${t('spaceLine', { then, now })}">`;
-  const range = el.lastElementChild, to = v => { el.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); el.style.setProperty('--x', v); range.value = v * 100; };
+  const range = el.lastElementChild, to = v => { el.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); el.style.setProperty('--split', v); range.value = v * 100; };
   const at = e => { const r = el.getBoundingClientRect(); to(within((e.clientX - r.left) / r.width)); };
   let from = null; // where the finger or the mouse was pressed
   range.oninput = () => to(range.value / 100);
@@ -55,7 +55,7 @@ export function spaceView(photo, place) {
   return el;
 }
 // Once by itself, so that everybody sees what it does: all of 2017, then the line goes across, and comes back to its place.
-export const sweep = (el, ms = 6000) => (calm.matches ? null : el.animate([{ '--x': 1 }, { '--x': 1, offset: .22, easing: 'ease-in-out' }, { '--x': 0, offset: .64 }, { '--x': 0, offset: .74, easing: 'ease-in-out' }, { '--x': .62 }], ms));
+export const sweep = (el, ms = 6000) => (calm.matches ? null : el.animate([{ '--split': 1 }, { '--split': 1, offset: .22, easing: 'ease-in-out' }, { '--split': 0, offset: .64 }, { '--split': 0, offset: .74, easing: 'ease-in-out' }, { '--split': .62 }], ms));
 
 // What to know about them, for next to the picture.
 export const spaceText = photo => `

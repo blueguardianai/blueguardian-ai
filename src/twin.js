@@ -246,7 +246,7 @@ export function twinIn(box, beach, options = {}) {
     photos();
     mine.up = true;
     if (options.up === 'down') { // all of the newer photo, for a moment, and down
-      space.style.setProperty('--x', 0);
+      space.style.setProperty('--split', 0);
       scene.classList.add('flying');
       loaded().then(() => { if (on === mine) timer = setTimeout(start, 1000); });
     } else scene.classList.add('up');
