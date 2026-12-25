@@ -24,9 +24,11 @@ async function openTab(label, width) {
   return { ...tab, js, expect };
 }
 
-// Waits up to 30 seconds for something to become true.
+// A real key, as the keyboard sends it: it goes to whatever has the focus.
+const press = async (tab, key, code) => { for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); await sleep(500); };
 // A click on this link does what links do: nothing on its way up cancels it.
 const works = link => `(() => { let off; addEventListener('click', e => { off = e.defaultPrevented; e.preventDefault(); }, { once: true }); document.querySelector('${link}').click(); return off === false; })()`;
+// Waits up to 30 seconds for something to become true.
 const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { if (${condition}) return done(true); await new Promise(r => setTimeout(r, 200)); } done(false); })`;
 
 async function check(page, width, steps) {
@@ -91,7 +93,6 @@ async function checkWidths() {
 async function checkSaving() {
   const app = ORIGIN + '/app/', one = await openTab('saving, tab 1', 1280), two = await openTab('saving, tab 2', 1280);
   const type = (tab, name, value) => tab.js(`(f => { f.value = ${JSON.stringify(value)}; f.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('#obs-form').elements[${JSON.stringify(name)}])`);
-  const press = async (tab, key, code) => { for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); await sleep(500); };
   const saved = `new Promise(ok => { const q = indexedDB.open('blueguardian', 1); q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get('db'); r.onsuccess = () => { q.result.close(); ok(r.result.observations.map(o => o.site)); }; }; })`;
   const submit = "document.querySelector('#obs-form [type=submit]').click()";
   for (const tab of [one, two]) { await tab.send('Page.navigate', { url: app }); await sleep(2500); }
@@ -193,6 +194,21 @@ const charts = (box, n) => `(() => {
   }
   return wrong.join(', ') || true;
 })()`;
+// A pretend board of the Smart Monitoring Kit on the USB port: at the first speed it gives only noise, at the second its
+// lines, in pieces.
+const board = `const wait = async (what, s) => { for (let i = 0; i < s * 10; i++) { if (what()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+    let speed, timer, stream, n = 0;
+    const port = {
+      getInfo: () => ({}),
+      open: async o => { speed = o.baudRate; port.isOpen = true; },
+      close: async () => { port.isOpen = false; },
+      get readable() {
+        return stream ??= new ReadableStream({
+          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed === 115200 ? ['temp:18', '.4 ph:8.0', '5\\r\\n'][n++ % 3] : '\\u0001x~\\n')), 40); },
+          cancel() { clearInterval(timer); stream = null; },
+        });
+      },
+    };`;
 const app = [
   [null, "(() => { const read = api.embed; window.first = !!document.querySelector('#welcome-demo'); window.reads = 0; api.embed = x => { reads++; return read(x); }; document.querySelector('#welcome-demo')?.click(); })()", 4000],
   // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
@@ -248,7 +264,7 @@ const app = [
       if (at()[0] !== i || !slide.querySelector('h1, h2')?.textContent.trim()) wrong.push(i + ': no title');
       if (slide.scrollWidth > slide.clientWidth + 1 || (innerWidth > 1000 && slide.scrollHeight > slide.clientHeight + 1)) wrong.push(i + ': does not fit');
       if (slide.matches('.ps-see') && !slide.querySelector('.see-bar')) wrong.push(i + ': the AI does not read the photo');
-      if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     }
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
@@ -265,8 +281,30 @@ const app = [
     const pages = Buffer.from(result.data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g).length;
     if (pages !== slides - 1) failures.push(`the PDF of the ${slides} slides has ${pages} pages`);
   }, 0],
-  [null, "document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' })), document.querySelector('#present-auto').click()", 0],
+  [null, "document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })), document.querySelector('#present-auto').click()", 0],
   ['the slides do not change by themselves', until("document.querySelector('#present-at').textContent.startsWith('2 ')"), 0],
+  // Its slide about the kit: the button connects the board, then the keys still move the slides, and the next slide lets go of
+  // its port. Back on it, the board connects by itself: it was allowed before.
+  ['the kit is not live on its slide', `(async () => {
+    ${board}
+    const slide = () => document.querySelector('#present .ps-kit'), go = key => document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const live = async () => await wait(() => slide().querySelectorAll('.tile .i').length === 2, 20) && [...slide().querySelectorAll('.tile b')].map(b => parseFloat(b.innerText.replace(',', '.'))).join(' ') === '18.4 8.05';
+    port.getInfo = () => ({ usbVendorId: 0x0d28 });
+    Object.assign(window, { kit: { port, slide, live, wait } });
+    navigator.serial.requestPort = async () => port;
+    document.querySelector('#present-auto').click();
+    go('Home');
+    for (let i = 0; i < 12 && !slide(); i++) go('ArrowRight');
+    slide().querySelector('[data-way=usb]').focus();
+    document.activeElement.click();
+    return await live() || slide().innerText;
+  })()`, 0],
+  [null, tab => press(tab, 'ArrowRight', 39), 0],
+  ['the keys do not move the slides any more once the kit is connected', "!kit.slide()", 0],
+  ['the next slide does not let go of the kit', "kit.wait(() => !kit.port.isOpen, 5)", 0],
+  [null, tab => tab.js("navigator.serial.getPorts = async () => [kit.port]").then(() => press(tab, 'ArrowLeft', 37)), 0],
+  ['a kit that was allowed before does not connect by itself', "kit.live()", 0],
+  [null, "(delete navigator.serial.getPorts, delete navigator.serial.requestPort)", 0],
   [null, "document.querySelector('#present-close').click()", 600],
   ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],
   // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
@@ -305,22 +343,10 @@ const app = [
   })()`, 0],
   ['the picture to share cannot be saved', works('#card a[download]'), 0],
   [null, "document.querySelector('#card [data-close]').click()", 500],
-  // The Smart Monitoring Kit, with a pretend board on the USB port: at the first speed it gives only noise, at the second
-  // its lines, in pieces. The numbers must reach the visit, and closing the window must let go of the port.
+  // The Smart Monitoring Kit: the numbers of the board must reach the visit, and closing the window must let go of its port.
   ['the readings of the kit do not reach the visit', `(async () => {
-    const wait = async (what, s) => { for (let i = 0; i < s * 10; i++) { if (what()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
-    let speed, timer, stream, n = 0, open = false;
-    navigator.serial.requestPort = async () => ({
-      getInfo: () => ({}),
-      open: async o => { speed = o.baudRate; open = true; },
-      close: async () => { open = false; },
-      get readable() {
-        return stream ??= new ReadableStream({
-          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed === 115200 ? ['temp:18', '.4 ph:8.0', '5\\r\\n'][n++ % 3] : '\\u0001x~\\n')), 40); },
-          cancel() { clearInterval(timer); stream = null; },
-        });
-      },
-    });
+    ${board}
+    navigator.serial.requestPort = async () => port;
     const form = document.querySelector('#obs-form'), kit = document.querySelector('#kit'), use = () => kit.querySelector('[data-use]');
     document.querySelector('#new-obs').click();
     document.querySelector('#obs-kit').click();
@@ -329,7 +355,7 @@ const app = [
     kit.querySelector('summary').click();
     if (!kit.querySelector('details').open) return 'the program for the board does not open';
     use().click();
-    if (!await wait(() => !open, 5)) return 'the port stayed open';
+    if (!await wait(() => !port.isOpen, 5)) return 'the port stayed open';
     const got = form.temp.value + ' ' + form.ph.value;
     document.querySelector('#obs-cancel').click();
     document.querySelector('#ask-ok').click();

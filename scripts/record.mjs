@@ -209,7 +209,7 @@ async function film(chrome, lang) {
   const caption = key => js(`stage.caption(...${JSON.stringify(key ? say(key) : ['', ''])})`);
   const tab = name => click(`.tab[data-tab=${name}]`, 650);
   const place = async (map, ms, lat, lon) => click('#' + map, ms, ...await app(`(() => { const m = app.maps['${map}'], p = m.latLngToContainerPoint([${lat}, ${lon}]), s = m.getSize(); return [p.x / s.x, p.y / s.y]; })()`));
-  const slides = n => app(`(() => { for (let i = 0; i < ${n}; i++) $('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight' })); })()`);
+  const slides = n => app(`(() => { for (let i = 0; i < ${n}; i++) $('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); })()`);
 
   // Before the film: the example beach, read by the AI, without the first steps.
   await send('Page.navigate', { url: `${chrome.origin}/stage.html` });
@@ -354,7 +354,7 @@ async function film(chrome, lang) {
       await click('#present-open', 600);
       js('stage.hide()');
       await wait(1500);
-      for (const [n, ms] of [[1, 2700], [4, 4000], [1, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
+      for (const [n, ms] of [[1, 2700], [4, 4000], [2, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
     },
     async end() {
       caption();

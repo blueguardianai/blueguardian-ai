@@ -3,6 +3,7 @@
 // exhibition it runs by itself, and as a PDF it can be handed in.
 import { t, lang } from './i18n.js';
 import { PROTOTYPES } from './ideas-data.js';
+import { kitTile, showKit, stopKit, kitAsks } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
 import { showModel, turnHtml } from './model.js';
 import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
@@ -34,7 +35,7 @@ function tested({ all, table }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   const steps = [['list', 'blue', 'prStep1'], ['scan', 'purple', 'prStep2'], ['flag', 'green', 'prStep3'], ['refresh', 'orange', 'prStep4']];
@@ -58,6 +59,10 @@ function build({ greece, refs, own, limit, photos, result, score, measured, scho
         <p>${count(share(measured.all.litter, measured.all.photos), '', '%')}<span>${t('prLitter')}</span></p>
         ${score ? `<p>${count(share(score.after, score.n), '', '%')}<span>${t('prOwn', { n: score.n })}</span></p>` : ''}</div>
         <p class="ps-lead">${t('prPeople')}</p></div></section>` },
+    { stay: 13, html: `<section class="ps ps-two ps-kit"><div>${head('Smart Monitoring Kit', t('prKitTitle'))}<p class="ps-lead">${t('prKitText')}</p><p>${t('prKitWhy')}</p>
+        <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
+        <div><div class="kit-now">${['temp', 'ph'].filter(k => kit[k] != null).map(k => kitTile(k, kit[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
+      enter: el => { showKit(el); el.querySelector('[data-way]')?.setAttribute('data-main', ''); return stopKit; } }, // Enter connects
     { stay: 13, html: `<section class="ps ps-result ${result.pct < 0 ? 'good' : 'bad'}">${head(result.demo ? t('prExample') : t('prResult'), `${count(Math.abs(result.pct), result.pct < 0 ? '−' : '+', '%')} ${t('prLess')}`)}
         <p class="ps-lead">${app.esc(result.site)}</p>
         <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
@@ -165,13 +170,22 @@ async function print16x9() {
   document.title = title;
 }
 
+// First full screen, then the dialog: the last one to come is on top. Chrome can hand us the Esc key, so it closes only the camera.
+async function fill() {
+  try {
+    await Promise.race([document.documentElement.requestFullscreen?.(), new Promise(r => setTimeout(r, 1500))]); // or never: some screens do not answer
+    await navigator.keyboard?.lock?.(['Escape']);
+  } catch {} // not on an iPhone, or not asked by a press: it fills the window instead
+}
+let filled = false; // was it on the full screen? After a question of the browser, or its print window, the next press brings it back
+const refill = () => { if (filled && dlg.open && !document.fullscreenElement && !making && !asked()) fill(); };
+const asked = () => kitAsks() || document.querySelector('#live[open].waiting'); // may we use the camera, or which board?
+
 // data: see present() in app.js; it may take a moment, but full screen has to be asked for while the press is fresh.
 export async function openPresent(a, data) {
   app = a;
-  try { // first full screen, then the dialog: the last one to come is on top. Chrome can hand us the Esc key, so it closes only the camera.
-    await document.documentElement.requestFullscreen?.();
-    await navigator.keyboard?.lock?.(['Escape']);
-  } catch {} // not on an iPhone, or not asked by a press: it fills the window instead
+  await fill();
+  filled = !!document.fullscreenElement;
   slides = build(await data);
   if (dlg.open) return;
   dlg.showModal();
@@ -184,7 +198,7 @@ export async function openPresent(a, data) {
 dlg.onclose = () => {
   leave?.();
   leave = null;
-  auto = false;
+  auto = filled = false;
   clearTimeout(next);
   setTimeout(() => dlg.open || (stage.innerHTML = paper.innerHTML = ''), 300); // it fades out first
   stayAwake(false);
@@ -195,15 +209,21 @@ dlg.onclose = () => {
   if (files.length) app.keep(files); // photos from the live camera
 };
 document.addEventListener('fullscreenchange', () => { // left full screen: with the camera open only that closes
-  if (document.fullscreenElement || !dlg.open || making) return;
+  if (document.fullscreenElement || !dlg.open || making || asked()) return; // Firefox leaves it to ask its question
   const top = document.querySelector('#why[open]') ?? document.querySelector('#live[open]') ?? dlg;
   top.close();
 });
 
-dlg.onkeydown = e => {
+// The keys, wherever the focus is: a button that goes away (the kit's, once it is connected) leaves it on the page itself.
+document.addEventListener('keydown', e => {
+  if (!dlg.open || !(dlg.contains(e.target) || e.target === document.body) || $('#live[open], #why[open]')) return;
+  press(e);
+  awake();
+});
+function press(e) {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyP') { e.preventDefault(); return void print16x9(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const key = e.key, main = stage.querySelector('[data-main]');
+  const key = e.key, main = stage.querySelector('[data-main]:not([hidden])');
   if (e.code === 'KeyB' || key === '.') dlg.classList.toggle('black');
   else if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(key)) go(at + 1);
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(key)) go(at - 1);
@@ -212,7 +232,7 @@ dlg.onkeydown = e => {
   else if (key === 'Enter' && !e.target.closest('button')) main ? main.click() : go(at + 1);
   else return;
   e.preventDefault();
-};
+}
 let from = null, swiped = false;
 stage.onpointerdown = e => { from = e.clientX; swiped = false; };
 stage.onpointerup = e => {
@@ -227,7 +247,8 @@ $('#present-back').onclick = () => go(at - 1);
 $('#present-auto').onclick = e => { e.stopPropagation(); runs(!auto); stage.focus({ preventScroll: true }); };
 $('#present-pdf').onclick = print16x9;
 $('#present-close').onclick = () => dlg.close();
-for (const what of ['click', 'keydown']) dlg.addEventListener(what, () => later(60)); // somebody is looking around: it waits a minute
+const awake = () => { later(60); refill(); }; // somebody is looking around: it waits a minute
+dlg.addEventListener('click', awake);
 
 // The buttons and the pointer disappear while nobody moves the mouse.
 let still;

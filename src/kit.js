@@ -6,10 +6,11 @@ import { t, lang } from './i18n.js';
 
 const $ = s => document.querySelector(s);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-// What can be true of the sea, and how little a number moves once it has settled.
+// What can be true of water, how little a number moves once it has settled, the scale it is shown on, and where on it the
+// sea usually is.
 const SENSORS = {
-  temp: { from: -5, to: 45, calm: 0.2, digits: 1, name: 'waterTemp', unit: ' °C' },
-  ph: { from: 0, to: 14, calm: 0.05, digits: 2, name: 'fPh', unit: '' },
+  temp: { from: -5, to: 45, calm: 0.2, digits: 1, name: 'waterTemp', unit: ' °C', scale: [0, 40], sea: [15, 27] },
+  ph: { from: 0, to: 14, calm: 0.05, digits: 2, name: 'fPh', unit: '', scale: [4, 10], sea: [7.9, 8.3] },
 };
 
 // The numbers that a line names. What cannot be true is left out: with -127 or 85 °C a DS18B20 says that something is wrong.
@@ -87,64 +88,92 @@ const WAYS = {
 };
 export const canKit = Object.values(WAYS).some(w => w.there);
 
-// ---------- the window ----------
+// ---------- what is shown: in a window, or on a slide of the presentation ----------
 
-const dlg = $('#kit'), body = $('#kit-body');
-let lists, use, painting;
+let body, lists, use, painting, shown = false, asking = false;
+const local = (n, digits) => n.toLocaleString(lang === 'el' ? 'el-GR' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const numbers = () => Object.keys(SENSORS).filter(k => lists[k].length);
-const say = key => { if (body.dataset.says !== key) $('#kit-note').textContent = (body.dataset.says = key) && t(key); }; // once: it is read aloud
+const note = () => body.querySelector('.kit-note');
+const say = key => { if (note().dataset.says !== key) note().textContent = (note().dataset.says = key) && t(key); }; // once: it is read aloud
 
-// use({ temp, ph }): gets the numbers when somebody takes them over.
+// One number, big, and where it stands on its scale. list: the numbers before it, as a thin curve.
+export const kitTile = (k, value, { steady, list } = {}) => {
+  const { name, unit, digits, calm, scale: [low, high], sea } = SENSORS[k], at = n => Math.min(1, Math.max(0, (n - low) / (high - low))).toFixed(3);
+  return `<div class="tile"><span>${t(name)}</span>
+    <b>${local(value, digits)}<small>${unit}</small>${steady ? icon('check') : ''}</b>${list ? curve(list, calm) : ''}
+    <p class="kit-scale" style="--from:${at(sea[0])};--to:${at(sea[1])};--at:${at(value)}"><i></i><small>${t('kitSea', { from: local(sea[0]), to: local(sea[1]) })}</small></p></div>`;
+};
+
+// Fills the places .kit-now, .kit-note and .kit-ways of `box`. then({ temp, ph }): gets the numbers when somebody takes them over.
+export function showKit(box, then) {
+  stopKit();
+  [body, use, shown, lists] = [box, then, true, { temp: [], ph: [] }];
+  body.querySelector('.kit-ways').innerHTML = Object.entries(WAYS).filter(([, w]) => w.there).map(([k, w]) => `<button type="button" class="btn primary" data-way="${k}">${icon(w.icon)}${t(w.name)}</button>`).join('')
+    + (use ? `<button type="button" class="btn primary" data-use hidden>${icon('check')}${t('liveDone')}</button>` : '');
+  body.querySelectorAll('[data-way]').forEach(b => b.onclick = () => connect(WAYS[b.dataset.way]));
+  if (use) body.querySelector('[data-use]').onclick = () => use(Object.fromEntries(numbers().map(k => [k, Number(stand(lists[k], 0).value.toFixed(SENSORS[k].digits))])));
+  const mine = turn; // a board that was allowed before and is plugged in: nothing to press
+  navigator.serial?.getPorts().then(([port]) => { if (port && mine === turn) connect(WAYS.usb, port); });
+}
+export function stopKit() {
+  shown = talking = false;
+  turn++;
+  hang();
+}
+export const kitAsks = () => asking; // the browser's own list of boards is open
+navigator.serial?.addEventListener('connect', e => { if (shown && !talking) connect(WAYS.usb, e.target); }); // the cable is back in
+
+const dlg = $('#kit');
 export function openKit(then) {
-  use = then;
-  lists = { temp: [], ph: [] };
-  delete body.dataset.says;
-  body.innerHTML = `
+  const all = $('#kit-body');
+  all.innerHTML = `
     <header class="sheet-head"><h2 id="kit-title">Smart Monitoring Kit</h2>
       <button type="button" class="btn icon" data-close aria-label="${t('close')}">${icon('x')}</button></header>
-    <div class="tiles" id="kit-now"></div>
-    <p id="kit-note" role="status"></p>
-    <div class="row">${Object.entries(WAYS).filter(([, w]) => w.there).map(([k, w]) => `<button type="button" class="btn primary" data-way="${k}">${icon(w.icon)}${t(w.name)}</button>`).join('')}
-      <button type="button" class="btn primary" data-use hidden>${icon('check')}${t('liveDone')}</button></div>
+    <div class="tiles kit-now"></div>
+    <p class="kit-note" role="status"></p>
+    <div class="row kit-ways"></div>
     <details><summary>${t('kitCode')}</summary>
       <p class="hint">${t('kitCodeText')}</p>
       <div class="row"><a class="btn" href="kit/blueguardian-kit.ino" download>${icon('download')}Arduino</a>
         <a class="btn" href="kit/blueguardian-kit-microbit.ts" download>${icon('download')}micro:bit</a></div></details>`;
+  all.querySelector('[data-close]').onclick = () => dlg.close();
+  showKit(all, found => { then(found); dlg.close(); });
   say('kitText');
-  body.querySelector('[data-close]').onclick = () => dlg.close();
-  body.querySelectorAll('[data-way]').forEach(b => b.onclick = () => connect(WAYS[b.dataset.way]));
-  body.querySelector('[data-use]').onclick = () => {
-    use(Object.fromEntries(numbers().map(k => [k, Number(stand(lists[k], 0).value.toFixed(SENSORS[k].digits))])));
-    dlg.close();
-  };
   dlg.showModal();
 }
-dlg.onclick = e => { if (e.target === dlg) dlg.close(); }; // backdrop
-dlg.onclose = () => { turn++; hang(); };
+if (dlg) {
+  dlg.onclick = e => { if (e.target === dlg) dlg.close(); }; // backdrop
+  dlg.onclose = stopKit;
+}
 
-const odd = () => { // nothing that names a number: the program is what is missing
+const odd = () => { // nothing that names a number: the program is what is missing, or it is another board
   say('kitOdd');
-  body.querySelector('details').open = true;
+  ways(true);
+  const program = body.querySelector('details');
+  if (program) program.open = true;
 };
 const ways = on => { // while a board is connected there is nothing to choose
   body.querySelectorAll('[data-way]').forEach(b => { b.hidden = !on; });
 };
-async function connect(way) {
+let talking = false;
+async function connect(way, known) { // known: a board that needs no asking
   const mine = ++turn;
   hang();
-  const board = await way.ask().catch(() => null); // the browser shows its own list: closing it is not an error
+  asking = !known;
+  const board = known ?? await way.ask().catch(() => null); // the browser shows its own list: closing it is not an error
+  asking = false;
   await ended;
   if (!board || mine !== turn) return;
   lists = { temp: [], ph: [] };
+  talking = true;
   ways(false);
-  paint();
   say('kitWait');
   const patience = setTimeout(() => mine === turn && !numbers().length && odd(), 16000); // by then both speeds had their time
   const talk = way.read(board, mine, line => {
     if (mine !== turn) return false;
     const found = readings(line);
     for (const k in found) { lists[k].push(found[k]); lists[k] = lists[k].slice(-90); }
-    painting ??= requestAnimationFrame(paint);
+    if (numbers().length) painting ??= requestAnimationFrame(paint);
     return Object.keys(found).length > 0;
   });
   ended = talk.catch(() => {});
@@ -156,7 +185,7 @@ async function connect(way) {
     if (mine === turn) e.name === 'NotFoundError' ? odd() : say('kitBusy'); // a micro:bit that sends nothing; a board that another program holds
   }
   clearTimeout(patience);
-  if (mine === turn) ways(true);
+  if (mine === turn) { talking = false; ways(true); }
 }
 
 // The last minute and a half as a thin curve. Its height is never less than five steps of noise, so a still number looks still.
@@ -166,10 +195,11 @@ function curve(list, calm) {
 }
 function paint() {
   painting = null;
-  const now = numbers().map(k => [k, SENSORS[k], stand(lists[k], SENSORS[k].calm)]);
-  $('#kit-now').innerHTML = now.map(([k, s, { value, steady }]) => `
-    <div class="tile"><span>${t(s.name)}</span>
-      <b>${value.toLocaleString(lang === 'el' ? 'el-GR' : 'en-GB', { minimumFractionDigits: s.digits, maximumFractionDigits: s.digits })}<small>${s.unit}</small>${steady ? icon('check') : ''}</b>${curve(lists[k], s.calm)}</div>`).join('');
-  body.querySelector('[data-use]').hidden = !now.length;
-  if (now.length && body.dataset.says !== 'kitLost') say(now.every(([, , { steady }]) => steady) ? 'kitSteady' : 'kitSettling');
+  if (!shown || !numbers().length) return; // closed, or connected again, since the number came
+  ways(!talking);
+  const now = numbers().map(k => [k, stand(lists[k], SENSORS[k].calm)]), use = body.querySelector('[data-use]'), from = body.querySelector('.kit-from');
+  body.querySelector('.kit-now').innerHTML = now.map(([k, { value, steady }]) => kitTile(k, value, { steady, list: lists[k] })).join('');
+  if (use) use.hidden = false;
+  if (from) { from.textContent = t('kitNow'); from.classList.add('now'); }
+  if (note().dataset.says !== 'kitLost') say(now.every(([, { steady }]) => steady) ? 'kitSteady' : 'kitSettling');
 }

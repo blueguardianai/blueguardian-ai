@@ -22,7 +22,7 @@ const PICTURES = {
     community: [tab('community'), { until: `$$('#com-map path.pin').length > 60` }, 3500],
     game: [`app.Math.random = () => .3`, tab('ideas'), `$('[data-sub=game]').click()`, 900, `$('.game-start').click()`, 1500],
     lab: [tab('ideas'), `$('[data-sub=lab]').click()`, `$('#lab-view [data-model=river-gate]').click()`, { until: `+$('#model input')?.value > $('#model input').max * .34` }],
-    present: [`$('#model').close()`, `$('#present-open').click()`, { until: `$('#present').open` }, 500, `$('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight' }))`, 3500],
+    present: [`$('#model').close()`, `$('#present-open').click()`, { until: `$('#present').open` }, 500, `$('#present').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`, 3500],
     report: [`$('#present').close()`, tab('compare'), `app.print = () => { app.document.body.style.padding = '26px 38px'; }`, `$('#cmp-report').click()`, { until: `app.document.body.style.padding` }, { paper }],
   },
   'm-': {

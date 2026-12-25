@@ -1503,6 +1503,8 @@ async function slideData() {
   const done = [...sites().keys()].flatMap(site => rounds(visitsAt(site)).filter(complete).map(r => ({ site, ...r, c: change(r.before.litter, r.after.litter) }))).filter(r => r.c?.pct)
     .sort((a, b) => real(b.after) - real(a.after) || b.after.date.localeCompare(a.after.date))[0]
     ?? { site: DEMO_SITE, ...exampleRound, c: change(exampleRound.before.litter, exampleRound.after.litter) };
+  // What the Smart Monitoring Kit measured last: the school's own before the example's.
+  const sea = [...db.observations].filter(o => o.temp != null || o.ph != null).sort((a, b) => real(b) - real(a) || b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...exampleRound.after };
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
   await refReady;
   return {
@@ -1511,6 +1513,7 @@ async function slideData() {
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
+    kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };

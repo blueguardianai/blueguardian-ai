@@ -23,14 +23,14 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | | |
 |---|---|
 | **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. |
-| **Smart Monitoring Kit** | The Arduino or the micro:bit connects by USB or Bluetooth, and temperature and pH go into the visit by themselves. The programs for both boards are in [`src/kit/`](src/kit/). |
+| **Smart Monitoring Kit** | The Arduino or the micro:bit connects by USB or Bluetooth, and temperature and pH go into the visit by themselves, or show live in the presentation. The programs for both boards are in [`src/kit/`](src/kit/). |
 | **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. |
 | **Live camera** | Point the camera at something and the AI says what it sees, several times a second, on the device itself. If it is wrong, press the right category and it learns on the spot. |
 | **Why?** | For every photo the AI shows at which spots it sees litter, and which descriptions the photo fits. |
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |
 | **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. The result also comes as a picture, ready to be shared. |
 | **Dashboard** | A high-resolution satellite map, charts per beach with the EU limit, a comparison with 65 Greek beaches, and findings in plain language. |
-| **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI live, the result of your action. For a class, an event or a jury, with or without internet. It also comes as a PDF, and at a stand the slides change by themselves. |
+| **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI and the kit live, the result of your action. For a class, an event or a jury, with or without internet. It also comes as a PDF, and at a stand the slides change by themselves. |
 | **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. Turn every model in 3D with a finger and watch it being printed, layer by layer. |
 | **Save Symphonia Bay** | A strategy game for the classroom: four roles, few resources and 16 event cards. Three sizes (Mini 5, Classic 8, Big 12 rounds) and three difficulty levels. Data helps, but people decide. At the end you see how the bay did in every round and what each decision changed. |
 | **Quiz** | Ten questions about litter in the sea, some of them from the data of the Greek beaches. At the end, what is worth remembering. |
