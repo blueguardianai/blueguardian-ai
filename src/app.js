@@ -1192,7 +1192,7 @@ function openObs(obs, preset = {}, kept = null) {
 
   if (!obsMap) {
     obsMap = newMap('obs-map', false);
-    obsMap.on('click', e => { setLoc(e.latlng.lat, e.latlng.lng); keepDraft(); });
+    obsMap.on('click', e => { if (draft) { setLoc(e.latlng.lat, e.latlng.lng); keepDraft(); } }); // it can still be pressed while the form fades out
   }
   obsMarker?.remove();
   obsMarker = null;
@@ -1290,6 +1290,7 @@ function comes(n) {
   save.textContent = coming ? t('photosComing', { n: coming }) : t('save');
 }
 async function addFiles(files) {
+  if (!draft) return; // the form was closed while the computer's file window was open
   const mine = draft, photos = []; // the dialog may be closed or reopened while photos are still being stored
   let bad = 0, full = false, away = false;
   comes(files.length);
@@ -1734,10 +1735,26 @@ async function slideData() {
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
     twin, space, plan: beach.plan && enough(beach.plan, EU_LIMIT) !== 0 ? { ...beach, demo: twin.demo } : null, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
-      sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
+      sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, says: show2(done[s].litter), photo: typical(done[s]), visit: done[s].date ? done[s] : twin.visits.findLast(o => o.stage === s && o.litter != null) })) },
   };
 }
 const present = start => openPresent(ai, slideData(), start);
+// The same as one sheet for a stand (poster.js). Like the report it stays until the next press.
+$('#poster-go').onclick = async () => {
+  const b = $('#poster-go'), word = b.querySelector('span'), { title } = document;
+  if (b.ariaBusy) return;
+  b.ariaBusy = 'true';
+  word.textContent = t('poWait');
+  try {
+    const data = await slideData(), { poster } = await import('./poster.js');
+    await poster($('#slides'), data, ai);
+    document.title = `BlueGuardian AI · ${t('poName')}`; // the file's name
+    print();
+  } catch { toast(t('poFailed'), true); }
+  Object.assign(document, { title });
+  b.ariaBusy = null;
+  word.textContent = t('poGo');
+};
 $('#present-open').onclick = () => present();
 
 // ---------- printable report ----------
@@ -1785,7 +1802,7 @@ function printReport(site, round) {
 // A phone says "printed" while its print window is still drawing the page: the report stays until the next press.
 let printed = false;
 addEventListener('afterprint', () => { printed = true; });
-for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => { if (printed) { printed = false; $('#report').innerHTML = ''; } }, true);
+for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => { if (printed) { printed = false; for (const sheet of ['#report', '#slides']) $(sheet).innerHTML = ''; } }, true);
 
 // ---------- community: share, browse, report ----------
 
@@ -2260,7 +2277,7 @@ const TRIES = [
   ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
 ];
 // What a jury may ask, with short answers from the app's own numbers and the slide that shows it: to rehearse with.
-const ASKED = { limit: 'problem', worked: 'result', right: 'good', trained: 'see', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', cost: 'end', offline: 'end', made: null, next: 'plan' };
+const ASKED = { limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', cost: 'end', offline: 'end', made: null, next: 'plan' };
 async function renderAsked() {
   await refReady;
   const { all } = MEASURED, share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;

@@ -1,9 +1,12 @@
 // node test/charts.test.mjs: the charts draw what the numbers say
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { ahead, columns, dumbbell, fitting, line, strip, ticks } from '../src/charts.js';
 
 const nums = (svg, tag, attr) => [...svg.matchAll(new RegExp(`<${tag}[^>]* ${attr}="(-?[\\d.]+)"`, 'g'))].map(m => +m[1]);
+const used = new Set(); // the names of the charts' parts
 const fine = svg => { // closed, and no number went missing on the way
+  for (const [, names] of svg.matchAll(/ class="([^"]+)"/g)) names.split(' ').forEach(name => name.startsWith('ch') || used.add(name));
   assert.match(svg, /^<svg .*<\/svg>$/s);
   assert.doesNotMatch(svg, /NaN|undefined|Infinity|null/);
 };
@@ -78,4 +81,11 @@ fine(strip([5, 9], { value: 0, label: 'Clean' }, { width: 300 }));
 const d = dumbbell([{ name: 'Butts', a: 120, b: 30 }, { name: 'Caps', a: 0, b: 8 }], { width: 500, legend: ['Before', 'After'] });
 fine(d);
 assert.equal(d.match(/class="gap up"/g).length, 1, 'more than before stands out');
+
+// Those names are short. A rule for something else must not catch them: the one for the game's cards, .event, once did, and
+// moved the clean-ups to the wrong place in Safari 16.0.
+const css = fs.readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+const rules = [...css.matchAll(/([^{};]+)\{/g)].flatMap(m => m[1].split(',')).map(rule => rule.trim());
+assert.ok(rules.length > 1000 && used.size > 15);
+assert.deepEqual(rules.filter(rule => /^(\.[\w-]+)+$/.test(rule) && rule.slice(1).split('.').every(name => used.has(name))), [], 'these rules also catch parts of the charts');
 console.log('charts: ok');

@@ -679,7 +679,7 @@ const app = [
   ['what a jury may ask is not all there, or not open on paper', `(() => {
     dispatchEvent(new Event('beforeprint'));
     const all = [...document.querySelectorAll('#asked details')], says = d => d.querySelector('p').textContent, fine = d => d.open && says(d).length > 60 && !/[{}]|NaN|undefined/.test(d.textContent);
-    return all.length === 14 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
+    return all.length === 15 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
   })()`, 0],
   [null, async ({ send, expect }) => {
     await send('Emulation.setEmulatedMedia', { media: 'print' });
@@ -690,6 +690,30 @@ const app = [
     await send('Emulation.setEmulatedMedia', { media: '' });
   }, 0],
   ['the check before a presentation does not get to its end', until("document.querySelectorAll('#check-list .ok, #check-list .no').length >= 6 && document.querySelectorAll('#check-list .ok').length >= 4"), 0],
+  // The poster for a stand: one A3 with the result, two beaches and four more parts, none of them cut off. The next press takes it away.
+  [null, "window.printed = '', window.print = () => { window.printed = document.title; }, document.querySelector('#poster-go').click()", 0],
+  ['the poster does not get ready for paper', until('window.printed'), 0],
+  [null, async ({ send, expect }) => {
+    await send('Emulation.setEmulatedMedia', { media: 'print' });
+    await sleep(300);
+    await expect('the poster is not right', `(() => {
+      const s = document.querySelector('.poster'), all = q => [...s.querySelectorAll(q)], box = e => e.getBoundingClientRect(), wrong = [], paper = new OffscreenCanvas(40, 26).getContext('2d');
+      if (Math.abs(box(s).height / box(s).width - 1.414) > .005) wrong.push('not the shape of an A3');
+      if (!s.querySelector('h2').innerText.includes('−85%') || all('.po-result figcaption b').map(b => b.textContent).join() !== '46,7' || all('.po-parts > section').length !== 4 || all('.po-problem circle').length < 60) wrong.push('not complete: ' + s.innerText);
+      for (const c of all('canvas')) { paper.clearRect(0, 0, 40, 26); paper.drawImage(c, 0, 0, 40, 26); if (paper.getImageData(0, 0, 40, 26).data.filter((v, i) => i % 4 === 3 && v > 250).length < 300) wrong.push('an empty beach'); }
+      if (all('canvas').length !== 2) wrong.push(all('canvas').length + ' beaches');
+      for (const e of all('h1, h2, h3, p, b, li, footer, figcaption, img, canvas, .way-model, .ch, header svg:not(.ps-sea svg)')) {
+        const r = box(e), b = box(e.parentElement.closest('.po-parts > section, .po-result figure, .poster'));
+        if (r.width && (r.left < b.left - 1 || r.top < b.top - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1 || (e.innerText && e.scrollWidth > e.clientWidth + 1 && e.clientWidth))) wrong.push('cut off: ' + e.tagName + ' ' + (e.innerText ?? '').slice(0, 40));
+      }
+      return wrong.join(', ') || true;
+    })()`);
+    await send('Emulation.setEmulatedMedia', { media: '' });
+    const { result } = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true }), pdf = Buffer.from(result.data, 'base64').toString('latin1');
+    const pages = pdf.match(/\/Type\s*\/Page\b/g).length, size = pdf.match(/MediaBox\s*\[([^\]]*)/)[1];
+    if (pages !== 1 || !/^0 0 84\d\S* 119\d/.test(size)) failures.push(`the poster's PDF has ${pages} pages of ${size}`);
+  }, 0],
+  ['the poster stays in the page after the print', "(dispatchEvent(new Event('afterprint')), dispatchEvent(new Event('pointerdown')), !document.querySelector('.poster'))", 0],
   // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
   // Before it, where the litter comes from: the dashboard's finding leads to the beach's own ways, then those of all measured beaches.
   ['the ways from the litter to a solution are not right', `(async () => {

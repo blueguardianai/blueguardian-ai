@@ -38,9 +38,9 @@ vec3 under(vec3 c, vec3 n, float bright) { // a surface of this colour under the
 }
 vec4 seen(vec3 c) { return vec4(pow(c, vec3(1. / 2.2)), 1); }`;
 
-const GROUND = [`${SHARED} out vec3 p;
+const GROUND = [`uniform mat4 cam; ${SHARED} out vec3 p;
 void main() { ivec2 g = ivec2(gl_VertexID % ${GRID[0]}, gl_VertexID / ${GRID[0]});
-  p = vec3((vec2(g) / ${vec(GRID.map(v => v - 1))} * 2. - 1.) * HALF, texelFetch(heights, g, 0).r); gl_Position = cam * vec4(p, 1); }`.replace('out vec3 p;', 'uniform mat4 cam; out vec3 p;'), `
+  p = vec3((vec2(g) / ${vec(GRID.map(v => v - 1))} * 2. - 1.) * HALF, texelFetch(heights, g, 0).r); gl_Position = cam * vec4(p, 1); }`, `
 in vec3 p; out vec4 o; ${SHARED} ${LIGHT}
 void main() {
   vec2 q = p.xy, e = vec2(.6, 0);

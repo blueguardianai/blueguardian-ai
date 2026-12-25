@@ -95,21 +95,23 @@ export function renderLab() {
   box.querySelector('.ways-spot').replaceWith(card);
   box.querySelectorAll('.proto details').forEach(d => d.ontoggle = () => opened[d.open ? 'add' : 'delete'](d.dataset.id));
   box.querySelectorAll('.protos [data-model]').forEach(b => { b.onclick = () => openModel(b.dataset.model); });
+  const redraw = (id, step) => { // the keyboard goes on from this step
+    saveLab();
+    renderLab();
+    box.querySelector(`[data-proto="${id}"][data-step="${step}"]`).focus({ preventScroll: true });
+  };
   // Clicking a step marks everything up to it done; clicking the last done step undoes it.
   box.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
     const s = lab[b.dataset.proto] ??= { done: 0, version: 1 };
     const n = +b.dataset.step + 1;
     s.done = s.done === n ? n - 1 : n;
-    saveLab();
-    renderLab();
-    box.querySelector(`[data-proto="${b.dataset.proto}"][data-step="${b.dataset.step}"]`).focus({ preventScroll: true }); // drawn again: the keyboard goes on from here
+    redraw(b.dataset.proto, b.dataset.step);
   });
   box.querySelectorAll('[data-again]').forEach(b => b.onclick = () => {
     const s = lab[b.dataset.again];
     s.done = 0;
     s.version++;
-    saveLab();
-    renderLab();
+    redraw(b.dataset.again, 0);
   });
 }
 

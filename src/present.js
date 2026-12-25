@@ -25,20 +25,27 @@ const NAMES = { title: 'BlueGuardian AI', problem: 'prProblem', idea: 'prIdea', 
 export const slideName = id => t(NAMES[id]);
 const head = (kicker, title) => `<p class="ps-kicker">${kicker}</p><h2>${title}</h2>`;
 const count = (to, before = '', after = '') => `<b class="ps-num" role="img" style="--to:${to}" aria-label="${before}${to}${after}">${before}<i></i>${after}</b>`; // counts up (style.css)
-const waves = `<div class="ps-sea" aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 2400 200" preserveAspectRatio="none"><path d="M0 60C200 ${20 + i * 8} 400 ${20 + i * 8} 600 60S1000 ${100 - i * 8} 1200 60S1600 ${20 + i * 8} 1800 60S2200 ${100 - i * 8} 2400 60V200H0Z"/></svg>`).join('')}</div>`;
+export const waves = `<div class="ps-sea" aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 2400 200" preserveAspectRatio="none"><path d="M0 60C200 ${20 + i * 8} 400 ${20 + i * 8} 600 60S1000 ${100 - i * 8} 1200 60S1600 ${20 + i * 8} 1800 60S2200 ${100 - i * 8} 2400 60V200H0Z"/></svg>`).join('')}</div>`;
 
-// Greece with a dot for every measured beach, drawn here: no map service, so no internet needed.
-function map({ size: [w, h], west, north, k, cos, land, near }, refs, own, limit) {
-  const x = lon => ((lon - west) * cos * k).toFixed(1), y = lat => ((north - lat) * k).toFixed(1);
+export const STEPS = [['list', 'blue', 'prStep1'], ['scan', 'purple', 'prStep2'], ['flag', 'green', 'prStep3'], ['refresh', 'orange', 'prStep4']]; // the idea: icon, colour, words
+
+// Greece with a dot for every measured beach, drawn here: no map service, so no internet needed. The first of the school's own
+// have their names (`size` large): where two would lie on each other, the second one stands above the first.
+export function beachMap({ size: [w, h], west, north, k, cos, land, near }, refs, own, limit, { esc }, size = 21) {
+  const x = lon => ((lon - west) * cos * k).toFixed(1), y = lat => ((north - lat) * k).toFixed(1), names = [];
+  for (const { name, lat, lon } of own.slice(0, 4)) {
+    const n = { name, x: +x(lon), y: y(lat) - size * .86, half: name.length * size * .32 }, below = () => names.find(o => Math.abs(o.x - n.x) < o.half + n.half && Math.abs(o.y - n.y) < size * 1.14);
+    for (let o; (o = below());) n.y = o.y - size * 1.15;
+    names.push(n);
+  }
   const dots = [...refs].sort((a, b) => b.litter - a.litter); // small ones on top
   return `<svg class="ps-map" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('prMap')}"><linearGradient id="ps-near" gradientUnits="userSpaceOnUse" x1="-90" x2="230"><stop/><stop offset="1"/></linearGradient><path fill="url(#ps-near)" d="${near}"/><path class="land" d="${land}"/>
     ${dots.map((b, i) => `<circle class="${b.litter > limit ? 'over' : 'under'}" cx="${x(b.lon)}" cy="${y(b.lat)}" r="${Math.min(17, 6 + Math.sqrt(b.litter) / 3.2).toFixed(1)}" style="--i:${i}"/>`).join('')}
-    ${own.map(b => `<g class="own"><circle cx="${x(b.lon)}" cy="${y(b.lat)}" r="9"/><text x="${x(b.lon)}" y="${y(b.lat) - 18}">${app.esc(b.name)}</text></g>`).join('')}</svg>`;
+    <g class="own" style="font-size:${size}px">${own.map(b => `<circle cx="${x(b.lon)}" cy="${y(b.lat)}" r="9"/>`).join('')}${names.map(n => `<text x="${n.x}" y="${n.y.toFixed(1)}">${esc(n.name)}</text>`).join('')}</g></svg>`;
 }
 
 // Every photo of the AI's test is a dot in the colour of what it shows: full if the AI was right, a ring if not.
-function tested({ all, table }) {
-  const { CLASSES, cname } = app;
+export function tested({ all, table }, { CLASSES, cname }) {
   const dots = table.flatMap((row, k) => row.flatMap((n, said) => Array(n).fill(`<i class="${said === k ? '' : 'wrong'}" style="--c:${CLASSES[k].color}"></i>`)));
   return `<figure class="ps-tested"><div>${dots.join('')}</div><figcaption>${t('prMeasured', { n: all.photos })}
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
@@ -48,15 +55,14 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   first = Math.max(0, PROTOTYPES.findIndex(p => p.id === ways?.from.ways[0].models[0]));
-  const steps = [['list', 'blue', 'prStep1'], ['scan', 'purple', 'prStep2'], ['flag', 'green', 'prStep3'], ['refresh', 'orange', 'prStep4']];
   // stay: how many seconds when it runs by itself. hands: it needs somebody, so it is left out there and on paper. soon: what
   // to get ready while the slide before it is on.
   return [
     { id: 'title', stay: 8, html: `<section class="ps ps-title">${waves}<img class="ps-logo" src="../build/favicon.png" alt=""><p class="ps-kicker">${app.esc(school)}</p>
         <h1>BlueGuardian AI</h1><p class="ps-lead">${t('tagline')}</p><p class="ps-keys">${t('prKeys')}</p></section>` },
     refs.length && greece && { id: 'problem', stay: 16, html: `<section class="ps ps-two ps-problem"><div>${head(t('prProblem'), `${count(over)} ${t('prOf', { of: refs.length })}`)}
-        <p class="ps-lead">${t('prOver')}</p><p>${t('prLimit', { limit, median: `<b>${median}</b>`, times: Math.round(median / limit) })}</p><p class="ps-source">${t('cardSource')}</p></div>${map(greece, refs, own, limit)}</section>` },
-    { id: 'idea', stay: 14, html: `<section class="ps ps-how">${head(t('prIdea'), t('prIdeaTitle'))}<ol>${steps.map(([ic, c, key], i) => `<li style="--c:var(--c-${c});--i:${i}"><span>${app.icon(ic)}</span><b>${t(key)}</b><p>${t(key + 'Text')}</p></li>`).join('')}</ol></section>` },
+        <p class="ps-lead">${t('prOver')}</p><p>${t('prLimit', { limit, median: `<b>${median}</b>`, times: Math.round(median / limit) })}</p><p class="ps-source">${t('cardSource')}</p></div>${beachMap(greece, refs, own, limit, app)}</section>` },
+    { id: 'idea', stay: 14, html: `<section class="ps ps-how">${head(t('prIdea'), t('prIdeaTitle'))}<ol>${STEPS.map(([ic, c, key], i) => `<li style="--c:var(--c-${c});--i:${i}"><span>${app.icon(ic)}</span><b>${t(key)}</b><p>${t(key + 'Text')}</p></li>`).join('')}</ol></section>` },
     { id: 'see', stay: 20, html: `<section class="ps ps-two ps-see"><div class="ps-photo">${seeHtml(photos[0], app)}
         <div class="ps-strip">${photos.map((p, i) => `<button type="button" data-photo="${i}" aria-label="${i + 1} / ${photos.length}"><img src="${app.url(p)}" alt=""></button>`).join('')}</div></div>
         <div>${head('BlueVision AI', t('prSees'))}<div class="ps-says" role="status"></div></div></section>`,
@@ -65,7 +71,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <button type="button" class="btn primary" data-main>${app.icon('camera')}${t('liveOpen')} <kbd>Enter</kbd></button>
         <ul>${[...app.CLASSES.map(c => [app.cname(c), c.color]), [t('somethingElse'), 'var(--else)']].map(([name, color]) => `<li style="--c:${color}"><i class="dot"></i>${name}</li>`).join('')}</ul></section>`,
       enter: el => { el.querySelector('[data-main]').onclick = () => openLive({ ...app, keep: files => taken.push(...files) }); } },
-    { id: 'good', stay: 16, html: `<section class="ps ps-two ps-good">${tested(measured)}<div>${head(t('prGood'), t('prGoodTitle'))}<div class="ps-nums">
+    { id: 'good', stay: 16, html: `<section class="ps ps-two ps-good">${tested(measured, app)}<div>${head(t('prGood'), t('prGoodTitle'))}<div class="ps-nums">
         <p>${count(share(measured.all.right, measured.all.photos), '', '%')}<span>${t('prRight')}</span></p>
         <p>${count(share(measured.all.litter, measured.all.photos), '', '%')}<span>${t('prLitter')}</span></p>
         ${score ? `<p>${count(share(score.after, score.n), '', '%')}<span>${t('prOwn', { n: score.n })}</span></p>` : ''}</div>
@@ -78,12 +84,12 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <p class="ps-source">${t('spaceSource', { years: yearsOf(space).join(', ') })}</p></div><div class="ps-sat"></div></section>`,
       soon: () => shows(space), enter: el => { sweep(fromSpace(el, space, twin)); }, print: el => fromSpace(el, space, twin) },
     { id: 'twin', stay: 7 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
-        <p class="ps-source">${app.esc(twin.name)}${twin.demo ? ` · ${t('example')}` : ''}<br>${t('prTwinNote')}</p></section>`,
+        <p class="ps-source">${app.esc(twin.name)}${twin.demo ? ` · ${t('example')}` : ''}<br><span></span></p></section>`,
       soon: () => setTimeout(() => dlg.open && twinCode().then(code => code.warm()), 1200), enter: el => playTwin(el, twin), print: el => printTwin(el, twin) },
     { id: 'result', stay: 13, html: `<section class="ps ps-result ${result.pct < 0 ? 'good' : 'bad'}">${head(result.demo ? t('prExample') : t('prResult'), `${count(Math.abs(result.pct), result.pct < 0 ? '−' : '+', '%')} ${t('prLess')}`)}
         <p class="ps-lead">${app.esc(result.site)}</p>
         <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
-          <figcaption>${s.name}<b>${s.litter}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
+          <figcaption>${s.name}<b>${s.says}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
     plan && { id: 'plan', stay: 16, html: planSlide(plan, head(`${app.esc(plan.name)}${plan.demo ? ` · ${t('example')}` : ''}`, t('planTitle'))), enter: el => movePlan(el, plan), print: el => movePlan(el, plan, true) },
     ways && { id: 'ways', stay: 16, html: `<section class="ps ps-ways"><div class="ps-head">${head(app.esc(ways.name), t('prWays'))}<p class="ps-lead">${t('prWaysText')}</p></div>${waysHtml(ways.from, ways.greece)}
         <p class="ps-source">${t('wayNote')}</p></section>`,
@@ -98,7 +104,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
 
 // The pictures of the pieces lie in the background of their strips, for which paper does not wait.
 let pieces;
-const litter = () => { pieces = Object.assign(new Image(), { src: 'img/litter.webp' }); return pieces.decode().catch(() => {}); };
+export const litter = () => { pieces = Object.assign(new Image(), { src: 'img/litter.webp' }); return pieces.decode().catch(() => {}); };
 // The Lab slide: a model is printed in front of everyone, at first the one against the most litter; the small pictures choose another one.
 let first = 0;
 const modelHtml = i => `${turnHtml(PROTOTYPES[i])}<p class="ps-lead"><b>${L(PROTOTYPES[i].name)}</b></p>
@@ -121,11 +127,15 @@ const fromSpace = (el, photo, place) => { const view = spaceView(photo, place); 
 const twinCode = () => import('./twin.js');
 function playTwin(el, beach) {
   let gone = false, shown;
-  twinCode().then(({ twinIn }) => { if (!gone) shown = twinIn(el.querySelector('.ps-beach'), beach, { from: 0, up: 'down' }); });
+  twinCode().then(({ twinIn, sandSays }) => {
+    if (gone) return;
+    shown = twinIn(el.querySelector('.ps-beach'), beach, { from: 0, up: 'down' });
+    el.querySelector('.ps-source span').textContent = sandSays(shown.per);
+  });
   return () => { gone = true; shown?.stop(); };
 }
 async function printTwin(el, beach) {
-  if (!(await twinCode()).twinSheet(el.querySelector('.ps-beach'), beach)) throw new Error('No WebGL');
+  el.querySelector('.ps-source span').textContent = (await twinCode()).twinSheet(el.querySelector('.ps-beach'), beach);
 }
 
 // The AI reads the photo of this slide: a dot at every spot of it, and in words how many show litter.
@@ -215,7 +225,7 @@ async function print16x9() {
   place(t('prPdfWait'));
   paper.innerHTML = `<style>@page { size: 13.333in 7.5in; margin: 0; }</style>${on.map(s => s.html).join('').replaceAll('ps-near', 'ps-near-paper')}`; // the slide on the screen, hidden on paper, lends no colours
   const pages = paper.querySelectorAll('.ps');
-  await Promise.all(on.map((s, i) => s.print && Promise.race([s.print(pages[i]), soon]).catch(() => pages[i].remove()))); // no AI or no 3D, no slide about it
+  await Promise.all(on.map((s, i) => s.print && Promise.race([s.print(pages[i]), soon]).catch(() => pages[i].remove()))); // no AI, no slide about it
   await Promise.all([...paper.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
   if (dlg.open && document.fullscreenElement) await new Promise(r => { // the browser's print window has no place there
     document.addEventListener('fullscreenchange', r, { once: true });

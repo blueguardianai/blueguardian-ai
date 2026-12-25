@@ -44,7 +44,12 @@ function flat(look) {
     to(i) { its().forEach((c, n) => c.classList.toggle('gone', !all.there[i][n])); say(); },
     only(kind) { its().forEach((c, n) => c.classList.toggle('dim', !!kind && all.pieces[n].kind !== kind)); },
     space: say, // the two chips have new words: they stand anew
-    rest() {}, under: () => null, icons: () => ({}), photo: () => null,
+    rest() {}, under: () => null, icons: () => ({}),
+    photo(i) {
+      const copy = Object.assign(box.cloneNode(true), { at: { buoy: [(BUOY[0] - 4 + w) / w / 2, (h - BUOY[1]) / h / 2] } });
+      copy.querySelectorAll('.it').forEach((c, n) => c.classList.toggle('gone', !all.there[i][n]));
+      return copy;
+    },
   };
 }
 
@@ -107,8 +112,9 @@ export function twinIn(box, beach, options = {}) {
       if (mine.up) return; // photos
       const [w, h] = PAPER, c = pic.photo(at, w * 2.5, h * 2.5, false);
       scene.querySelector('.twin-paper')?.remove();
-      if (c) canvas.after(Object.assign(c, { className: 'twin-paper' }));
-      for (const chip of chips()) chip.style.setProperty('--paper', beside(chip, c?.at[chip.dataset.at] ?? chip.at, w, h));
+      c.classList.add('twin-paper');
+      canvas.after(c);
+      for (const chip of chips()) chip.style.setProperty('--paper', beside(chip, c.at[chip.dataset.at] ?? chip.at, w, h));
     },
     look(where, spots) {
       const { clientWidth: w, clientHeight: h } = scene;
@@ -277,24 +283,30 @@ export function twinIn(box, beach, options = {}) {
 }
 addEventListener('beforeprint', () => on?.box.closest('.page.active') && on.paper());
 
-// For paper: a picture of every visit that has a count, with its date and its number. Without WebGL there is nothing to print: false.
-export function twinSheet(box, beach) {
-  const was = on, p = picture(), { name } = beach, visits = beach.visits.filter(o => o.litter != null);
+// What lies on the sand of these pictures. per: how many counted pieces one of them stands for.
+export const sandSays = per => `${t('prTwinNote')}${per > 1 ? ` ${t('twinPer', { n: show(per) })}` : ''}`;
+// For paper: a beach's pictures at these visits, each with the places in it that its `at` names (shore.js), and what to say below.
+export function beachPictures({ name }, visits, width, height) {
+  const was = on, p = picture();
   was?.stop();
-  p.show(visits, name, 0);
+  const says = sandSays(p.show(visits, name, 0));
   p.space(false);
-  const all = visits.map((_, i) => p.photo(i, 960, 640));
+  const pictures = visits.map((_, i) => p.photo(i, width, height));
   if (was) twinIn(was.box, was.beach, { ...was.options, from: undefined }); // where it was
-  if (!all[0]) return false;
+  return { pictures, says };
+}
+// The slide: one of every visit that has a count, with its date and its number. Gives back what to say below.
+export function twinSheet(box, beach) {
+  const visits = beach.visits.filter(o => o.litter != null), { pictures, says } = beachPictures(beach, visits, 960, 640);
   box.style.setProperty('--cols', visits.length < 4 ? visits.length : Math.ceil(visits.length / 2));
   box.classList.toggle('two', visits.length > 3);
   box.replaceChildren(...visits.map((o, i) => {
     const f = document.createElement('figure');
     f.innerHTML = `<figcaption><b>${show(o.litter)}</b>${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}<span>${day(o.date)}</span></figcaption>`;
-    f.prepend(all[i]);
+    f.prepend(pictures[i]);
     return f;
   }));
-  return true;
+  return says;
 }
 
 // ---------- the page ----------
