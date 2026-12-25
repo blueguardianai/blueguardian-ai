@@ -229,6 +229,10 @@
     <section id="data" class="page">
       <header class="head"><div><h1 data-t="tabData"></h1><p class="hint" data-t="dataHint"></p></div></header>
       <div class="settings">
+        <div class="card wide" id="check-card"><div><h2 data-t="ckTitle"></h2><p data-t="ckText"></p></div>
+          <button class="btn" id="check-go"><svg class="i"><use href="#i-screen"/></svg><span data-t="ckGo"></span></button>
+          <ul class="ready-list" id="check-list" role="status"></ul>
+        </div>
         <div class="card" id="offline-card"><h2 data-t="offTitle"></h2><p id="offline-text"></p>
           <ul class="ready-list" id="offline-list"></ul>
           <div class="row"><button class="btn primary" id="offline-get"><svg class="i"><use href="#i-download"/></svg><span></span></button></div>
@@ -239,6 +243,7 @@
         <div class="card"><h2 data-t="backupTitle"></h2><p data-t="backupText"></p>
           <div class="row">
             <button class="btn" id="backup"><span class="swap"><svg class="i"><use href="#i-download"/></svg><svg class="i check-draw"><use href="#i-check"/></svg></span><span data-t="backupBtn"></span></button>
+            <button class="btn" id="send" hidden><svg class="i"><use href="#i-share"/></svg><span data-t="sendBtn"></span></button>
             <button class="btn" id="restore"><svg class="i"><use href="#i-upload"/></svg><span data-t="restoreBtn"></span></button>
           </div>
           <p class="note" id="restore-note" role="status"></p>
@@ -394,7 +399,7 @@
     <button class="btn icon" id="viewer-close" data-t-aria-label="close"><svg class="i"><use href="#i-x"/></svg></button>
   </dialog>
   <div class="toast" id="toast" popover="manual" role="status"><svg class="i"><use href="#i-check"/></svg><span></span></div>
-  <input type="file" id="file-restore" accept=".json,application/json" hidden>
+  <input type="file" id="file-restore" accept=".json,.txt,application/json,text/plain" hidden>
 
   <script src="../node_modules/leaflet/dist/leaflet.js"></script>
   <script src="../node_modules/qrcode-generator/qrcode.js"></script>

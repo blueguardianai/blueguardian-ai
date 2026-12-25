@@ -5,11 +5,12 @@ import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { openModel } from './model.js';
 import { qrSvg } from './qr.js';
+import { taken } from './exif.js';
 import { renderQuiz } from './quiz.js';
 import { beachPicture, resultPicture, openCard } from './card.js';
 import { canKit, openKit } from './kit.js';
 import { openWhy, sharesHtml } from './why.js';
-import { openLive, canLive } from './live.js';
+import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent } from './present.js';
 import { columns, line, strip, dumbbell, plot } from './charts.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
@@ -456,11 +457,13 @@ function renderGuide() {
       <li class="step ${s.done ? 'done' : s === next ? 'next' : ''}">
         <b>${t('step' + s.key)}</b><p>${t('step' + s.key + 'Text')}</p>
         ${s === next ? `<button class="btn primary" id="guide-go">${t('start')}${icon('arrow')}</button>` : ''}
-      </li>`).join('')}</ol>` : `<p class="hint">${t('guideDone')}</p>`}
+      </li>`).join('')}</ol>` : `<p class="hint">${t('guideDone')}</p>
+      <p class="guide-offline">${icon('screen')}${t('ckTitle')} <button class="link" id="guide-check">${t('ckGo')}${icon('arrow')}</button></p>`}
     ${offline?.ai ? `<p class="guide-offline">${icon('offline')}${t('offGuide')} <button class="link" id="guide-offline">${t('offGet')}${icon('arrow')}</button></p>` : ''}`;
   $('#guide-hide').onclick = () => { localStorage.guide = 'off'; renderGuide(); };
   if (next) $('#guide-go').onclick = next.go;
   $('#guide-offline')?.addEventListener('click', () => show('data'));
+  $('#guide-check')?.addEventListener('click', () => { show('data'); $('#check-go').click(); });
 }
 $('#guide-open').onclick = () => {
   localStorage.removeItem('guide');
@@ -1056,6 +1059,7 @@ function renderObservations() {
 }
 
 let obsMap, obsMarker, draft, original, addedFiles;
+let shots, ownDate; // what the added photos know about their time and place, and the date that the form itself has put there
 let touched = false; // something was typed, picked or added since the form opened
 const dlg = $('#obs-dialog');
 const form = $('#obs-form').elements;
@@ -1096,6 +1100,7 @@ function openObs(obs, preset = {}, kept = null) {
     temp: null, ph: null, litter: null, notes: '', photos: [], ...preset,
   };
   addedFiles = kept ? kept.added : [];
+  [shots, ownDate] = [[], kept ? kept.ownDate : obs ? null : draft.date];
   touched = !!kept;
   holdDraft();
   for (const k of ['site', 'date', 'stage', 'temp', 'ph', 'litter', 'notes']) form[k].value = draft[k] ?? '';
@@ -1163,20 +1168,41 @@ function renderDraftPhotos() {
   })));
 }
 
+// A visit is often written down later, at school. Its photos know the day and the spot, and near a beach of ours its name
+// too: only what nobody has typed or picked. Gives back what it has filled in.
+function fillFromPhotos() {
+  const found = [], spot = shots.find(s => s.lat != null), days = Map.groupBy(shots.filter(s => s.date), s => s.date.slice(0, 10));
+  if (spot && draft.lat == null) {
+    const beach = !form.site.value.trim() && [...sites().values()].find(o => !o.demo && o.lat != null && kmBetween(o.lat, o.lon, spot.lat, spot.lon) < .5);
+    if (beach) { form.site.value = beach.site; found.push(beach.site); }
+    form.site.onchange(); // a beach that is known has its own spot
+    if (draft.lat == null) setLoc(spot.lat, spot.lon);
+    found.push(t('photoSpot'));
+  }
+  const day = [...days.values()].sort((a, b) => b.length - a.length)[0], date = day?.map(s => s.date).sort()[0]; // the day of most photos
+  if (date && form.date.value === ownDate && Math.abs(new Date(date) - new Date(ownDate)) > 2 * 36e5) {
+    form.date.value = ownDate = date;
+    found.unshift(fmtDate(date));
+  }
+  return found;
+}
+
 async function addFiles(files) {
   const mine = draft; // the dialog may be closed or reopened while photos are still being stored
   let bad = 0, full = false;
   const photos = [];
   for (const f of files) {
     try {
-      const file = await storePhoto(f);
+      const [file, shot] = await Promise.all([storePhoto(f), taken(f)]);
       if (mine !== draft) { api.removePhotos([file]); continue; }
       addedFiles.push(file);
+      shots.push(shot);
       photos.push({ file, emb: null, label: null });
     } catch (e) { if (e.name === 'QuotaExceededError') full = true; else bad++; }
   }
   if (mine !== draft) return;
-  $('#photo-note').textContent = full ? t('saveFull') : bad ? t('badFiles', { n: bad }) : '';
+  const found = fillFromPhotos();
+  $('#photo-note').textContent = [full ? t('saveFull') : bad && t('badFiles', { n: bad }), found.length && t('photoFilled', { what: found.join(' · ') })].filter(Boolean).join(' ');
   draft.photos.push(...photos);
   renderDraftPhotos();
   keepDraft();
@@ -1204,10 +1230,11 @@ function readForm() {
 // The half-filled form is saved as it changes. If the page closes (a phone often drops it when the camera opens),
 // it comes back: in the same tab at once, otherwise as a banner on the dashboard.
 let keptDraft = null, draftTimer, freeDraft;
+const unfinished = () => ({ draft: readForm(), added: addedFiles, id: original?.id ?? null, ownDate });
 function keepDraft(now = false) {
   touched = true;
   clearTimeout(draftTimer);
-  const write = () => draft && api.saveDraft({ draft: readForm(), added: addedFiles, id: original?.id ?? null }).catch(() => {});
+  const write = () => draft && api.saveDraft(unfinished()).catch(() => {});
   if (now) write(); else draftTimer = setTimeout(write, 300);
 }
 // While a form is open its tab holds this lock, so another tab does not offer the same draft. The browser frees it with the tab.
@@ -1243,7 +1270,7 @@ dlg.addEventListener('cancel', e => { if (e.target === dlg) { e.preventDefault()
 // Pressing Esc again and again closes a dialog without asking: the form is kept, not lost.
 dlg.addEventListener('close', () => {
   if (!draft) return;
-  keptDraft = { draft: readForm(), added: addedFiles, id: original?.id ?? null };
+  keptDraft = unfinished();
   endDraft();
   api.saveDraft(keptDraft).catch(() => {});
   render();
@@ -1948,6 +1975,7 @@ async function checkOffline() {
   $('#offline-get').hidden = !offline || ready;
   $('#offline-get span').textContent = t('offGet');
   $('#offline-card').classList.toggle('ok', !!ready);
+  return ready;
 }
 $('#offline-get').onclick = async () => {
   const b = $('#offline-get');
@@ -1962,6 +1990,44 @@ $('#offline-get').onclick = async () => {
   b.disabled = false;
   b.style.removeProperty('--done');
   checkOffline();
+};
+
+// ---------- ready to present? ----------
+
+// What a presentation needs, tried for real on this computer: the browser asks about the camera now, and not in front of
+// everyone. Each one gives back whether it works, and what to say: that it does, or what to do.
+const TRIES = [
+  ['offTitle', async () => (await checkOffline()) ? [true, t('ckOffline')] : [false, t(offline ? 'ckOnline' : 'offCannot')]],
+  ['analyzing', async () => {
+    const photo = await (await fetch('demo/plastic_1.jpg')).blob();
+    await api.embed(photo); // the first one waits until the AI has started
+    const at = performance.now();
+    await api.embed(photo);
+    return [true, t('ckAi', { s: ((performance.now() - at) / 1000).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })];
+  }, e => aiProblem(e)],
+  ['liveOpen', async () => {
+    (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach(track => track.stop());
+    return [true, t('ckCamera')];
+  }, cameraProblem],
+  ['ck3d', () => document.createElement('canvas').getContext('webgl2') ? [true, t('ck3d')] : [false, t('ckNo3d')]],
+  ['ckKit', () => canKit ? [true, t('ckKit')] : [false, t('ckNoKit')]],
+  ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
+];
+$('#check-go').onclick = async () => {
+  const list = $('#check-list'), b = $('#check-go');
+  if (b.ariaBusy) return; // not disabled: that would take the keyboard's focus away
+  b.ariaBusy = 'true';
+  const power = await navigator.getBattery?.().catch(() => null); // laptops slow down on battery, or stop in the middle
+  const tries = power && !power.charging ? [...TRIES, ['ckBattery', () => [false, t('ckBattery', { n: Math.round(power.level * 100) })]]] : TRIES;
+  list.replaceChildren(...tries.map(([name]) => Object.assign(document.createElement('li'), { className: 'wait', innerHTML: `<i></i><span class="${name === 'analyzing' ? 'busy' : ''}">${t(name)}</span>` }))); // .busy: how far the AI's download is
+  const good = await Promise.all(tries.map(async ([, run, problem], i) => {
+    const [ok, says] = await Promise.resolve().then(run).catch(e => [false, problem?.(e) ?? e.message]);
+    list.children[i].className = ok ? 'ok' : 'no';
+    list.children[i].innerHTML = `${ok ? icon('check') : '<span class="badge">!</span>'}<span>${esc(says)}</span>`;
+    return ok;
+  }));
+  b.ariaBusy = null;
+  if (good.every(Boolean)) toast(t('ckAll'));
 };
 
 // The connection comes and goes: say so calmly, and let the AI finish what it could not download.
@@ -2007,17 +2073,29 @@ const dataUrl = blob => new Promise(resolve => {
   r.onload = () => resolve(r.result);
   r.readAsDataURL(blob);
 });
-$('#backup').onclick = async () => {
+// Everything in one text: the visits with their photos and corrections.
+async function pack() {
   const photos = {};
   for (const p of allPhotos()) {
     const res = await fetch(api.photoUrl(p.file));
     if (res.ok) photos[p.file] = await dataUrl(await res.blob());
   }
-  if (await api.saveFile(`blueguardian-backup-${today()}.json`, JSON.stringify({ app: 'blueguardian', version: 1, db, photos })))
-    flashDone($('#backup'));
+  return JSON.stringify({ app: 'blueguardian', version: 1, db, photos });
+}
+const saveBackup = async text => { if (await api.saveFile(`blueguardian-backup-${today()}.json`, text)) flashDone($('#backup')); };
+$('#backup').onclick = async () => saveBackup(await pack());
+// From a phone straight to the class's computer, by mail or whatever the phone offers. As .txt: Chrome sends no .json.
+const parcel = text => ({ files: [new File([text], `blueguardian-${today()}.txt`, { type: 'text/plain' })] });
+$('#send').hidden = !navigator.canShare?.(parcel('{}'));
+$('#send').onclick = async () => {
+  const text = await pack(), send = () => navigator.share(parcel(text)).then(() => '', e => e.name);
+  let problem = await send();
+  // With many photos it takes longer than a press counts: one more is needed.
+  if (problem === 'NotAllowedError') problem = await ask(t('sendReady'), { ok: t('sendGo') }) ? await send() : '';
+  if (problem && problem !== 'AbortError') saveBackup(text); // too big for the menu (Chrome: 50 MB): the file, to be sent by hand
 };
 
-// Restore adds the visits that aren't here yet. It never overwrites or deletes anything.
+// Restore adds the visits that aren't here yet, and the example only once. It never overwrites or deletes anything.
 const fileRestore = $('#file-restore');
 $('#restore').onclick = () => fileRestore.click();
 fileRestore.onchange = async () => {
@@ -2026,8 +2104,8 @@ fileRestore.onchange = async () => {
     const backup = JSON.parse(await fileRestore.files[0].text());
     if (backup.app !== 'blueguardian' || !Array.isArray(backup.db?.observations)) throw new Error('not a backup');
     const sameModel = backup.db.model === TEXT.model;
-    const have = new Set(db.observations.map(o => o.id));
-    for (const o of backup.db.observations.filter(o => !have.has(o.id))) {
+    const have = new Set(db.observations.map(o => o.id)), example = hasDemo();
+    for (const o of backup.db.observations.filter(o => !have.has(o.id) && !(o.demo && example))) {
       const photos = [];
       for (const p of o.photos ?? []) {
         if (!String(backup.photos?.[p.file]).startsWith('data:')) continue;

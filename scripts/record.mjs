@@ -321,10 +321,12 @@ async function film(chrome, lang) {
       }
       await mouse('mouseReleased', { x: hand.x + way.x, y: hand.y + way.y }, { button: 'left', clickCount: 1 });
       await wait(700);
-      await zoom(null, 1, 500); // before the hand looks for the QR code: it is somewhere else until then
       caption('table');
-      await move('#model .on-table svg', 600);
-      await wait(1700);
+      js('stage.hide()');
+      await zoom('#model .on-table', 2.1, 1000); // so near that a phone can scan it from the film
+      await wait(2000);
+      js('stage.show()');
+      await zoom(null, 1, 500); // before the hand looks for the button: it is somewhere else until then
       await click('#model [data-close]', 550);
       await wait(250);
     },

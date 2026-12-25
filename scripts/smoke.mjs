@@ -7,6 +7,7 @@
 // the AI must still work. In between, every page is tried at ten widths: nothing may stick out.
 // Run after `npm run build:web`: npm run check
 import { sleep, start } from './chrome.mjs';
+import { exif } from '../test/exif-photo.mjs';
 
 const { origin: ORIGIN, server, openTab: newTab, stop } = await start({ port: 8799, debug: 9339, flags: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const failures = [];
@@ -123,25 +124,66 @@ async function checkSaving() {
   await press(one, 'Tab', 9);
   await one.expect('the Tab key does not get past a visit', "document.activeElement !== document.querySelector('#obs-list .obs')");
 
-  // A visit that is saved before the AI has read its photo, and a backup in which one of two photos is broken.
+  // A visit that is saved before the AI has read its photo, and a backup in which one of two photos is broken. The photo
+  // knows its day and its spot: they fill the form, and the next time the beach's name too.
   await one.send('Page.bringToFront');
   await one.js(`(async () => {
     const jpg = await (await fetch('demo/plastic_2.jpg')).blob(), url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(jpg); });
     const give = (id, file) => { const input = document.querySelector(id), list = new DataTransfer(); list.items.add(file); input.files = list.files; input.dispatchEvent(new Event('change', { bubbles: true })); };
     give('#file-restore', new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'check', site: 'Check Three', date: '2026-05-05T10:00', photos: [{ file: 'a' }, { file: 'b' }] }] },
       photos: { a: 'data:image/jpeg;base64,AAAA', b: url } })], 'backup.json'));
+    const form = document.querySelector('#obs-form').elements, photo = new File([jpg.slice(0, 2), new Uint8Array(${JSON.stringify([...exif()])}), jpg.slice(2)], 'photo.jpg', { type: 'image/jpeg' });
+    const add = async () => { give('#file-photos', photo); while (!document.querySelector('#obs-photos .photo')) await new Promise(r => setTimeout(r, 20)); };
     document.querySelector('#new-obs').click();
-    document.querySelector('#obs-form [name=site]').value = 'Check Four';
-    give('#file-photos', new File([jpg], 'photo.jpg', { type: 'image/jpeg' }));
-    while (!document.querySelector('#obs-photos .photo')) await new Promise(r => setTimeout(r, 20));
+    form.site.value = 'Check Four';
+    await add();
     ${submit};
+    await new Promise(r => setTimeout(r, 600));
+    document.querySelector('#new-obs').click();
+    await add();
+    window.filled = [form.site.value, form.date.value, document.querySelector('#obs-loc').textContent].join(' ');
+    document.querySelector('#obs-cancel').click();
+    document.querySelector('#ask-ok').click();
     document.querySelector('.tab[data-tab=ai]').click();
   })()`);
+  await one.expect('the time and place in a photo do not fill the form', "filled === 'Check Four 2026-06-12T10:32 37.903428, 23.715' || filled");
   const card = site => `[...document.querySelectorAll('.page.active :is(.photo, .obs)')].find(c => c.textContent.includes('${site}'))`;
   await one.expect('a photo saved before the AI had read it gets no answer', until(`${card('Check Four')}?.querySelector('.verdict')`));
   await one.js("document.querySelector('.tab[data-tab=observations]').click()");
   await sleep(500);
   await one.expect('a backup with one broken photo is not restored', `${card('Check Three')}?.querySelectorAll('.thumbs img').length === 1`);
+
+  // The backup, as a phone's share menu gets it, adds nothing on a device that has it all: also not the example, under other names.
+  await one.expect('a visit is there twice after a backup from another device', `(async () => {
+    const wait = async ready => { for (let i = 0; i < 100 && !ready(); i++) await new Promise(r => setTimeout(r, 100)); }, note = document.querySelector('#restore-note');
+    navigator.share = async ({ files }) => { window.sent = files[0]; };
+    document.querySelector('#send').click();
+    await wait(() => window.sent);
+    const backup = JSON.parse(await sent.text()), photos = Object.keys(backup.photos).length, before = (await ${saved}).length;
+    for (const o of backup.db.observations) if (o.demo) o.id = 'other-' + o.id;
+    const list = new DataTransfer(), input = document.querySelector('#file-restore');
+    list.items.add(new File([JSON.stringify(backup)], sent.name));
+    note.textContent = '';
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await wait(() => note.textContent);
+    await new Promise(r => setTimeout(r, 500));
+    const after = (await ${saved}).length;
+    return (photos > 8 && after === before) || photos + ' photos, ' + before + ' and ' + after + ' visits, ' + note.textContent;
+  })()`);
+  // A menu that was closed is no problem, but one that refuses the file is: then it is saved, to be sent by hand.
+  await one.expect('a backup that cannot be sent is not saved as a file either', `(async () => {
+    const files = [], save = api.saveFile;
+    api.saveFile = async name => files.push(name);
+    for (const why of ['AbortError', 'DataError']) {
+      navigator.share = async () => { throw new DOMException('no', why); };
+      document.querySelector('#send').click();
+      for (let i = 0; i < 40 && !files.some(f => f.endsWith('.json')); i++) await new Promise(r => setTimeout(r, 100));
+      files.push(why);
+    }
+    api.saveFile = save;
+    return (files[0] === 'AbortError' && files[1].endsWith('.json') && files[2] === 'DataError') || files.join();
+  })()`);
 
   // The disk is full: what could not be saved comes back with the next start.
   await one.js("api.updateDb = async () => { throw new DOMException('full', 'QuotaExceededError'); }, document.querySelector('#new-obs').click()");
@@ -307,6 +349,9 @@ const app = [
   [null, "(delete navigator.serial.getPorts, delete navigator.serial.requestPort)", 0],
   [null, "document.querySelector('#present-close').click()", 600],
   ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],
+  // "Ready to present?" tries everything here: the AI answers, the pretend camera opens, and nothing is left waiting.
+  [null, "document.querySelector('.tab[data-tab=data]').click(), document.querySelector('#check-go').click()", 500],
+  ['the check before a presentation does not get to its end', until("document.querySelectorAll('#check-list .ok, #check-list .no').length >= 6 && document.querySelectorAll('#check-list .ok').length >= 4"), 0],
   // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
   [null, "document.querySelector('[data-tab=ideas]').click(), document.querySelector('[data-sub=lab]').click()", 300],
   [null, "document.querySelector('#lab-view [data-model=turtle-guard]').click()", 0],

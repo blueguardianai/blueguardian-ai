@@ -12,6 +12,7 @@ let turn = 0; // a reading that finds another number here stops
 let view = null; // what the AI sees now: the last few pictures together, so the answer does not flicker
 
 export const canLive = !!navigator.mediaDevices?.getUserMedia;
+export const cameraProblem = e => t(e.name === 'NotAllowedError' ? 'camDenied' : e.name === 'NotReadableError' ? 'camBusy' : 'camNone');
 
 // The screen stays on while someone presents or shows something to the camera. The browser lets go of it whenever the
 // page is hidden, so it is asked again when the page is back.
@@ -58,7 +59,7 @@ async function start() {
     await video.play();
     $('#live-flip').hidden = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length < 2;
   } catch (e) {
-    if (mine === turn) $('#live-note').textContent = t(e.name === 'NotAllowedError' ? 'camDenied' : e.name === 'NotReadableError' ? 'camBusy' : 'camNone');
+    if (mine === turn) $('#live-note').textContent = cameraProblem(e);
     return;
   }
   if (mine === turn) look();
