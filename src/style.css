@@ -1029,7 +1029,9 @@ button, a, .btn { touch-action: manipulation; }
   main, #slides { print-color-adjust: exact; -webkit-print-color-adjust: exact; } /* bars and dots too, not only ink */
   body:has(#report > *) #compare { display: block; }
   .page :is(.btn, .seg, .leaflet-top) { display: none; }
-  .page :is(.card, .photo, .beach-card, .plot) { break-inside: avoid; }
+  .page :is(.card, .photo, .beach-card, .plot, .asked details) { break-inside: avoid; }
+  .page .card:has(.asked) { break-inside: auto; }
+  details::details-content { transition: none !important; } /* what opens for the printer is open at once */
   #report { display: block; font-size: 10.5pt; line-height: 1.4; }
   #report header { display: flex; gap: 14px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid var(--accent); margin-bottom: 14px; }
   #report .logo { width: 52px; height: auto; }
@@ -1488,11 +1490,16 @@ a.btn { text-decoration: none; color: var(--text); }
 .from-to em { font-style: normal; color: var(--text); }
 .from-to em.good { color: var(--good); }
 .how { margin-bottom: 16px; }
-:is(.how, .proto) summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+:is(.how, .proto, .asked) summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
 @media (min-width: 561px) { .proto summary { display: none; } } /* folded on phones only (ideas.js) */
-:is(.how, .proto) summary::-webkit-details-marker { display: none; }
-:is(.how, .proto) summary::before { content: ""; width: 8px; height: 8px; margin: 0 2px 0 4px; border: solid var(--muted); border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate .2s var(--ease); }
-:is(.how, .proto details)[open] summary::before { rotate: 45deg; }
+:is(.how, .proto, .asked) summary::-webkit-details-marker { display: none; }
+:is(.how, .proto, .asked) summary::before { content: ""; width: 8px; height: 8px; margin: 0 2px 0 4px; border: solid var(--muted); border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate .2s var(--ease); }
+:is(.how, .proto details, .asked details)[open] summary::before { rotate: 45deg; }
+/* What a jury may ask: a question opens its answer. */
+.asked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 0 32px; align-items: start; margin-top: 10px; }
+.asked details { border-top: 1px solid var(--line); }
+.asked summary { min-height: 44px; padding: 8px 0; font-weight: 600; line-height: 1.35; }
+.asked p { padding: 0 0 14px 24px; color: var(--muted); text-wrap: pretty; }
 .how summary h2 { margin: 0; }
 .how > div { padding: 16px 4px 4px; }
 .how h3 { margin: 22px 0 10px; }

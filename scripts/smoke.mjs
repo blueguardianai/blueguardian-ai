@@ -656,6 +656,11 @@ const app = [
   ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],
   // "Ready to present?" tries everything here: the AI answers, the pretend camera opens, and nothing is left waiting.
   [null, "document.querySelector('.tab[data-tab=data]').click(), document.querySelector('#check-go').click()", 500],
+  ['what a jury may ask is not all there, or not open on paper', `(() => {
+    dispatchEvent(new Event('beforeprint'));
+    const all = [...document.querySelectorAll('#asked details')], fine = d => d.open && d.lastChild.textContent.length > 60 && !/[{}]|NaN|undefined/.test(d.textContent);
+    return all.length === 12 && all.every(fine) && /\\d.*\\d/.test(all[0].lastChild.textContent) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
+  })()`, 0],
   ['the check before a presentation does not get to its end', until("document.querySelectorAll('#check-list .ok, #check-list .no').length >= 6 && document.querySelectorAll('#check-list .ok').length >= 4"), 0],
   // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
   // Before it, where the litter comes from: the dashboard's finding leads to the beach's own ways, then those of all measured beaches.

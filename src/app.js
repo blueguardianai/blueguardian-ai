@@ -2174,6 +2174,7 @@ async function shareBeach(b) {
 
 function renderData() {
   checkOffline();
+  if (!$('#asked').firstChild) renderAsked();
   $('#storage-text').textContent = t('storage_' + api.platform) + (forgets ? ' ' + t('storageForgets') : '');
   $('#demo-toggle').textContent = t(hasDemo() ? 'demoRemove' : 'demoLoad');
 }
@@ -2228,6 +2229,14 @@ const TRIES = [
   ['ckKit', () => canKit ? [true, t('ckKit')] : [false, t('ckNoKit')]],
   ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
 ];
+// What a jury may ask, with short answers from the app's own numbers: to rehearse with.
+async function renderAsked() {
+  await refReady;
+  const { all } = MEASURED, share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;
+  const facts = { 1: { n: refBeaches.length, over }, 3: { n: all.photos, right: share(all.right), litter: share(all.litter) }, 4: { of: CLASSES[0].prompts.length } };
+  $('#asked').innerHTML = Array.from({ length: 12 }, (_, i) => `<details><summary>${t(`asked${i + 1}`)}</summary><p>${t(`reply${i + 1}`, facts[i + 1])}</p></details>`).join('');
+}
+addEventListener('beforeprint', () => document.querySelectorAll('#asked details').forEach(d => { d.open = true; })); // on paper with the answers
 $('#check-go').onclick = async () => {
   const list = $('#check-list'), b = $('#check-go');
   if (b.ariaBusy) return; // not disabled: that would take the keyboard's focus away
