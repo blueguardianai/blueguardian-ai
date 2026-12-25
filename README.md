@@ -12,6 +12,7 @@
 
 
 [Ιστότοπος](https://blueguardianai.gr/) ·
+[Βίντεο ενός λεπτού](https://blueguardianai.gr/#app) ·
 [Απόρρητο](https://blueguardianai.gr/privacy.html) ·
 [English](README.en.md)
 
@@ -41,12 +42,13 @@
 
 ### Στον υπολογιστή
 
-<img src=".github/assets/dash-el.jpg" alt="">
+<img src=".github/assets/dash-el.jpg" alt="Πίνακας Ελέγχου: ευρήματα σε απλά λόγια, χάρτης και γραφήματα">
 
-<p align="center">
-  <img src=".github/assets/ai-el.jpg" width="49%" alt="BlueVision AI: φωτογραφίες με ποσοστό ανά κατηγορία">
-  <img src=".github/assets/compare-el.jpg" width="49%" alt="Σύγκριση Πριν, Δράση, Μετά">
-</p>
+<table>
+<tr><td align="center" width="50%"><img src=".github/assets/ai-el.jpg" alt="BlueVision AI: φωτογραφίες με ποσοστό ανά κατηγορία"><br><sub><b>BlueVision AI</b></sub></td><td align="center" width="50%"><img src=".github/assets/why-el.jpg" alt="Σε ποια σημεία της φωτογραφίας βλέπει απορρίμματα και με ποιες περιγραφές ταιριάζει"><br><sub><b>Τι βλέπει η AI, και γιατί</b></sub></td></tr>
+<tr><td align="center" width="50%"><img src=".github/assets/compare-el.jpg" alt="Σύγκριση Πριν, Δράση, Μετά"><br><sub><b>Πριν / Μετά</b></sub></td><td align="center" width="50%"><img src=".github/assets/community-el.jpg" alt="Χάρτης με 65 ελληνικές παραλίες αναφοράς"><br><sub><b>Κοινότητα</b></sub></td></tr>
+<tr><td align="center" width="50%"><img src=".github/assets/game-el.jpg" alt="Μια κάρτα γεγονότος του παιχνιδιού και οι τέσσερις ρόλοι"><br><sub><b>Save Symphonia Bay</b></sub></td><td align="center" width="50%"><img src=".github/assets/present-el.jpg" alt="Διαφάνεια με το πρόβλημα στον χάρτη της Ελλάδας"><br><sub><b>Παρουσίαση</b></sub></td></tr>
+</table>
 
 ## Πώς λειτουργεί
 
@@ -99,19 +101,24 @@
 npm install
 npm run prepare-model   # κατεβάζει το μοντέλο μία φορά (models/ και src/ai/text-embeds-web.json)
 npm run web             # χτίζει το dist/web και το σερβίρει στο http://localhost:8080
-npm test
+npm test                # τα μαθηματικά (AI, γραφήματα, αποθήκευση) και τα κείμενα στις δύο γλώσσες
+npm run check           # δοκιμάζει τον χτισμένο ιστότοπο και την εφαρμογή σε πραγματικό Chrome
 npm run measure-ai      # μετρά πόσο συχνά έχει δίκιο η AI, σε 405 δημόσιες φωτογραφίες
+npm run pictures        # βγάζει ξανά τις εικόνες αυτής της σελίδας από τη σημερινή εφαρμογή
+npm run record          # γυρίζει ξανά το βίντεο του ιστότοπου (θέλει ffmpeg)
 ```
 
 | Φάκελος | Περιεχόμενο |
 |---|---|
-| `src/` | Η εφαρμογή. `app.js` διεπαφή, `i18n.js` κείμενα, `ai/` πρόβλεψη, `platform-web.js` αποθήκευση και AI στον browser. |
+| `src/` | Η εφαρμογή. `app.js` διεπαφή, `i18n.js` κείμενα, `charts.js` γραφήματα, `live.js` ζωντανή κάμερα, `why.js` τι βλέπει η AI, `present.js` παρουσίαση, `platform-web.js` αποθήκευση και AI στον browser. |
+| `src/ai/` | Η AI: περιγραφές, πρόβλεψη και το δικό της νήμα (`worker.js`). |
 | `src/sw.js` | Ο service worker (φωτογραφίες, λειτουργία χωρίς σύνδεση). |
 | `src/cloud.js`, `supabase/` | Η κοινότητα: πελάτης, σχήμα βάσης και η συνάρτηση που ελέγχει κάθε κοινοποίηση. |
-| `site/` | Η αρχική σελίδα του ιστότοπου. |
-| `scripts/` | Προετοιμασία μοντέλων και χτίσιμο του ιστότοπου. |
+| `site/` | Ο ιστότοπος: αρχική σελίδα, δεδομένα για τις ελληνικές παραλίες, πακέτο για εκπαιδευτικούς, αφίσα, απόρρητο. |
+| `lab3d/` | Τα τρισδιάστατα πρωτότυπα του 3D Innovation Lab. |
+| `scripts/`, `test/` | Προετοιμασία του μοντέλου, χτίσιμο, έλεγχοι, βίντεο και εικόνες. |
 
-**Δημοσίευση:** κάθε push στο `main` χτίζει και δημοσιεύει τον ιστότοπο.
+**Δημοσίευση:** κάθε push στο `main` δοκιμάζεται, χτίζεται, ελέγχεται σε Chrome και μετά δημοσιεύεται. Αν κάτι αποτύχει, μένει η προηγούμενη έκδοση.
 
 </details>
 

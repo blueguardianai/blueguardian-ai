@@ -11,7 +11,8 @@
 Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 
-[Website](https://blueguardianai.gr/) ·
+[Website](https://blueguardianai.gr/en/) ·
+[One-minute video](https://blueguardianai.gr/en/#app) ·
 [Privacy](https://blueguardianai.gr/privacy.html) ·
 [Ελληνικά](README.md)
 
@@ -41,12 +42,13 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 ### On your computer
 
-<img src=".github/assets/dash-en.jpg" alt="">
+<img src=".github/assets/dash-en.jpg" alt="Dashboard: findings in plain language, a map and charts">
 
-<p align="center">
-  <img src=".github/assets/ai-en.jpg" width="49%" alt="BlueVision AI: photos with a confidence per category">
-  <img src=".github/assets/compare-en.jpg" width="49%" alt="Before, Action, After comparison">
-</p>
+<table>
+<tr><td align="center" width="50%"><img src=".github/assets/ai-en.jpg" alt="BlueVision AI: photos with a confidence per category"><br><sub><b>BlueVision AI</b></sub></td><td align="center" width="50%"><img src=".github/assets/why-en.jpg" alt="At which spots of the photo it sees litter, and which descriptions the photo fits"><br><sub><b>What the AI sees, and why</b></sub></td></tr>
+<tr><td align="center" width="50%"><img src=".github/assets/compare-en.jpg" alt="Before, Action, After comparison"><br><sub><b>Before / After</b></sub></td><td align="center" width="50%"><img src=".github/assets/community-en.jpg" alt="A map with 65 Greek reference beaches"><br><sub><b>Community</b></sub></td></tr>
+<tr><td align="center" width="50%"><img src=".github/assets/game-en.jpg" alt="An event card of the game and the four roles"><br><sub><b>Save Symphonia Bay</b></sub></td><td align="center" width="50%"><img src=".github/assets/present-en.jpg" alt="A slide with the problem on the map of Greece"><br><sub><b>Presentation</b></sub></td></tr>
+</table>
 
 ## How it works
 
@@ -99,19 +101,24 @@ A static website, with no server code of its own. Secret keys live in Supabase, 
 npm install
 npm run prepare-model   # downloads the model once (models/ and src/ai/text-embeds-web.json)
 npm run web             # builds dist/web and serves it at http://localhost:8080
-npm test
+npm test                # the maths (AI, charts, saving) and the texts in both languages
+npm run check           # tries the built website and app in a real Chrome
 npm run measure-ai      # counts how often the AI is right, on 405 public photos
+npm run pictures        # takes this page's pictures again from today's app
+npm run record          # films the website's video again (needs ffmpeg)
 ```
 
 | Folder | Contents |
 |---|---|
-| `src/` | The app. `app.js` UI, `i18n.js` texts, `ai/` prediction, `platform-web.js` storage and AI in the browser. |
+| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `present.js` presentation, `platform-web.js` storage and AI in the browser. |
+| `src/ai/` | The AI: descriptions, prediction, and its own thread (`worker.js`). |
 | `src/sw.js` | The service worker (photos, offline use). |
 | `src/cloud.js`, `supabase/` | The community: client, database schema, and the function that checks every share. |
-| `site/` | The website's landing page. |
-| `scripts/` | Model preparation and the website build. |
+| `site/` | The website: landing page, data on the Greek beaches, teachers' pack, poster, privacy. |
+| `lab3d/` | The 3D prototypes of the 3D Innovation Lab. |
+| `scripts/`, `test/` | Model preparation, the build, the checks, the video and the pictures. |
 
-**Publishing:** every push to `main` builds and publishes the website.
+**Publishing:** every push to `main` is tested, built, checked in Chrome and then published. If something fails, the version before it stays online.
 
 </details>
 
