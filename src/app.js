@@ -3,7 +3,7 @@ import { snapshot, mergeVisits, unsaved, recover } from './store.js';
 import { rounds, complete, latestRound, change } from './stats.js';
 import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
-import { openModel } from './model.js';
+import { openModel, apple } from './model.js';
 import { qrSvg } from './qr.js';
 import { taken } from './exif.js';
 import { renderQuiz } from './quiz.js';
@@ -117,6 +117,12 @@ if (tabs) tabs.onmessage = e => (e.data === 'deleted' ? startOver() : catchUp())
 addEventListener('pagehide', () => { if (!over && (writing || failed)) try { localStorage.unsaved = unsaved(base, db.observations); } catch {} });
 addEventListener('visibilitychange', () => document.visibilityState === 'visible' && catchUp());
 
+// Every browser on an iPhone or iPad, and Safari on a Mac, deletes what a website has stored when nobody has opened it for
+// 7 days of use: fewer than there are between a "Before" and an "After". An app on the home screen keeps it, in a place of its own.
+const forgets = navigator.vendor.startsWith('Apple') && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+const ownVisits = () => db.observations.filter(o => !o.demo);
+const copied = () => { localStorage.copied = ownVisits().map(o => o.id); render(); }; // these are in a backup now
+
 // ---------- AI ----------
 
 async function analyze(photo) {
@@ -149,12 +155,12 @@ const isOther = emb => predict(emb, [...TEXT.classes, TEXT.nothing]).k === CLASS
 const PEOPLE_AT = 0.1;
 const personScore = emb => softmax([...TEXT.person, ...TEXT.scene].map(e => 100 * dot(emb, e))).slice(0, TEXT.person.length).reduce((a, b) => a + b, 0);
 
-// Website only: the model downloads on first use, so say how far along it is.
+// Website only: the model downloads on first use, so say how far along it is. then: what to say once it is here.
 let modelPct = null;
-const busyText = () => (modelPct == null ? t('analyzing') : t('downloading', { pct: modelPct }));
+const busyText = (then = t('analyzing')) => (modelPct == null ? then : t('downloading', { pct: modelPct }));
 addEventListener('ai-progress', e => {
   modelPct = e.detail == null ? null : Math.round(e.detail * 100);
-  document.querySelectorAll('.busy').forEach(el => { el.textContent = busyText(); });
+  document.querySelectorAll('.busy').forEach(el => { el.textContent = busyText(el.dataset.then); });
 });
 
 // What the live camera (live.js) and "What the AI sees" (why.js) need from here.
@@ -434,8 +440,7 @@ const emptyState = (text, button, id, ic) =>
 
 // The four steps tick themselves off from the student's own data (the example beach doesn't count).
 function guideSteps() {
-  const own = db.observations.filter(o => !o.demo);
-  const photos = own.flatMap(o => o.photos);
+  const own = ownVisits(), photos = own.flatMap(o => o.photos);
   return [
     { key: 'Visit', done: own.length > 0, go: () => openObs(null) },
     { key: 'Photos', done: photos.length > 0, go: () => openObs(own.at(-1) ?? null) },
@@ -459,6 +464,7 @@ function renderGuide() {
         ${s === next ? `<button class="btn primary" id="guide-go">${t('start')}${icon('arrow')}</button>` : ''}
       </li>`).join('')}</ol>` : `<p class="hint">${t('guideDone')}</p>
       <p class="guide-offline">${icon('screen')}${t('ckTitle')} <button class="link" id="guide-check">${t('ckGo')}${icon('arrow')}</button></p>`}
+    ${apple && forgets && !steps[0].done ? `<p class="guide-offline">${icon('share')}<span>${t('homeFirst')}</span></p>` : ''}
     ${offline?.ai ? `<p class="guide-offline">${icon('offline')}${t('offGuide')} <button class="link" id="guide-offline">${t('offGet')}${icon('arrow')}</button></p>` : ''}`;
   $('#guide-hide').onclick = () => { localStorage.guide = 'off'; renderGuide(); };
   if (next) $('#guide-go').onclick = next.go;
@@ -604,12 +610,14 @@ let demoLoading = false; // two clicks must not bring it twice
 async function loadDemo() {
   if (hasDemo() || demoLoading) return;
   demoLoading = true;
-  const photo = async name => {
+  const picture = async name => {
     const res = await fetch(`demo/${name}.jpg`);
     if (!res.ok) throw new Error('no picture');
-    return { file: await api.savePhoto(await res.arrayBuffer(), '.jpg'), emb: null, label: null };
+    return res;
   };
   try { // all of it or nothing
+    const read = await json('./demo/read.json'); // the AI has read these already: nobody waits for its download to see the example
+    const photo = async name => ({ file: await api.savePhoto(await (await picture(name)).arrayBuffer(), '.jpg'), emb: read[name], label: null });
     const visits = await Promise.all(DEMO.map(async d => ({
       id: crypto.randomUUID(), demo: true, site: DEMO_SITE, lat: 37.905, lon: 23.715, stage: d.stage,
       date: localIso(Date.now() - d.days * DAY).slice(0, 11) + '10:30', temp: d.temp, ph: d.ph, litter: d.litter, notes: t(d.notes),
@@ -617,6 +625,8 @@ async function loadDemo() {
     })));
     db.observations.push(...visits);
     refresh();
+    // On a computer the AI gets ready meanwhile for the visitor's own photos. A phone may be on mobile data: once it is needed.
+    if (innerWidth > 1000 && !navigator.connection?.saveData) picture('clean_1').then(res => res.blob()).then(api.embed).catch(() => {});
   } catch { toast(t('demoFailed'), true); }
   demoLoading = false;
 }
@@ -927,8 +937,8 @@ function insights(only) {
     if (days >= 30 && !v.at(-1).demo) out.push({ text: t('insStale', { site: esc(site), n: days }) });
     const cmp = last && !i && compareRef(last.litter, last.lat, last.lon);
     if (cmp) out.push({
-      tone: cmp.dirtier >= cmp.of / 2 ? 'good' : 'bad', go: 'community',
-      text: t('insRef', { site: esc(site), n: last.litter, k: cmp.dirtier, of: cmp.of })
+      tone: tone(last.litter), go: 'community',
+      text: t(last.litter > EU_LIMIT ? 'insRefOver' : 'insRef', { site: esc(site), n: show2(last.litter), x: timesLimit(last.litter), limit: EU_LIMIT, k: cmp.dirtier, of: cmp.of })
         + (cmp.near ? ' ' + t('insNear', { name: esc(cmp.near.b.name), m: cmp.near.b.latest.litter, km: Math.round(cmp.near.km) }) : ''),
     });
   }
@@ -947,7 +957,8 @@ function renderDashboard() {
   $('#draft-banner').hidden = !keptDraft;
   if (keptDraft) $('#draft-text').textContent = t('draftKept', { site: keptDraft.draft.site || t('noName') });
   $('#demo-banner').hidden = !hasDemo();
-  $('#install-banner').hidden = !installPrompt || !db.observations.some(o => !o.demo);
+  $('#copy-banner').hidden = !forgets || ownVisits().every(o => localStorage.copied?.includes(o.id));
+  $('#install-banner').hidden = !installPrompt || !ownVisits().length;
   renderGuide();
   const waste = wastePct(db.observations);
   $('#tiles').innerHTML =
@@ -1294,6 +1305,7 @@ $('#obs-form').onsubmit = () => {
   chooseSite(visit.site);
   endDraft();
   refresh();
+  navigator.storage?.persist?.(); // now there is something to keep. Firefox asks the visitor about it, so not before
 };
 
 $('#obs-delete').onclick = async () => {
@@ -1807,6 +1819,7 @@ const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // se
 const fmtDay = d => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
 const fmtNum = (x, digits) => x.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const tone = n => (n == null ? '' : LITTER.find(([max]) => n <= max)[1]);
+const timesLimit = n => (n / EU_LIMIT).toLocaleString(LOCALE, { maximumFractionDigits: n / EU_LIMIT < 10 ? 1 : 0 });
 let comBeaches = [];
 function groupBeaches(visits) {
   const m = new Map();
@@ -1890,7 +1903,7 @@ function openBeach(site) {
       <button type="button" class="btn icon" data-close aria-label="${t('close')}">${icon('x')}</button></header>
     ${photos.length ? `<div class="b-photos" data-photos="${esc(JSON.stringify(photos))}" data-cap="${esc(b.name)}">${photos.slice(0, 6).map((u, i) => `<button type="button" data-i="${i}" aria-label="${t('photoOf', { i: i + 1, n: photos.length })}"><img src="${u}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     ${n != null ? `<div class="b-hero ${tone(n)}"><b>${show2(n)}</b><p>${t('latestRecord', { date: fmtDay(b.latest.visited_at) })}<br>
-      <strong>${n > EU_LIMIT ? t('timesOver', { x: fmtNum(n / EU_LIMIT, n / EU_LIMIT < 10 ? 1 : 0) }) : t('underLimit')}</strong></p></div>` : ''}
+      <strong>${n > EU_LIMIT ? t('timesOver', { x: timesLimit(n) }) : t('underLimit')}</strong></p></div>` : ''}
     <div class="tiles b-tiles">
       ${avgLitter != null ? tile(show2(Math.round(avgLitter)), t('avgLitter')) : ''}
       ${tile(b.visits.length, t('comRecords'))}
@@ -1944,10 +1957,10 @@ function openBeach(site) {
 
 // The beach as a picture to share (card.js).
 async function shareBeach(b) {
-  const n = b.latest.litter, over = n / EU_LIMIT;
+  const n = b.latest.litter;
   const canvas = await beachPicture({
     name: b.name, area: b.area, number: show2(n), tone: tone(n), when: t('cardItems', { date: fmtDay(b.latest.visited_at) }),
-    means: over > 1 ? t('timesOver', { x: fmtNum(over, over < 10 ? 1 : 0) }) : t('underLimit'),
+    means: n > EU_LIMIT ? t('timesOver', { x: timesLimit(n) }) : t('underLimit'),
     bars: b.visits.filter(v => v.litter != null).slice(0, 10).reverse()
       .map(v => ({ value: v.litter, tone: tone(v.litter), label: new Date(v.visited_at).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }) })),
     from: b.school ? b.visits.find(v => !isPreset(v)).school : t('cardSource'),
@@ -1959,7 +1972,7 @@ async function shareBeach(b) {
 
 function renderData() {
   checkOffline();
-  $('#storage-text').textContent = t('storage_' + api.platform);
+  $('#storage-text').textContent = t('storage_' + api.platform) + (forgets ? ' ' + t('storageForgets') : '');
   $('#demo-toggle').textContent = t(hasDemo() ? 'demoRemove' : 'demoLoad');
 }
 
@@ -2082,7 +2095,11 @@ async function pack() {
   }
   return JSON.stringify({ app: 'blueguardian', version: 1, db, photos });
 }
-const saveBackup = async text => { if (await api.saveFile(`blueguardian-backup-${today()}.json`, text)) flashDone($('#backup')); };
+const saveBackup = async text => {
+  if (!await api.saveFile(`blueguardian-backup-${today()}.json`, text)) return;
+  flashDone($('#backup'));
+  copied();
+};
 $('#backup').onclick = async () => saveBackup(await pack());
 // From a phone straight to the class's computer, by mail or whatever the phone offers. As .txt: Chrome sends no .json.
 const parcel = text => ({ files: [new File([text], `blueguardian-${today()}.txt`, { type: 'text/plain' })] });
@@ -2091,9 +2108,11 @@ $('#send').onclick = async () => {
   const text = await pack(), send = () => navigator.share(parcel(text)).then(() => '', e => e.name);
   let problem = await send();
   // With many photos it takes longer than a press counts: one more is needed.
-  if (problem === 'NotAllowedError') problem = await ask(t('sendReady'), { ok: t('sendGo') }) ? await send() : '';
-  if (problem && problem !== 'AbortError') saveBackup(text); // too big for the menu (Chrome: 50 MB): the file, to be sent by hand
+  if (problem === 'NotAllowedError') problem = await ask(t('sendReady'), { ok: t('sendGo') }) ? await send() : 'AbortError';
+  if (!problem) copied();
+  else if (problem !== 'AbortError') saveBackup(text); // too big for the menu (Chrome: 50 MB): the file, to be sent by hand
 };
+$('#copy-now').onclick = () => $($('#send').hidden ? '#backup' : '#send').click();
 
 // Restore adds the visits that aren't here yet, and the example only once. It never overwrites or deletes anything.
 const fileRestore = $('#file-restore');

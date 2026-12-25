@@ -337,7 +337,8 @@ export async function showModel(box, id, say) {
 // an iPhone or iPad in Quick Look, each from a file of its own (scripts/ar.mjs). `table` is the kind of file, if this browser
 // can open it (null: it could not after all); `phone` the browser that can, on a phone. On a computer a QR code opens the
 // same window on a phone.
-const ua = navigator.userAgent, apple = /iPhone|iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+const ua = navigator.userAgent, android = /Android/.test(ua);
+export const apple = /iPhone|iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const way = document.createElement('a'), phone = apple ? 'Safari' : android && 'Chrome';
 let table = apple ? (way.relList.supports('ar') || /CriOS|EdgiOS|FxiOS/.test(ua)) && 'usdz' : android && !/Firefox|; wv\)/.test(ua) && 'glb'; // wv: inside another app
 export const tableQr = p => qrSvg(`https://blueguardianai.gr/app/#model-${p.id}`, 'L');

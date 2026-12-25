@@ -69,6 +69,7 @@ On first launch the app offers an example beach and a four-step guide.
 - Only what you choose is shared, with the "Share" button. See [exactly what, and how to remove it](https://blueguardianai.gr/privacy.html).
 - Only the maps load from the internet (OpenStreetMap and Esri).
 - The "Data" page makes a backup file and moves your data to another device.
+- On an iPhone, an iPad and in Safari on a Mac, the browser may delete what a page has stored if you do not open it for 7 days. Add the app to the home screen before your first visit, or keep a copy: the app reminds you.
 
 ## The AI
 
@@ -90,6 +91,7 @@ Every photo was sorted by eye before the AI answered. 60 of them were not used a
 | Natural materials | 108 of 118 | plastic 4, clean beach 3, other waste 3 |
 
 The model is CLIP ViT-B/32 (quantized, 89 MB). It downloads on first use and then runs in the browser.
+It has read the example's photos beforehand ([`src/demo/read.json`](src/demo/read.json)), so the example is there at once.
 
 The AI makes mistakes, especially on photos with many objects. That is why human checking is part of the app and not optional.
 

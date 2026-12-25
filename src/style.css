@@ -318,6 +318,8 @@ html:not(.started) main::before { content: ""; position: fixed; inset: 0; margin
 #offline-get { position: relative; overflow: hidden; }
 #offline-get::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: oklch(1 0 0 / .85); transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform .2s linear; }
 .guide-offline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 14px; color: var(--muted); }
+.guide-offline > span { flex: 1; text-wrap: pretty; }
+.guide-offline > .i:has(+ span) { align-self: start; margin-top: .15em; }
 .link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; --iw: 2.4; }
 .photo .retry { margin: 0 8px 8px; }
 
@@ -443,6 +445,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 
 .banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 8px 8px 16px; margin-bottom: 12px; border-radius: 14px; color: color-mix(in oklab, var(--warm) 55%, var(--text)); background: color-mix(in oklch, var(--warm) 12%, transparent); border: 1px solid color-mix(in oklch, var(--warm) 28%, transparent); }
 .banner.install { color: var(--text); background: color-mix(in oklch, var(--accent) 10%, transparent); border-color: color-mix(in oklch, var(--accent) 28%, transparent); }
+.banner > span:first-child { flex: 1 1 260px; text-wrap: pretty; }
 .banner .acts { display: flex; gap: 6px; }
 .banner[hidden], .guide[hidden], .insights[hidden] { display: none; }
 
@@ -472,6 +475,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .insights li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: var(--inner); }
 .insights li .dot { --c: var(--muted); }
 .insights li.good .dot { --c: var(--good); }
+.insights li.warm .dot { --c: var(--warm); }
 .insights li.bad .dot { --c: var(--bad); }
 .insights li.todo .dot { --c: var(--accent); }
 .insights button { margin-left: auto; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; --iw: 2.4; }
@@ -1513,7 +1517,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .ps-strip button { padding: 3px; border-radius: calc(var(--u) * .9); border: 3px solid transparent; }
 .ps-strip button.on { border-color: var(--accent); }
 .ps-strip img { display: block; width: calc(var(--u) * 7); height: calc(var(--u) * 4.6); object-fit: cover; border-radius: calc(var(--u) * .5); }
-.ps-says .busy { padding: 0; }
+:is(.ps-says, .see-sum) .busy { padding: 0; }
 .ps-says { min-height: calc(var(--u) * 17); }
 .ps-says .see-bar { height: calc(var(--u) * 1.7); margin: calc(var(--u) * 1.4) 0; border-radius: calc(var(--u) * .85); }
 .ps-says .legend { flex-direction: column; align-items: start; font-size: calc(var(--u) * 1.75); gap: calc(var(--u) * .4); margin-bottom: calc(var(--u) * 1.2); }

@@ -185,6 +185,23 @@ async function checkSaving() {
     return (files[0] === 'AbortError' && files[1].endsWith('.json') && files[2] === 'DataError') || files.join();
   })()`);
 
+  // An iPhone, or Safari on a Mac, deletes visits after 7 days: the dashboard says so until they are in a copy.
+  await one.send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(navigator, 'vendor', { get: () => 'Apple Computer, Inc.' })" });
+  await one.js('delete localStorage.copied'); // the copy from the step before
+  await one.send('Page.reload');
+  await sleep(2500);
+  await one.expect('nobody says that this browser deletes visits after a week, or a copy does not count', `(async () => {
+    const banner = document.querySelector('#copy-banner'), wait = () => new Promise(r => setTimeout(r, 1000)), seen = [];
+    document.querySelector('.tab[data-tab=dashboard]').click();
+    api.saveFile = async () => true;
+    await wait();
+    seen.push(banner.hidden);
+    document.querySelector('#copy-now').click();
+    await wait();
+    seen.push(banner.hidden);
+    return seen.join() === 'false,true' || seen.join();
+  })()`);
+
   // The disk is full: what could not be saved comes back with the next start.
   await one.js("api.updateDb = async () => { throw new DOMException('full', 'QuotaExceededError'); }, document.querySelector('#new-obs').click()");
   await type(one, 'site', 'Check Five');
@@ -255,14 +272,15 @@ const app = [
   [null, "(() => { const read = api.embed; window.first = !!document.querySelector('#welcome-demo'); window.reads = 0; api.embed = x => { reads++; return read(x); }; document.querySelector('#welcome-demo')?.click(); })()", 4000],
   // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
   [null, "document.querySelector('.tab[data-tab=ai]').click()", 500],
-  ['the AI did not read the example photos', `new Promise(async done => {
-    for (let i = 0; i < 240 && !document.querySelector('.err'); i++) { // up to 2 minutes, or until it reports an error
-      if (document.querySelectorAll('#ai-grid .verdict').length >= 8) return done(true);
-      await new Promise(r => setTimeout(r, 500));
+  ['the example has no answers from the AI', until("document.querySelectorAll('#ai-grid .verdict').length >= 8"), 0],
+  ['the AI reads photos that it knows', "reads === (first ? 1 : 0) || reads + ' times'", 0], // the one: it gets ready for the visitor's own
+  ['the AI does not see in the example what demo/read.json says (npm run read-example)', `(async () => {
+    for (const [name, emb] of Object.entries(await (await fetch('demo/read.json')).json())) {
+      const like = (await api.embed(await (await fetch('demo/' + name + '.jpg')).blob())).reduce((n, x, i) => n + x * emb[i], 0);
+      if (like < .99) return name + ' ' + like;
     }
-    done(false);
-  })`, 0],
-  ['the AI reads photos more than once', "reads === (first ? 8 : 0) || reads + ' times'", 0],
+    return true;
+  })()`, 0],
   ['the tour did not start after the intro', "!document.querySelector('#welcome-demo') || document.querySelector('#tour').open", 0],
   [null, "document.querySelector('#welcome-demo') && document.querySelector('#tour-next').click()", 500],
   ['the tour did not move on', "!document.querySelector('#welcome-demo') || document.querySelector('#tour-card .kicker').textContent.startsWith('2')", 0],

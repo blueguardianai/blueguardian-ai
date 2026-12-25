@@ -57,11 +57,13 @@ async function download(parts) {
 
 let ort;
 async function load() {
-  const { runtime, model } = await (await fetch(new URL('offline.json' + new URL(import.meta.url).search, APP))).json(); // same ?v= as this file
+  const { runtime, model, ai } = await (await fetch(new URL('offline.json' + new URL(import.meta.url).search, APP))).json(); // same ?v= as this file
   ort = await import(new URL(runtime + 'ort.wasm.bundle.min.mjs', APP));
-  ort.env.wasm.wasmPaths = { wasm: new URL(runtime + 'ort-wasm-simd-threaded.wasm', APP).href };
+  // The program that runs the model comes along with it, so 100% is all of it.
+  const program = ai.find(([url]) => url.endsWith('.wasm')), all = await download([...model, program]), end = all.length - program[1];
+  ort.env.wasm.wasmBinary = all.subarray(end);
   ort.env.wasm.numThreads = +self.name || (self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency) : 1); // see sw.js, isolated()
-  const session = await ort.InferenceSession.create(await download(model));
+  const session = await ort.InferenceSession.create(all.subarray(0, end));
   postMessage({ progress: null });
   return session;
 }

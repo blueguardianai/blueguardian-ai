@@ -90,7 +90,6 @@ if (!window.api) {
         active.postMessage('claim');
         await control;
       }
-      navigator.storage?.persist?.(); // ask the browser not to evict our data
       // Keep the app for use without internet, once the page has had time to load. Again when an update takes over.
       const keep = () => sw.controller?.postMessage('keep');
       setTimeout(keep, 2000);

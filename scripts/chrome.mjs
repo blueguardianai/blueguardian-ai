@@ -110,9 +110,7 @@ export function inApp({ js }, win = 'window') {
     await until('the guide', `$('#tour').open`);
     await sleep(500);
     await app(`$('#tour-end').click()`);
-    await app(`$('.tab[data-tab=ai]').click()`);
-    await until('the AI', `$$('#ai-grid .verdict').length >= 8`);
-    await app(`$('.tab[data-tab=dashboard]').click()`);
+    await app(`app.api.embed(await (await app.fetch('demo/clean_1.jpg')).blob()).then(() => 1)`);
     await app(`$$('#guide button').find(b => /Απόκρυψη|Hide/.test(b.textContent))?.click()`);
   };
   return { app, until, example };

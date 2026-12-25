@@ -35,7 +35,7 @@ export async function openWhy(photo, app, { onChange, onClose } = {}) {
     if (mine !== turn) return;
     tell(photo, app, onChange);
     const sum = body.querySelector('.see-sum');
-    sum.innerHTML = `<p class="hint">${t('seeScanning')}</p>`;
+    sum.innerHTML = `<p class="hint busy" data-then="${t('seeScanning')}">${app.busyText(t('seeScanning'))}</p>`; // the example's photos have an answer before the AI is here
     const count = await scan(body.querySelector('.see'), photo, app, () => mine === turn);
     if (count) sum.innerHTML = `<p><b>${saysHtml(count, app)}</b></p>${sharesHtml(count, app)}<p class="hint">${t('seeHow')}</p>`;
   } catch (e) {
