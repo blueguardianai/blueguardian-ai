@@ -597,6 +597,23 @@ const app = [
     for (const what of ['ps-space', 'ps-plan', 'ps-ways']) if (!seen.some(c => c.includes(what))) wrong.push('no ' + what);
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
+  // The number of the slide opens the list of all of them: its rows lead there, the keys move in it, and Esc closes only the list.
+  ['the list of all slides does not lead to them', `(async () => {
+    const $ = s => document.querySelector(s), wrong = [], n = +$('#present-at').textContent.split(' / ')[1];
+    const key = k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    $('#present-at').click();
+    const rows = [...document.querySelectorAll('#present-list button')];
+    if (rows.length !== n || new Set(rows.map(b => b.textContent.slice(2))).size !== n || rows.some(b => b.textContent.length < 6)) wrong.push('its names: ' + rows.map(b => b.textContent).join(' | '));
+    if (document.activeElement !== rows[n - 1]) wrong.push('it does not say where we are');
+    key('ArrowDown');
+    if (document.activeElement !== rows[0]) wrong.push('the keys do not move in it');
+    rows[5].click();
+    if (!$('#present-list').hidden || !$('#present-at').textContent.startsWith('6 ')) wrong.push('it does not lead to slide 6');
+    $('#present-at').click();
+    key('Escape');
+    if (!$('#present-list').hidden || !$('#present').open) wrong.push('Esc does more than close it');
+    return wrong.join(', ') || true;
+  })()`, 0],
   // As a PDF: a page for every slide but the camera's, and nothing on it cut off (the photos from space are, by their frames).
   // By itself: the next slide comes.
   [null, "window.print = () => { window.printed = document.title; }, document.querySelector('#present-pdf').click()", 0],
@@ -658,9 +675,17 @@ const app = [
   [null, "document.querySelector('.tab[data-tab=data]').click(), document.querySelector('#check-go').click()", 500],
   ['what a jury may ask is not all there, or not open on paper', `(() => {
     dispatchEvent(new Event('beforeprint'));
-    const all = [...document.querySelectorAll('#asked details')], fine = d => d.open && d.lastChild.textContent.length > 60 && !/[{}]|NaN|undefined/.test(d.textContent);
-    return all.length === 12 && all.every(fine) && /\\d.*\\d/.test(all[0].lastChild.textContent) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
+    const all = [...document.querySelectorAll('#asked details')], says = d => d.querySelector('p').textContent, fine = d => d.open && says(d).length > 60 && !/[{}]|NaN|undefined/.test(d.textContent);
+    return all.length === 14 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
   })()`, 0],
+  [null, async ({ send, expect }) => {
+    await send('Emulation.setEmulatedMedia', { media: 'print' });
+    await expect('of the Data page more than the questions gets onto paper, or its end fades out', `(() => {
+      const main = getComputedStyle(document.querySelector('main')), cards = [...document.querySelectorAll('#data .card')].filter(c => c.checkVisibility());
+      return main.maskImage === 'none' && cards.length === 1 && !!cards[0].querySelector('#asked') || main.maskImage + ', ' + cards.length + ' cards';
+    })()`);
+    await send('Emulation.setEmulatedMedia', { media: '' });
+  }, 0],
   ['the check before a presentation does not get to its end', until("document.querySelectorAll('#check-list .ok, #check-list .no').length >= 6 && document.querySelectorAll('#check-list .ok').length >= 4"), 0],
   // A 3D Lab model: it is there, all of it once the print is done, and the slider takes layers off again.
   // Before it, where the litter comes from: the dashboard's finding leads to the beach's own ways, then those of all measured beaches.

@@ -1,6 +1,7 @@
 // Presentation: the project on a big screen, in slides made from the app's own data. The arrow keys, a clicker
-// (Page Up / Page Down), a click or a swipe move it, B or . makes the screen black, Esc ends it. For a stand at an
-// exhibition it runs by itself, and as a PDF it can be handed in.
+// (Page Up / Page Down), a click or a swipe move it, B or . makes the screen black, Esc ends it. The number of the slide opens
+// the list of all of them, for the questions afterwards. For a stand at an exhibition it runs by itself, and as a PDF it can be
+// handed in.
 import { t, lang } from './i18n.js';
 import { waysHtml } from './ideas.js';
 import { PROTOTYPES } from './ideas-data.js';
@@ -13,10 +14,15 @@ import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
 
 const $ = s => document.querySelector(s);
 const L = pair => pair[lang === 'el' ? 0 : 1];
-const dlg = $('#present'), stage = $('#present-stage'), bar = $('.ps-bar'), paper = $('#slides');
+const dlg = $('#present'), stage = $('#present-stage'), bar = $('.ps-bar'), paper = $('#slides'), where = $('#present-at'), list = $('#present-list');
 let slides = [], at = 0, leave, app, taken = [];
 let auto = false, next, round = 0, held = 0; // does it run by itself, when does it go on, how often did it start again, and how often did a sensor hold it
 
+// What the slides are called, in the list of all of them and next to the questions of a jury (app.js): a key of i18n.js, or a
+// name that is the same in both languages.
+const NAMES = { title: 'BlueGuardian AI', problem: 'prProblem', idea: 'prIdea', see: 'BlueVision AI', live: 'liveOpen', good: 'prGood', kit: 'Smart Monitoring Kit', space: 'prSpace', twin: 'tabTwin',
+  result: 'prResult', plan: 'planTitle', ways: 'prWays', lab: '3D Innovation Lab', end: 'prNow' };
+export const slideName = id => t(NAMES[id]);
 const head = (kicker, title) => `<p class="ps-kicker">${kicker}</p><h2>${title}</h2>`;
 const count = (to, before = '', after = '') => `<b class="ps-num" role="img" style="--to:${to}" aria-label="${before}${to}${after}">${before}<i></i>${after}</b>`; // counts up (style.css)
 const waves = `<div class="ps-sea" aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 2400 200" preserveAspectRatio="none"><path d="M0 60C200 ${20 + i * 8} 400 ${20 + i * 8} 600 60S1000 ${100 - i * 8} 1200 60S1600 ${20 + i * 8} 1800 60S2200 ${100 - i * 8} 2400 60V200H0Z"/></svg>`).join('')}</div>`;
@@ -46,47 +52,47 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
   // stay: how many seconds when it runs by itself. hands: it needs somebody, so it is left out there and on paper. soon: what
   // to get ready while the slide before it is on.
   return [
-    { stay: 8, html: `<section class="ps ps-title">${waves}<img class="ps-logo" src="../build/favicon.png" alt=""><p class="ps-kicker">${app.esc(school)}</p>
+    { id: 'title', stay: 8, html: `<section class="ps ps-title">${waves}<img class="ps-logo" src="../build/favicon.png" alt=""><p class="ps-kicker">${app.esc(school)}</p>
         <h1>BlueGuardian AI</h1><p class="ps-lead">${t('tagline')}</p><p class="ps-keys">${t('prKeys')}</p></section>` },
-    refs.length && greece && { stay: 16, html: `<section class="ps ps-two ps-problem"><div>${head(t('prProblem'), `${count(over)} ${t('prOf', { of: refs.length })}`)}
+    refs.length && greece && { id: 'problem', stay: 16, html: `<section class="ps ps-two ps-problem"><div>${head(t('prProblem'), `${count(over)} ${t('prOf', { of: refs.length })}`)}
         <p class="ps-lead">${t('prOver')}</p><p>${t('prLimit', { limit, median: `<b>${median}</b>`, times: Math.round(median / limit) })}</p><p class="ps-source">${t('cardSource')}</p></div>${map(greece, refs, own, limit)}</section>` },
-    { stay: 14, html: `<section class="ps ps-how">${head(t('prIdea'), t('prIdeaTitle'))}<ol>${steps.map(([ic, c, key], i) => `<li style="--c:var(--c-${c});--i:${i}"><span>${app.icon(ic)}</span><b>${t(key)}</b><p>${t(key + 'Text')}</p></li>`).join('')}</ol></section>` },
-    { stay: 20, html: `<section class="ps ps-two ps-see"><div class="ps-photo">${seeHtml(photos[0], app)}
+    { id: 'idea', stay: 14, html: `<section class="ps ps-how">${head(t('prIdea'), t('prIdeaTitle'))}<ol>${steps.map(([ic, c, key], i) => `<li style="--c:var(--c-${c});--i:${i}"><span>${app.icon(ic)}</span><b>${t(key)}</b><p>${t(key + 'Text')}</p></li>`).join('')}</ol></section>` },
+    { id: 'see', stay: 20, html: `<section class="ps ps-two ps-see"><div class="ps-photo">${seeHtml(photos[0], app)}
         <div class="ps-strip">${photos.map((p, i) => `<button type="button" data-photo="${i}" aria-label="${i + 1} / ${photos.length}"><img src="${app.url(p)}" alt=""></button>`).join('')}</div></div>
         <div>${head('BlueVision AI', t('prSees'))}<div class="ps-says" role="status"></div></div></section>`,
       enter: el => readPhotos(el, photos), print: el => readPhoto(el, photos[0]) },
-    canLive && { hands: true, html: `<section class="ps ps-live">${head(t('prTry'), t('prTryTitle'))}<p class="ps-lead">${t('prTryText')}</p>
+    canLive && { id: 'live', hands: true, html: `<section class="ps ps-live">${head(t('prTry'), t('prTryTitle'))}<p class="ps-lead">${t('prTryText')}</p>
         <button type="button" class="btn primary" data-main>${app.icon('camera')}${t('liveOpen')} <kbd>Enter</kbd></button>
         <ul>${[...app.CLASSES.map(c => [app.cname(c), c.color]), [t('somethingElse'), 'var(--else)']].map(([name, color]) => `<li style="--c:${color}"><i class="dot"></i>${name}</li>`).join('')}</ul></section>`,
       enter: el => { el.querySelector('[data-main]').onclick = () => openLive({ ...app, keep: files => taken.push(...files) }); } },
-    { stay: 16, html: `<section class="ps ps-two ps-good">${tested(measured)}<div>${head(t('prGood'), t('prGoodTitle'))}<div class="ps-nums">
+    { id: 'good', stay: 16, html: `<section class="ps ps-two ps-good">${tested(measured)}<div>${head(t('prGood'), t('prGoodTitle'))}<div class="ps-nums">
         <p>${count(share(measured.all.right, measured.all.photos), '', '%')}<span>${t('prRight')}</span></p>
         <p>${count(share(measured.all.litter, measured.all.photos), '', '%')}<span>${t('prLitter')}</span></p>
         ${score ? `<p>${count(share(score.after, score.n), '', '%')}<span>${t('prOwn', { n: score.n })}</span></p>` : ''}</div>
         <p class="ps-lead">${t('prPeople')}</p></div></section>` },
-    { stay: 13, html: `<section class="ps ps-two ps-kit"><div>${head('Smart Monitoring Kit', t('prKitTitle'))}<p class="ps-lead">${t('prKitText')}</p><p>${t('prKitWhy')}</p>
+    { id: 'kit', stay: 13, html: `<section class="ps ps-two ps-kit"><div>${head('Smart Monitoring Kit', t('prKitTitle'))}<p class="ps-lead">${t('prKitText')}</p><p>${t('prKitWhy')}</p>
         <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
         <div><div class="kit-now">${SENSED.filter(k => kit.read[k] != null).map(k => kitTile(k, kit.read[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
       enter: el => { showKit(el); el.querySelector('[data-way]')?.setAttribute('data-main', ''); return stopKit; } }, // Enter connects
-    space && { stay: 16, html: `<section class="ps ps-space"><div>${head('Copernicus', t('prSpace'))}<p class="ps-lead">${t('prSpaceText')}</p>${space.name === 'alimos' ? `<p>${t('spaceAirport')}</p>` : ''}<p>${t('prSpaceWhy')}</p>
+    space && { id: 'space', stay: 16, html: `<section class="ps ps-space"><div>${head('Copernicus', t('prSpace'))}<p class="ps-lead">${t('prSpaceText')}</p>${space.name === 'alimos' ? `<p>${t('spaceAirport')}</p>` : ''}<p>${t('prSpaceWhy')}</p>
         <p class="ps-source">${t('spaceSource', { years: yearsOf(space).join(', ') })}</p></div><div class="ps-sat"></div></section>`,
       soon: () => shows(space), enter: el => { sweep(fromSpace(el, space, twin)); }, print: el => fromSpace(el, space, twin) },
-    { stay: 7 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
+    { id: 'twin', stay: 7 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
         <p class="ps-source">${app.esc(twin.name)}${twin.demo ? ` · ${t('example')}` : ''}<br>${t('prTwinNote')}</p></section>`,
       soon: () => setTimeout(() => dlg.open && twinCode().then(code => code.warm()), 1200), enter: el => playTwin(el, twin), print: el => printTwin(el, twin) },
-    { stay: 13, html: `<section class="ps ps-result ${result.pct < 0 ? 'good' : 'bad'}">${head(result.demo ? t('prExample') : t('prResult'), `${count(Math.abs(result.pct), result.pct < 0 ? '−' : '+', '%')} ${t('prLess')}`)}
+    { id: 'result', stay: 13, html: `<section class="ps ps-result ${result.pct < 0 ? 'good' : 'bad'}">${head(result.demo ? t('prExample') : t('prResult'), `${count(Math.abs(result.pct), result.pct < 0 ? '−' : '+', '%')} ${t('prLess')}`)}
         <p class="ps-lead">${app.esc(result.site)}</p>
         <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
           <figcaption>${s.name}<b>${s.litter}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
-    plan && { stay: 16, html: planSlide(plan, head(`${app.esc(plan.name)}${plan.demo ? ` · ${t('example')}` : ''}`, t('planTitle'))), enter: el => movePlan(el, plan), print: el => movePlan(el, plan, true) },
-    ways && { stay: 16, html: `<section class="ps ps-ways"><div class="ps-head">${head(app.esc(ways.name), t('prWays'))}<p class="ps-lead">${t('prWaysText')}</p></div>${waysHtml(ways.from, ways.greece)}
+    plan && { id: 'plan', stay: 16, html: planSlide(plan, head(`${app.esc(plan.name)}${plan.demo ? ` · ${t('example')}` : ''}`, t('planTitle'))), enter: el => movePlan(el, plan), print: el => movePlan(el, plan, true) },
+    ways && { id: 'ways', stay: 16, html: `<section class="ps ps-ways"><div class="ps-head">${head(app.esc(ways.name), t('prWays'))}<p class="ps-lead">${t('prWaysText')}</p></div>${waysHtml(ways.from, ways.greece)}
         <p class="ps-source">${t('wayNote')}</p></section>`,
       soon: litter, print: litter, enter: el => el.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => { first = PROTOTYPES.findIndex(p => p.id === b.dataset.model) - round; go(at + 1); }; }) },
-    { stay: 17, html: `<section class="ps ps-two ps-lab"><div class="ps-model">${modelHtml(first)}</div>
+    { id: 'lab', stay: 17, html: `<section class="ps ps-two ps-lab"><div class="ps-model">${modelHtml(first)}</div>
         <div>${head('3D Innovation Lab', t('prLab', { n: PROTOTYPES.length }))}<div class="ps-models">${PROTOTYPES.map((p, i) => `<button type="button" data-model="${i}" style="--i:${i}" aria-label="${L(p.name)}"><img src="img/lab-${p.id}.jpg" alt=""></button>`).join('')}</div>
         <p>${t('prGame')}</p></div></section>`,
       enter: printModels },
-    { stay: 12, html: `<section class="ps ps-two ps-end">${waves}<div>${head(t('prEvery'), t('prNow'))}<p class="ps-lead">${t('prFree')}</p><p class="ps-url">${link}</p><p class="ps-thanks">${t('prThanks')}</p></div><figure class="ps-qr">${qr}</figure></section>` },
+    { id: 'end', stay: 12, html: `<section class="ps ps-two ps-end">${waves}<div>${head(t('prEvery'), t('prNow'))}<p class="ps-lead">${t('prFree')}</p><p class="ps-url">${link}</p><p class="ps-thanks">${t('prThanks')}</p></div><figure class="ps-qr">${qr}</figure></section>` },
   ].filter(Boolean);
 }
 
@@ -145,15 +151,28 @@ function readPhotos(el, photos) {
   return () => { turn++; };
 }
 
+const place = () => { where.textContent = `${at + 1} / ${slides.length}`; };
+// The list of all slides, above the number that opens it.
+function showList(on) {
+  list.hidden = !on;
+  where.setAttribute('aria-expanded', on);
+  if (!on) return;
+  list.innerHTML = slides.map((s, i) => `<li><button type="button"${i === at ? ' aria-current="true"' : ''}><i>${i + 1}</i>${slideName(s.id)}</button></li>`).join('');
+  list.querySelectorAll('button').forEach((b, i) => { b.onclick = () => go(i); });
+  list.querySelector('[aria-current]').focus();
+}
+where.onclick = () => showList(list.hidden);
+
 function go(i) {
   if (i < 0 || i >= slides.length) return;
+  showList(false);
   dlg.classList.remove('black');
   leave?.();
   stage.classList.toggle('back', i < at);
   at = i;
   stage.innerHTML = slides[i].html;
   leave = slides[i].enter?.(stage.firstElementChild);
-  $('#present-at').textContent = `${i + 1} / ${slides.length}`;
+  place();
   dlg.style.setProperty('--done', (i + 1) / slides.length);
   Object.assign(document.createElement('div'), { innerHTML: slides[i + 1]?.html ?? '' }); // its pictures load now, not when it comes
   slides[i + 1]?.soon?.();
@@ -187,7 +206,8 @@ let making = false; // the PDF
 async function print16x9() {
   if (making) return;
   making = true;
-  const on = slides.filter(s => !s.hands), soon = new Promise((_, no) => setTimeout(no, 45e3)), where = $('#present-at');
+  const on = slides.filter(s => !s.hands), soon = new Promise((_, no) => setTimeout(no, 45e3));
+  showList(false);
   bar.setAttribute('aria-busy', 'true');
   where.textContent = t('prPdfWait');
   paper.innerHTML = `<style>@page { size: 13.333in 7.5in; margin: 0; }</style>${on.map(s => s.html).join('')}`;
@@ -200,7 +220,7 @@ async function print16x9() {
   });
   making = false;
   bar.removeAttribute('aria-busy');
-  where.textContent = `${at + 1} / ${slides.length}`;
+  place();
   if (!dlg.open) return; // closed in the meantime
   const title = document.title;
   document.title = `BlueGuardian AI · ${t('prPdfName')}`; // the file's name
@@ -220,7 +240,8 @@ const refill = () => { if (filled && dlg.open && !document.fullscreenElement && 
 const asked = () => kitAsks() || document.querySelector('#live[open].waiting'); // may we use the camera, or which board?
 
 // data: see present() in app.js; it may take a moment, but full screen has to be asked for while the press is fresh.
-export async function openPresent(a, data) {
+// start: the slide to begin with, if not the title.
+export async function openPresent(a, data, start) {
   app = a;
   await fill();
   filled = !!document.fullscreenElement;
@@ -230,7 +251,7 @@ export async function openPresent(a, data) {
   stayAwake(true);
   round = 0;
   runs(false);
-  go(0);
+  go(Math.max(0, slides.findIndex(s => s.id === start)));
   move();
 }
 dlg.onclose = () => {
@@ -248,6 +269,7 @@ dlg.onclose = () => {
 };
 document.addEventListener('fullscreenchange', () => { // left full screen: with the camera open only that closes
   if (document.fullscreenElement || !dlg.open || making || asked()) return; // Firefox leaves it to ask its question
+  if (!list.hidden) return showList(false);
   const top = document.querySelector('#why[open]') ?? document.querySelector('#live[open]') ?? dlg;
   top.close();
 });
@@ -262,6 +284,13 @@ function press(e) {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyP') { e.preventDefault(); return void print16x9(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key, main = stage.querySelector('[data-main]:not([hidden])');
+  if (!list.hidden) { // in the list of all slides the keys move from name to name
+    const rows = [...list.querySelectorAll('button')], by = { ArrowDown: 1, ArrowUp: -1 }[key];
+    if (key === ' ' || key === 'Enter') return; // presses the one with the focus
+    if (by) rows.at((rows.indexOf(document.activeElement) + by) % rows.length).focus();
+    if (key === 'Escape') { showList(false); where.focus(); }
+    if (by || key === 'Escape') return e.preventDefault();
+  }
   if (e.code === 'KeyB' || key === '.') dlg.classList.toggle('black');
   else if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(key)) go(at + 1);
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(key)) go(at - 1);
@@ -279,7 +308,10 @@ stage.onpointerup = e => {
   swiped = true;
   go(at + (by < 0 ? 1 : -1));
 };
-stage.onclick = e => { if (!swiped && !e.target.closest('button, a, input, .see')) go(at + 1); };
+stage.onclick = e => {
+  if (!list.hidden) showList(false);
+  else if (!swiped && !e.target.closest('button, a, input, .see')) go(at + 1);
+};
 $('#present-next').onclick = () => go(at + 1);
 $('#present-back').onclick = () => go(at - 1);
 $('#present-auto').onclick = e => { e.stopPropagation(); runs(!auto); stage.focus({ preventScroll: true }); };

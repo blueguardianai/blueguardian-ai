@@ -15,7 +15,7 @@ import { beachPicture, resultPicture, openCard } from './card.js';
 import { canKit, openKit, SENSED, SENSORS } from './kit.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive, cameraProblem } from './live.js';
-import { openPresent } from './present.js';
+import { openPresent, slideName } from './present.js';
 import { columns, line, strip, dumbbell, plot } from './charts.js';
 import { loadSea, usualAt, usualOn } from './sea.js';
 import { loadSpace, photoAt, shows } from './space.js';
@@ -1711,8 +1711,8 @@ async function slideData() {
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };
 }
-const present = () => openPresent(ai, slideData());
-$('#present-open').onclick = present;
+const present = start => openPresent(ai, slideData(), start);
+$('#present-open').onclick = () => present();
 
 // ---------- printable report ----------
 
@@ -2229,12 +2229,15 @@ const TRIES = [
   ['ckKit', () => canKit ? [true, t('ckKit')] : [false, t('ckNoKit')]],
   ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
 ];
-// What a jury may ask, with short answers from the app's own numbers: to rehearse with.
+// What a jury may ask, with short answers from the app's own numbers and the slide that shows it: to rehearse with.
+const ASKED = { limit: 'problem', worked: 'result', right: 'good', trained: 'see', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', cost: 'end', offline: 'end', made: null, next: 'plan' };
 async function renderAsked() {
   await refReady;
   const { all } = MEASURED, share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;
-  const facts = { 1: { n: refBeaches.length, over }, 3: { n: all.photos, right: share(all.right), litter: share(all.litter) }, 4: { of: CLASSES[0].prompts.length } };
-  $('#asked').innerHTML = Array.from({ length: 12 }, (_, i) => `<details><summary>${t(`asked${i + 1}`)}</summary><p>${t(`reply${i + 1}`, facts[i + 1])}</p></details>`).join('');
+  const facts = { limit: { n: refBeaches.length, over }, right: { n: all.photos, right: share(all.right), litter: share(all.litter) }, trained: { of: CLASSES[0].prompts.length } };
+  $('#asked').innerHTML = Object.entries(ASKED).map(([k, slide]) => `<details><summary>${t('q_' + k)}</summary><p>${t('a_' + k, facts[k])}</p>
+    ${slide ? `<button type="button" class="link" data-slide="${slide}">${t('askedSlide', { name: slideName(slide) })}${icon('arrow')}</button>` : ''}</details>`).join('');
+  document.querySelectorAll('#asked [data-slide]').forEach(b => { b.onclick = () => present(b.dataset.slide); });
 }
 addEventListener('beforeprint', () => document.querySelectorAll('#asked details').forEach(d => { d.open = true; })); // on paper with the answers
 $('#check-go').onclick = async () => {

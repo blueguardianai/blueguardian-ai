@@ -1026,11 +1026,23 @@ button, a, .btn { touch-action: manipulation; }
   /* Ctrl+P prints the page one is on; the report and the slides, once made, are printed alone. */
   body > :not(main, #slides), body:has(#report > *) :is(main > :not(#compare), #compare > :not(#report)), body:has(#slides > *) > main { display: none !important; }
   main { padding: 0; }
+  main.scroll-fade { mask-image: none; animation: none; overflow: clip visible; } /* the last line of a page faded out, or was cut */
   main, #slides { print-color-adjust: exact; -webkit-print-color-adjust: exact; } /* bars and dots too, not only ink */
   body:has(#report > *) #compare { display: block; }
   .page :is(.btn, .seg, .leaflet-top) { display: none; }
   .page :is(.card, .photo, .beach-card, .plot, .asked details) { break-inside: avoid; }
-  .page .card:has(.asked) { break-inside: auto; }
+  .cmp { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .protos { zoom: .88; } /* four on a sheet */
+  .proto .shot img { aspect-ratio: 2; }
+  .proto .shot .why-btn { display: none; }
+  .page .ways { break-inside: auto; } /* longer than a sheet: it starts below what is there already */
+  .ways-list > li { break-inside: avoid; }
+  #data > .head, #data .settings > :not(#asked-card) { display: none !important; } /* of this page only the questions are for paper */
+  #data :is(.settings, .asked) { display: block; }
+  #data #asked-card { break-inside: auto; border: 0; padding: 0; font-size: 10.5pt; }
+  #asked summary { min-height: 0; padding: 7px 0 4px; }
+  #asked p { padding-bottom: 8px; }
+  #asked .link { margin: -2px 0 9px 24px; }
   details::details-content { transition: none !important; } /* what opens for the printer is open at once */
   #report { display: block; font-size: 10.5pt; line-height: 1.4; }
   #report header { display: flex; gap: 14px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid var(--accent); margin-bottom: 14px; }
@@ -1499,6 +1511,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .asked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 0 32px; align-items: start; margin-top: 10px; }
 .asked details { border-top: 1px solid var(--line); }
 .asked summary { min-height: 44px; padding: 8px 0; font-weight: 600; line-height: 1.35; }
+.asked .link { margin: -4px 0 14px 24px; }
 .asked p { padding: 0 0 14px 24px; color: var(--muted); text-wrap: pretty; }
 .how summary h2 { margin: 0; }
 .how > div { padding: 16px 4px 4px; }
@@ -1783,8 +1796,15 @@ a.btn { text-decoration: none; color: var(--text); }
 .ps-qr svg { display: block; width: 100%; height: auto; }
 
 .ps-bar { position: absolute; right: 14px; bottom: 16px; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 14px; font-size: 14px; background: color-mix(in oklch, var(--overlay) 82%, transparent); border: 1px solid var(--line); backdrop-filter: blur(10px); transition: opacity .3s; }
-.ps-bar span { min-width: 6ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ps-bar .btn { background: none; border-color: transparent; box-shadow: none; }
+.ps-bar #present-at { min-width: 7ch; padding-inline: 4px; justify-content: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ps-bar [aria-expanded=true]::after { display: none; }
+/* All slides, for the questions afterwards. Large: everybody sees it. */
+#present-list { position: absolute; right: -1px; bottom: calc(100% + 8px); width: max-content; max-width: calc(100vw - 28px); max-height: calc(100dvh - 96px); overflow-y: auto; margin: 0; padding: 6px; list-style: none; font-size: clamp(14px, calc(var(--u) * 1.05), 24px); line-height: 1.3; background: var(--overlay); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--elev); }
+#present-list button { display: flex; align-items: baseline; gap: .8em; width: 100%; padding: .42em 1em .42em .5em; border-radius: 10px; text-align: start; }
+#present-list i { min-width: 1.5em; text-align: end; font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); }
+#present-list [aria-current] { font-weight: 650; background: color-mix(in oklch, var(--accent) 14%, transparent); }
+@media (hover: hover) { #present-list button:hover { background: var(--sunken); } }
 #present.still .ps-bar:not(:focus-within, [aria-busy=true]) { opacity: 0; }
 .ps-bar [data-tip]::after { left: auto; right: 0; top: auto; bottom: calc(100% + 12px); translate: 0 3px; }
 @media (hover: hover) { .ps-bar [data-tip]:hover::after { translate: 0 0; } }

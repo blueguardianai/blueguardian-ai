@@ -253,7 +253,7 @@
           <button class="btn" id="check-go"><svg class="i"><use href="#i-screen"/></svg><span data-t="ckGo"></span></button>
           <div role="status"><ul class="ready-list" id="check-list"></ul></div>
         </div>
-        <div class="card wide"><h2 data-t="askedTitle"></h2><p data-t="askedText"></p><div class="asked" id="asked"></div></div>
+        <div class="card wide" id="asked-card"><h2 data-t="askedTitle"></h2><p data-t="askedText"></p><div class="asked" id="asked"></div></div>
         <div class="card" id="offline-card"><h2 data-t="offTitle"></h2><p id="offline-text"></p>
           <ul class="ready-list" id="offline-list"></ul>
           <div class="row"><button class="btn primary" id="offline-get"><svg class="i"><use href="#i-download"/></svg><span></span></button></div>
@@ -384,11 +384,12 @@
   <dialog id="present" data-t-aria-label="present">
     <div id="present-stage" tabindex="-1" autofocus></div>
     <footer class="ps-bar"><button type="button" class="btn icon" id="present-back" data-t-aria-label="introBack"><svg class="i"><use href="#i-back"/></svg></button>
-      <span id="present-at"></span>
+      <button type="button" class="btn" id="present-at" aria-expanded="false" aria-controls="present-list" data-t-tip="prAll"></button>
       <button type="button" class="btn icon" id="present-next" data-t-aria-label="introNext"><svg class="i"><use href="#i-arrow"/></svg></button>
       <button type="button" class="btn icon" id="present-auto"></button>
       <button type="button" class="btn" id="present-pdf" data-t-tip="prPdf" data-t-aria-label="prPdf">PDF</button>
-      <button type="button" class="btn icon" id="present-close" data-t-aria-label="close"><svg class="i"><use href="#i-x"/></svg></button></footer>
+      <button type="button" class="btn icon" id="present-close" data-t-aria-label="close"><svg class="i"><use href="#i-x"/></svg></button>
+      <ol id="present-list" data-t-aria-label="prAll" hidden></ol></footer>
   </dialog>
   <div id="slides"></div>
   <dialog id="why" class="sheet" aria-labelledby="why-title"><div id="why-body"></div></dialog>
