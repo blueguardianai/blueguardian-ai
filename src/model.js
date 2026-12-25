@@ -38,7 +38,8 @@ void main() { p = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * reach; g
 in vec2 p; uniform float reach, square; uniform sampler2D shade; out vec4 o;
 float grid(float s) { vec2 g = p / s, d = (.5 - abs(fract(g) - .5)) / fwidth(g); return 1. - min(min(d.x, d.y), 1.); }
 void main() {
-  float s = textureLod(shade, p / reach * .5 + .5, 2.5).r * .6, g = max(grid(square) * .14, grid(square * 5.) * .32);
+  float s = 0., g = max(grid(square) * .14, grid(square * 5.) * .32);
+  for (int i = 0; i < 4; i++) s += textureLod(shade, p / reach * .5 + .5 + (vec2(i & 1, i >> 1) - .5) * .014, 2.).r * .15; // soft
   o = vec4(vec3(.5) * g * (1. - s), s + g * (1. - s)) * smoothstep(1., .55, length(p) / reach);
 }`];
 // The shadow on the floor: the model pressed flat from many directions around straight above, one light grey over the other.
@@ -109,6 +110,7 @@ function start() {
   const shade = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, shade);
   gl.texStorage2D(gl.TEXTURE_2D, 4, gl.R8, SHADE_SIDE, SHADE_SIDE); // and smaller copies of it: read from one of those it is soft
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shade, 0);
   gl.bindRenderbuffer(gl.RENDERBUFFER, gl.createRenderbuffer());
   gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, SHADE_SIDE, SHADE_SIDE);

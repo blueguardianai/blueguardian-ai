@@ -295,11 +295,13 @@ async function film(chrome, lang) {
       await tab('ideas');
       await wait(500);
       await scroll('main', '[data-model=turtle-guard]', 1300);
+      await app(`void Object.defineProperty(app, 'devicePixelRatio', { value: 2 })`); // the model is drawn finer: the film goes near it
       await click('[data-model=turtle-guard]', 500, .5, .5);
       await until('the 3D model', `$('#model .turn.ready canvas')`);
       caption('print');
-      await wait(5300);
-      const hand = await move('#model canvas', 400, .3, .55), way = { x: 330, y: 40 };
+      await zoom('#model .turn', 1.5, 1000);
+      await wait(4300);
+      const hand = await move('#model canvas', 400, .22, .55), way = { x: 460, y: 50 };
       await mouse('mousePressed', hand, { button: 'left', clickCount: 1 });
       js(`stage.point(${JSON.stringify({ x: hand.x + way.x, y: hand.y + way.y })}, 1300)`);
       for (let i = 1; i <= 40; i++) { // as evenly as stage.point() moves the pointer
@@ -308,8 +310,9 @@ async function film(chrome, lang) {
         await mouse('mouseMoved', { x: hand.x + way.x * by, y: hand.y + way.y * by }, { button: 'left', buttons: 1 });
       }
       await mouse('mouseReleased', { x: hand.x + way.x, y: hand.y + way.y }, { button: 'left', clickCount: 1 });
-      await wait(500);
-      await click('#model [data-close]', 500);
+      await wait(700);
+      js(`stage.zoom(null, 1, 500)`);
+      await click('#model [data-close]', 600);
       await wait(250);
     },
     async game() {
