@@ -9,8 +9,11 @@ import { KINDS, BUOY, HALF, colors, lay, places, shoreline } from './shapes.js';
 import { kitTile, SENSED } from './kit.js';
 import { usualAt, seaYears } from './sea.js';
 import { photoAt, files, spot, spaceView, spaceText } from './space.js';
+import { year } from './plan.js';
+import { PLANS, planName, bestPlan, planCard } from './ahead.js';
 
 const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', STEP = 3000, FLY = 1500; // milliseconds from one visit to the next when it plays, and from the beach up to the satellite
+const PAPER = [656, 400]; // how large the picture is on a sheet of A4: the shape is in style.css
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const show = (v, digits = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
@@ -62,15 +65,21 @@ function solid() {
 }
 
 // Was the beach cleaned between these two visits? Then the litter went into the bin, and not back to the sea.
-const cleaned = (visits, a, b) => a < b && (visits[a].stage === 'action' || visits.slice(a + 1, b + 1).some(o => o.stage === 'action' || o.stage === 'after'));
+const cleaned = (visits, a, b) => !!visits[b].soon || a < b && (visits[a].stage === 'action' || visits.slice(a + 1, b + 1).some(o => o.stage === 'action' || o.stage === 'after'));
 
-// beach: { name, lat, lon, limit, visits: [{ date, stage, litter, items, temp, ph }] }, the oldest visit first.
+// beach: { name, lat, lon, limit, visits: [{ date, stage, litter, items, temp, ph }], plan }, the oldest visit first. With a
+// plan (pace() in plan.js) the time line goes on for a year: how the beach would look then on its worst day, with one of PLANS.
 // from: the visit to start playing at; without it, it shows the last one. up: begin at the satellite; 'down': and come down
-// from there first. then(i): hears which visit is shown, and when it goes up or down.
+// from there first. ahead: begin with the year ahead. then(i): hears which visit is shown, and when it goes up or down.
 export const warm = picture; // it takes a moment the first time
 export function twinIn(box, beach, options = {}) {
   on?.stop();
-  const { visits, limit } = beach, { from, then } = options, photo = photoAt(beach), last = visits.length - 1, top = Math.max(1, ...visits.map(o => o.litter ?? 0)), counted = visits.some(o => o.litter != null);
+  const { visits: seen, limit, plan } = beach, { from, then } = options, photo = photoAt(beach), last = seen.length - 1, top = Math.max(1, ...seen.map(o => o.litter ?? 0)), counted = seen.some(o => o.litter != null);
+  // The year ahead has a beach for every plan; what lies there is of the same kinds as so far. In the time line they are one step.
+  const kinds = {}, end = plan ? seen.length : last;
+  for (const o of plan ? seen : []) for (const [k, n] of Object.entries(o.items ?? {})) kinds[k] = (kinds[k] ?? 0) + n;
+  const visits = [...seen, ...(plan ? PLANS : []).map(weeks => ({ soon: true, weeks, stage: 'soon', litter: year(plan, weeks, limit).most, items: kinds }))];
+  let chosen = plan && bestPlan(beach);
   box.innerHTML = `
     <div class="twin-scene">
       <div class="twin-now"><p class="twin-day"></p><p class="twin-num"><b></b> <span></span></p></div><p class="twin-eu" role="status"></p>
@@ -78,29 +87,32 @@ export function twinIn(box, beach, options = {}) {
       ${photo ? '<button type="button" class="twin-up"></button>' : ''}<div class="twin-tools"><button type="button" class="btn icon" data-rest data-tip="${t('twinRest')}" aria-label="${t('twinRest')}">${icon('refresh')}</button>${document.fullscreenEnabled
         ? `<button type="button" class="btn icon" data-full data-tip="${t('mapFull')}" aria-label="${t('mapFull')}">${icon('expand')}</button>` : ''}</div></div>
     </div>
-    <div class="twin-time" ${last ? '' : 'hidden'}><button type="button" class="btn primary" data-play></button>
-      <div class="twin-days" role="group" aria-label="${t('twinTime')}">${visits.map((o, i) => `<button type="button" data-visit="${i}" style="--v:${((o.litter ?? 0) / top).toFixed(3)}"><b>${o.litter == null ? '' : `${show(o.litter)}<span class="vh"> ${
-        t(o.litter === 1 ? 'item' : 'items')}</span>`}</b><i></i><span>${stage(o) || day(o.date, { year: 'numeric' })}</span><small>${day(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}</div></div>`;
+    <div class="twin-time" ${end ? '' : 'hidden'}><button type="button" class="btn primary" data-play></button>
+      <div class="twin-days" role="group" aria-label="${t('twinTime')}">${seen.map((o, i) => `<button type="button" data-visit="${i}" style="--v:${((o.litter ?? 0) / top).toFixed(3)}"><b>${o.litter == null ? '' : `${show(o.litter)}<span class="vh"> ${
+        t(o.litter === 1 ? 'item' : 'items')}</span>`}</b><i></i><span>${stage(o) || day(o.date, { year: 'numeric' })}</span><small>${day(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}${plan ? `<button type="button" class="soon"><b></b><i></i><span>${t('planGuess')}</span><small>${t('planSoon')}</small></button>` : ''}</div></div>`;
   const $ = s => box.querySelector(s), scene = $('.twin-view'), row = $('.twin-days'), days = [...row.children], [sky, buoy] = box.querySelectorAll('.twin-chip'), tip = $('.twin-tip');
-  let at = from ?? last, timer, counting, playing = false, space; // space: the view from there, once somebody has gone up
+  let at = from ?? (options.ahead && plan ? seen.length + chosen : last), timer, counting, playing = false, space; // space: the view from there, once somebody has gone up
 
+  // The two chips stay next to the satellite (right of it) and the buoy (left of it), but inside the picture. at: from 0 to 1 across
+  // and down. 100% is the chip itself.
+  const chips = () => [sky, buoy].filter(c => !c.hidden), within = (v, size) => `clamp(8px, ${v}, ${size - 8}px - 100%)`;
+  const beside = (c, at, w, h) => `${within(`${(at[0] * w).toFixed(1)}px - ${c === sky ? 0 : 100}%`, w)} ${within(`${(at[1] * h).toFixed(1)}px - 50%`, h)}`;
   const mine = on = {
     box, beach, options, photo, per: 1, up: false, // per: how many counted pieces one in the picture stands for
     get at() { return at; },
+    plan: plan && { get on() { return at > last; }, get chosen() { return chosen; }, show: () => { play(false); step(end); }, choose(i) { chosen = i; ahead(); go(seen.length + i, true); } },
     only: kind => pic.only(kind),
     icons: kinds => pic.icons(kinds),
     paper() { // the picture as it is now, for the printer: it cannot take one that WebGL draws
       if (mine.up) return; // photos
-      const c = pic.photo(at, 1600, Math.round(1600 * scene.clientHeight / scene.clientWidth) || 1000, false);
+      const [w, h] = PAPER, c = pic.photo(at, w * 2.5, h * 2.5, false);
       scene.querySelector('.twin-paper')?.remove();
       if (c) canvas.after(Object.assign(c, { className: 'twin-paper' }));
+      for (const chip of chips()) chip.style.setProperty('--paper', beside(chip, c?.at[chip.dataset.at] ?? chip.at, w, h));
     },
-    look(where, spots) { // the two chips stay next to the satellite and the buoy, but inside the picture
-      const { clientWidth: w, clientHeight: h } = scene, within = (v, a, b) => Math.min(b, Math.max(a, v)).toFixed(1);
-      for (const c of [sky, buoy]) if (!c.hidden) {
-        const [x, y] = where(spots[c.dataset.at]);
-        c.style.translate = `${within(x * w - (c === sky ? 0 : c.wide), 8, w - c.wide - 8)}px ${within(y * h - c.tall / 2, 8, h - c.tall - 8)}px`;
-      }
+    look(where, spots) {
+      const { clientWidth: w, clientHeight: h } = scene;
+      for (const chip of chips()) chip.style.translate = beside(chip, chip.at = where(spots[chip.dataset.at]), w, h);
     },
     stop() {
       clearTimeout(timer);
@@ -116,8 +128,8 @@ export function twinIn(box, beach, options = {}) {
 
   const counts = visits.map((o, i) => visits.slice(0, i + 1).findLast(v => v.litter != null)?.litter); // what is on the sand: at a visit without a count what was there before it
   let shown = counts[at]; // the number runs from one count to the next
-  function number(n) {
-    const out = $('.twin-num b'), a = shown ?? 0, start = performance.now();
+  function number(n, quick) {
+    const out = $('.twin-num b'), a = quick ? n : shown ?? 0, start = performance.now();
     cancelAnimationFrame(counting);
     shown = n;
     const run = now => {
@@ -127,28 +139,31 @@ export function twinIn(box, beach, options = {}) {
     };
     if (n == null) out.textContent = '–'; else run(start);
   }
-  const measure = () => { for (const c of [sky, buoy]) [c.wide, c.tall] = [c.offsetWidth, c.offsetHeight]; };
-  const sizes = new ResizeObserver(measure); // they grow on a big screen
-  sizes.observe(sky);
-  sizes.observe(buoy);
-  function words() {
-    const o = visits[at], n = o.litter, before = counts[at], here = usualAt(beach.lat, beach.lon, o.date), eu = $('.twin-eu');
-    $('.twin-day').innerHTML = `${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}${day(o.date)}`;
-    number(before);
-    $('.twin-num span').textContent = before == null ? '' : t('twinItems');
+  const place = () => Math.min(at, seen.length), step = i => go(i > last ? seen.length + chosen : i); // in the time line
+  function ahead() { // the last step in it
+    const b = row.querySelector('.soon'), n = visits[seen.length + chosen].litter;
+    b.firstChild.innerHTML = `${show(n)}<span class="vh"> ${t('items')}, ${planName(PLANS[chosen])}</span>`;
+    b.style.setProperty('--v', Math.min(1, n / top).toFixed(3));
+  }
+  function words(quick) {
+    const o = visits[at], n = o.litter, before = counts[at], here = !o.soon && usualAt(beach.lat, beach.lon, o.date), eu = $('.twin-eu');
+    $('.twin-day').innerHTML = o.soon ? `<span class="stage soon">${t('planGuess')}</span>${planName(o.weeks)}`
+      : `${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}${day(o.date)}`;
+    number(before, quick);
+    $('.twin-num span').textContent = before == null ? '' : t(o.soon ? 'planMost' : 'twinItems');
     $('.twin-num').classList.toggle('old', n == null);
     eu.className = `twin-eu ${n == null ? '' : n <= limit ? 'good' : 'bad'}`;
     eu.textContent = n == null ? t(!counted ? 'twinNone' : before != null ? 'twinLast' : 'twinNotYet')
-      : n <= limit ? t('underLimit') : t('timesOver', { x: show(n / limit, n / limit < 10 ? 1 : 0) });
+      : n <= limit ? t(o.soon ? 'planUnder' : 'underLimit') : t('timesOver', { x: show(n / limit, n / limit < 10 ? 1 : 0) });
     sky.hidden = !here;
     if (here) sky.innerHTML = `${icon('sat')}<span><b>${show(here.from)}–${show(here.to)} °C</b><small>${t('twinUsual', { month: inMonth(o.date) })}</small></span>`;
     buoy.hidden = o.temp == null && o.ph == null;
     buoy.innerHTML = [o.temp != null && `${icon('thermometer')}<b>${show(o.temp)} °C</b>`, o.ph != null && `${icon('droplet')}<b>pH ${show(o.ph)}</b>`].filter(Boolean).join('');
-    measure();
     pic.space(!!here);
     tip.hidden = true;
-    days.forEach((b, i) => { b.setAttribute('aria-pressed', i === at); b.tabIndex = i === at ? 0 : -1; });
-    row.scrollTo({ left: days[at].offsetLeft - (row.clientWidth - days[at].offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' }); // only the row moves, not the page
+    const now = days[place()];
+    days.forEach(b => { b.setAttribute('aria-pressed', b === now); b.tabIndex = b === now ? 0 : -1; });
+    row.scrollTo({ left: now.offsetLeft - (row.clientWidth - now.offsetWidth) / 2, behavior: quick || calm.matches ? 'auto' : 'smooth' }); // only the row moves, not the page
     then?.(at);
   }
 
@@ -193,12 +208,12 @@ export function twinIn(box, beach, options = {}) {
   }
   if (lift) lift.onclick = () => fly(!mine.up);
 
-  function go(i) {
+  function go(i, quick) {
     if (mine.up) fly(false);
     if (i === at) return;
     pic.to(i, true, cleaned(visits, at, i));
     at = i;
-    words();
+    words(quick);
   }
   function play(yes) { // from where it is
     const first = STEP / 2 + (yes && mine.up ? FLY : 0);
@@ -208,20 +223,20 @@ export function twinIn(box, beach, options = {}) {
     $('[data-play]').innerHTML = `${icon(yes ? 'pause' : 'play')}<span>${t(yes ? 'yearsPause' : 'twinPlay')}</span>`; // on a small screen without the words
     const next = () => {
       if (!scene.clientWidth) return play(false); // the page was left
-      go(at + 1);
-      if (at < last) timer = setTimeout(next, STEP); else play(false);
+      step(place() + 1);
+      if (place() < end) timer = setTimeout(next, STEP); else play(false);
     };
     if (yes) timer = setTimeout(next, first);
   }
-  $('[data-play]').onclick = () => { if (!playing && at === last) go(0); play(!playing); }; // at the end it starts again
-  days.forEach((b, i) => { b.onclick = () => { play(false); go(i); }; });
+  $('[data-play]').onclick = () => { if (!playing && place() >= last) step(0); play(!playing); }; // at the end it starts again
+  days.forEach((b, i) => { b.onclick = () => { play(false); step(i); }; });
   row.onkeydown = e => {
-    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key], to = e.key === 'Home' ? 0 : e.key === 'End' ? last : by && Math.min(last, Math.max(0, at + by));
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key], to = e.key === 'Home' ? 0 : e.key === 'End' ? end : by && Math.min(end, Math.max(0, place() + by));
     if (to == null || box.closest('#present')) return; // there the arrows move the slides
     e.preventDefault();
     play(false);
-    go(to);
-    days[at].focus({ preventScroll: true });
+    step(to);
+    days[to].focus({ preventScroll: true });
   };
   $('[data-rest]').onclick = () => { pic.rest(); canvas.focus({ preventScroll: true }); }; // the button goes away
   $('[data-full]')?.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()));
@@ -244,7 +259,7 @@ export function twinIn(box, beach, options = {}) {
   for (const kind of ['pointermove', 'pointerup']) scene.addEventListener(kind, ask, true);
   scene.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') tip.hidden = true; });
 
-  words();
+  if (plan) ahead();
   const start = () => play(from != null && at < last);
   if (lift && options.up) {
     play(false);
@@ -257,6 +272,7 @@ export function twinIn(box, beach, options = {}) {
     } else scene.classList.add('up');
   } else start();
   if (lift) sign();
+  words(true); // last: the time line knows its width once the button next to it has its name
   return mine;
 }
 addEventListener('beforeprint', () => on?.box.closest('.page.active') && on.paper());
@@ -287,13 +303,16 @@ let page = null; // what it shows: { key, now, facts }
 const small = {}; // the little pictures of the kinds, once they are drawn
 
 // Each visit of the beach also has { notes, photos: [{ url, name, color }] }, or { url, busy } while the AI has no answer yet: what to say meanwhile.
-// wire(box): lets photos open. source: who counted. up: begin at the satellite.
-export function showTwin(box, beach, { wire, source, up, ways }) {
+// wire(box): lets photos open. source: who counted. up: begin at the satellite; ahead: with the year ahead. save: keeps a file.
+export function showTwin(box, beach, { wire, source, up, ahead, ways, save, hint }) {
   const key = JSON.stringify([beach.name, beach.lat, beach.lon, beach.visits.map(o => [o.date, o.stage, o.litter, o.items, ...SENSED.map(k => o[k])])]);
   let now = page?.now, chosen = page?.chosen; // chosen: the kind that stands out, as long as a visit has it
   const facts = i => {
-    if (now.up) { box.querySelector('.twin-facts').innerHTML = spaceText(now.photo); return; }
-    const o = beach.visits[i], items = Object.entries(o.items ?? {}).filter(([k, n]) => n > 0 && KINDS.includes(k)).sort((a, b) => b[1] - a[1]), side = box.querySelector('.twin-facts');
+    const side = box.querySelector('.twin-facts');
+    now = page.now = on; // another one, if the graphics card has begun anew
+    if (now.up) { side.innerHTML = spaceText(now.photo); return; }
+    if (now.plan?.on) { if (!side.querySelector('.twin-plan')) planCard(side, beach, { get chosen() { return now.plan.chosen; }, choose: i => now.plan.choose(i) }, { ways, save }); now.only(null); return; } // the slider stays in the hand
+    const o = beach.visits[i], items = Object.entries(o.items ?? {}).filter(([k, n]) => n > 0 && KINDS.includes(k)).sort((a, b) => b[1] - a[1]);
     const here = usualAt(beach.lat, beach.lon, o.date), read = SENSED.filter(k => o[k] != null), missing = items.map(([k]) => k).filter(k => !small[k]);
     if (missing.length) Object.assign(small, now.icons(missing));
     side.innerHTML = `
@@ -306,7 +325,7 @@ export function showTwin(box, beach, { wire, source, up, ways }) {
         aria-label="${t('photoOf', { i: n + 1, n: o.photos.length })}${p.name ? `: ${esc(p.name)}` : ''}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.name ? `<span style="--c:${p.color}"><i class="dot"></i>${esc(p.name)}</span>`
         : p.busy ? `<span class="busy">${esc(p.busy)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
       ${o.notes ? `<section class="card"><h2>${t('fNotes')}</h2><p class="notes">${esc(o.notes)}</p></section>` : ''}
-      <p class="hint">${t('twinWhere')}</p>${source ? `<p class="hint">${source}</p>` : ''}`;
+      <p class="hint">${t('twinWhere')}</p>${[source, hint].filter(Boolean).map(s => `<p class="hint">${s}</p>`).join('')}`;
     wire(side);
     side.querySelector('.twin-ways')?.addEventListener('click', ways);
     const kinds = [...side.querySelectorAll('[data-kind]')], choose = kind => {
@@ -321,11 +340,11 @@ export function showTwin(box, beach, { wire, source, up, ways }) {
     }; });
   };
   if (page?.key !== key || on !== now) { // else it is the same beach, only the AI has read on
-    up ??= now?.up; // the next beach is seen from where the last one was
+    if (!ahead) up ??= now?.up; // the next beach is seen from where the last one was
     page = chosen = null;
     box.innerHTML = '<div class="card twin-card"></div><div class="twin-facts"></div>';
-    now = twinIn(box.firstElementChild, beach, { up, then: i => page?.facts(i) });
-  }
+    now = twinIn(box.firstElementChild, beach, { up, ahead, then: i => page?.facts(i) });
+  } else if (ahead) now.plan?.show();
   page = { key, now, facts, chosen };
   facts(now.at);
 }

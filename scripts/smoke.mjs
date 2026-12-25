@@ -594,7 +594,7 @@ const app = [
       if (slide.matches('.ps-twin') && !slide.querySelector('.twin-view canvas')) wrong.push(i + ': no digital twin');
       if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     }
-    for (const what of ['ps-space', 'ps-ways']) if (!seen.some(c => c.includes(what))) wrong.push('no ' + what);
+    for (const what of ['ps-space', 'ps-plan', 'ps-ways']) if (!seen.some(c => c.includes(what))) wrong.push('no ' + what);
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
   // As a PDF: a page for every slide but the camera's, and nothing on it cut off (the photos from space are, by their frames).
@@ -786,6 +786,36 @@ const app = [
     await expect('the digital twin is not on paper', "(() => { dispatchEvent(new Event('beforeprint')); const s = getComputedStyle(document.querySelector('.twin-paper')); return s.display === 'block' && s.opacity === '1' || s.display + ', opacity ' + s.opacity; })()");
     await send('Emulation.setEmulatedMedia', { media: '' });
   }, 0],
+  // The year ahead, from the finding on the dashboard: the slider says how often it is cleaned; the words, the chart and the beach follow.
+  [null, "document.querySelector('.tab[data-tab=dashboard]').click()", 700],
+  [null, "document.querySelector('#insights [data-go=twin]').click()", 0],
+  ['the finding does not lead to the year ahead', until("document.querySelector('.page.active .twin-plan .plan-chart svg') && document.querySelector('.twin-days .soon[aria-pressed=true]')"), 0],
+  ['the year ahead is not right', `(async () => {
+    const $ = s => document.querySelector('#twin ' + s), wrong = [], wait = s => new Promise(r => setTimeout(r, s * 1000)), slider = $('.twin-plan input');
+    const says = () => [$('.twin-num b').textContent, $('.twin-eu').classList.contains('good') ? 'good' : 'bad', $('.plan-says').classList.contains('good') ? 'good' : 'bad', $('.plan-says b').textContent].join(' ');
+    const move = v => { slider.value = v; slider.dispatchEvent(new Event('input', { bubbles: true })); return says(); };
+    const sand = () => { dispatchEvent(new Event('beforeprint')); return $('.twin-paper').getContext('2d').getImageData(0, 0, 1600, 900).data; };
+    if (!/^20 good good .*7/.test(says())) wrong.push('enough: ' + says());
+    await wait(4);
+    const clean = sand();
+    if (!/^106 bad bad /.test(move(26))) wrong.push('never: ' + says());
+    if ($('.plan-chart').querySelectorAll('.none').length || !$('.plan-chart .over')) wrong.push('the chart does not follow');
+    await wait(4);
+    const full = sand(), other = clean.reduce((n, v, i) => n + (Math.abs(v - full[i]) > 60), 0);
+    if (other < 9000) wrong.push('the beach does not follow: ' + other);
+    if (!/^4 good good /.test(move(0))) wrong.push('every week: ' + says());
+    $('[data-enough]').click();
+    if (!/^20 good good .*7/.test(says()) || !$('[data-enough]').hidden) wrong.push('back to enough: ' + says());
+    let file;
+    const make = URL.createObjectURL;
+    URL.createObjectURL = b => { file = b; return make.call(URL, b); };
+    $('[data-calendar]').click();
+    URL.createObjectURL = make;
+    if (!(await file?.text())?.includes('RRULE:FREQ=WEEKLY;INTERVAL=7;') || file.type !== 'text/calendar') wrong.push('the calendar');
+    $('[data-visit="4"]').click();
+    if ($('.twin-plan') || $('.twin-num b').textContent.length > 3 || !$('.twin-facts .card')) wrong.push('it does not come back to the visits');
+    return wrong.join(', ') || true;
+  })()`, 0],
   // A visit's form says what the thermometer will probably show there.
   [null, "document.querySelector('.tab[data-tab=observations]').click()", 700],
   [null, "document.querySelector('#obs-list .obs').click()", 300],
@@ -896,6 +926,9 @@ await check('/app/#twin', 390, [ // a page: the welcome waits until they go to a
   [null, "document.querySelector('.tab[data-tab=dashboard]').click()", 1500],
   ['no welcome after the digital twin', "document.querySelector('#welcome').open", 0],
   ...welcome,
+]);
+await check('/app/#plan', 390, [
+  ['the link to the year ahead does not show it', until("document.querySelector('.twin-plan .plan-chart svg') && document.querySelector('.twin-num b').textContent === '20' && !document.querySelector('dialog[open]')"), 0],
 ]);
 await check('/app/#twin', 1180, [ // a graphics card that says no at first: the beach is drawn flat, and in 3D as soon as it answers
   [null, async ({ send }) => {

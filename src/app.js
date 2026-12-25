@@ -1,6 +1,8 @@
 import { Scorer, predict, softmax, dot } from './ai/predict.js';
 import { snapshot, mergeVisits, unsaved, recover } from './store.js';
 import { rounds, complete, latestRound, change } from './stats.js';
+import { pace, passes, enough } from './plan.js';
+import { planName, paceSays, onDay } from './ahead.js';
 import { t, lang, translate, inMonth } from './i18n.js';
 import { renderLab, renderGame, showWays } from './ideas.js';
 import { origins } from './ideas-data.js';
@@ -957,6 +959,10 @@ function insights(only) {
     if (all.at(-1)?.before && !all.at(-1).after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
     const days = Math.floor((Date.now() - new Date(v.at(-1).date)) / DAY);
     if (days >= 30 && !v.at(-1).demo) out.push({ text: t('insStale', { site: esc(site), n: days }) });
+    // When it is over the limit again, if litter comes back as fast as it did between the visits so far, and what prevents it: for one beach.
+    const next = !out.some(f => f.go === 'twin') && pace(v), day = next && passes(next, EU_LIMIT), weeks = day && enough(next, EU_LIMIT);
+    if (day && weeks !== 0) out.push({ tone: 'todo', go: 'twin', site,
+      text: t(day < Date.now() ? 'insNextPast' : weeks ? 'insNext' : 'insNextMore', { site: esc(site), pace: paceSays(next), day: onDay(day), every: planName(weeks) }) });
     const cmp = last && !i && compareRef(last.litter, last.lat, last.lon);
     if (cmp) out.push({
       tone: tone(last.litter), go: 'community',
@@ -996,8 +1002,9 @@ function renderDashboard() {
   $('#insights').hidden = !found.length;
   $('#insights').innerHTML = `<h2>${t('insights')}</h2><ul>${found.map(f => `
     <li class="${f.tone ?? ''}"><i class="dot"></i><span>${f.text}</span>
-      ${f.go ? `<button data-go="${f.go}" data-site="${esc(f.site ?? '')}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community', ideas: 'Ideas' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
-  document.querySelectorAll('#insights button').forEach(b => b.onclick = () => (b.dataset.go === 'ideas' ? openWays(`own:${b.dataset.site}`) : b.dataset.site ? openCompare(b.dataset.site) : show(b.dataset.go)));
+      ${f.go ? `<button data-go="${f.go}" data-site="${esc(f.site ?? '')}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community', ideas: 'Ideas', twin: 'Twin' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
+  const to = { ideas: site => openWays(`own:${site}`), twin: site => { goAhead = true; openTwin(site); } };
+  document.querySelectorAll('#insights button').forEach(b => { b.onclick = () => { const { go, site } = b.dataset; if (to[go]) to[go](site); else if (site) openCompare(site); else show(go); }; });
 
   map ??= newMap('map', true, null); // its first view comes from fitTo below
   map.pins.clearLayers();
@@ -1038,7 +1045,7 @@ function beachCharts(site) {
   const place = obs.findLast(o => o.lat != null), here = ms => usualOn(place?.lat, place?.lon, ms);
   const last = obs.findLast(o => o.litter != null), refs = last ? (refBeaches ?? []).map(b => b.latest.litter) : [];
   return {
-    litter: last ? { points: visits, draw: width => columns(visits, { width, limit: euLimit(), format: show2, name: t('chartLitter') }) } : null,
+    litter: last ? { points: visits, draw: (width, height) => columns(visits, { width, height, limit: euLimit(), format: show2, name: t('chartLitter') }) } : null,
     place: refs.length ? { cmp: compareRef(last.litter, last.lat, last.lon), draw: width => strip(refs, { value: last.litter, label: site }, { width, limit: euLimit(), format: show2, name: t('chartPlace', { n: refs.length }) }) } : null,
     temp: over('temp', v => `${show2(v)} °C`, { name: t('temp'), band: here(Date.now()) && { at: here, label: t('tempUsual') } }),
     ph: over('ph', v => `pH ${show2(v)}`, { name: 'pH', band: { from: 7.9, to: 8.3, label: t('phUsual') } }),
@@ -1646,11 +1653,11 @@ function twinOf(key) {
   const b = key.startsWith('map:') && onMap().find(b => b.site === key.slice(4));
   if (b) return { name: b.name, lat: b.lat, lon: b.lon, limit: EU_LIMIT, visits: b.visits.toReversed().map(v => ({ ...v, date: v.visited_at, photos: (v.shared_photos ?? []).map(p => says(sharedPhotoUrl(p.path), p.class)) })) };
   const visits = key === 'demo' ? exampleVisits() : visitsAt(key.slice(4)), { lat, lon } = visits.findLast(o => o.lat != null) ?? {};
-  return { name: key === 'demo' ? DEMO_SITE : key.slice(4), lat, lon, limit: EU_LIMIT, visits: visits.map(o => ({ ...o, photos: o.photos.map(p => says(ai.url(p), classify(p)?.final, errors.has(p) ? '' : busyText())) })) };
+  return { name: key === 'demo' ? DEMO_SITE : key.slice(4), lat, lon, limit: EU_LIMIT, plan: pace(visits), visits: visits.map(o => ({ ...o, photos: o.photos.map(p => says(ai.url(p), classify(p)?.final, errors.has(p) ? '' : busyText())) })) };
 }
 
 const options = groups => groups.map(([label, list]) => list.length ? `<optgroup label="${label}">${list.map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}</optgroup>` : '').join('');
-let goUp = false; // the link app/#space begins at the satellite
+let goUp = false, goAhead = false; // the link app/#space begins at the satellite, app/#plan with the year ahead
 async function renderTwin() {
   const sel = $('#twin-site'), own = [...sites().keys()].map(site => [`own:${site}`, site]), example = hasDemo() ? [] : [['demo', `${DEMO_SITE} (${t('example')})`]];
   const map = onMap().filter(b => b.latest).map(b => [`map:${b.site}`, b.name]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)), keys = [...own, ...example, ...map].map(([key]) => key);
@@ -1658,14 +1665,17 @@ async function renderTwin() {
   await loadSpace().catch(() => {}); // no photos from space then
   let key = keys.includes(wanted) ? wanted : keys[0];
   if (goUp && !photoAt(twinOf(key))) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // the satellite's photos are of the coasts around the school, and of the map's beaches
+  if (goAhead && !twinOf(key).plan) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // two counts without a clean-up between them are needed
   sel.innerHTML = options([[t('twinYours'), [...own, ...example]], [t('twinMap'), map]]);
   sel.value = key;
   sel.onchange = () => { if (sel.value.startsWith('own:')) chooseSite(sel.value.slice(4)); else sessionStorage.twin = sel.value; renderTwin(); };
   if (key === 'demo') demoRead ??= await json('./demo/read.json').catch(() => ({}));
   const { showTwin } = await import('./twin.js');
   if (current !== 'twin' || sel.value !== key) return; // somebody has gone on
-  showTwin($('#twin-box'), twinOf(key), { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), up: goUp || undefined, ways: origins([counted(twinOf(key).visits)]).ways.length && (() => openWays(key)) });
-  goUp = false;
+  const beach = twinOf(key), short = key.startsWith('own:') && !beach.plan && beach.visits.some(o => o.litter != null);
+  showTwin($('#twin-box'), beach, { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), hint: short && t('planNeed'), up: goUp || undefined, ahead: goAhead, save: api.saveFile,
+    ways: origins([counted(beach.visits)]).ways.length && (() => openWays(key)) });
+  goUp = goAhead = false;
 }
 
 // ---------- presentation ----------
@@ -1684,7 +1694,7 @@ async function slideData() {
   const sea = [...db.observations].filter(o => SENSED.some(k => o[k] != null)).sort((a, b) => real(b) - real(a) || b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...exampleRound.after };
   // The Digital Twin plays the visits up to the end of that clean-up: at most six, and the one before it is always among them.
   const beach = twinOf(done.after.date ? `own:${done.site}` : 'demo'), till = beach.visits.filter(o => !done.after.date || o.date <= done.after.date), start = till.findLast(o => o.stage === 'before' && o.litter != null);
-  const twin = { ...beach, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
+  const twin = { ...beach, plan: null, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
   await Promise.all([refReady, loadSpace().catch(() => {})]);
   const coast = photoAt(twin), space = coast && await shows(coast) ? coast : null;
@@ -1696,7 +1706,7 @@ async function slideData() {
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, space, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space, plan: beach.plan && enough(beach.plan, EU_LIMIT) !== 0 ? { ...beach, demo: twin.demo } : null, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };
@@ -1733,7 +1743,7 @@ function printReport(site, round) {
     ${done ? outcome(round) : ''}
     ${photos.length ? `<div class="pair">${photos.map(o => `<figure><img src="${api.photoUrl(typical(o).file)}" alt=""><figcaption><b>${stage(o.stage)}</b> · ${fmtDay(o.date)}</figcaption></figure>`).join('')}</div>` : ''}
     ${findings.length ? `<h2>${t('insights')}</h2><ul>${findings.map(s => `<li>${s}</li>`).join('')}</ul>` : ''}
-    ${charts.litter ? figure(t('chartLitter100'), charts.litter.draw(W)) : ''}
+    ${charts.litter ? figure(t('chartLitter100'), charts.litter.draw(W, 160)) : ''}
     ${charts.place ? figure(placeText(charts.place.cmp), charts.place.draw(W)) : ''}
     <div class="two">${charts.temp ? figure(`${t('temp')}${charts.temp.usual ? ` <small>${t('tempUsual')}</small>` : ''}`, charts.temp.draw(W / 2 - 12, 112), 'warm') : ''}${charts.ph ? figure(`pH <small>${t('phUsual')}</small>`, charts.ph.draw(W / 2 - 12, 112)) : ''}</div>
     ${items ? figure(t('chartItems'), items(W, 21)) : ''}
@@ -2402,6 +2412,7 @@ else if (hash === 'ways') { toWays = true; show('ideas'); }
 else if (hash.startsWith('model-')) { show('ideas'); openModel(hash.slice(6)); } // a 3D Lab model
 else if (Object.hasOwn(pages, hash)) show(hash); // e.g. app/#community from the website
 else if (hash === 'space') { goUp = true; show('twin'); }
+else if (hash === 'plan') { goAhead = true; show('twin'); }
 else if (hash === 'present') { render(); present(); }
 else if (hash === 'live') show('ai');
 else render();
@@ -2420,7 +2431,7 @@ else if (!stored) {
   renderIntro(welcome);
   // What a link asked for comes first. The presentation, the camera or a model: the welcome waits until it is closed (with both
   // open, one Esc would close the two of them). A page: until they go to another one, and if they have used the app by then it stays away.
-  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz', 'ways'].includes(hash) ? 'ideas' : hash === 'space' ? 'twin' : hash;
+  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz', 'ways'].includes(hash) ? 'ideas' : ['space', 'plan'].includes(hash) ? 'twin' : hash;
   const open = () => document.querySelector('dialog[open]') || db.observations.length || welcome.showModal();
   if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true });
   else if (Object.hasOwn(pages, on) && on !== 'dashboard') waiting = { on, then: open };

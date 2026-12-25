@@ -95,8 +95,8 @@ addEventListener('DOMContentLoaded', () => {
     };
     space.onpointerup = space.onpointercancel = () => { from = null; space.classList.remove('held'); };
     space.onclick = e => { if (e.detail) at(e); }; // a press or a tap calls the line; the finger of somebody who scrolls does not
-    const seen = new IntersectionObserver(async ([e]) => {
-      if (!e.isIntersecting) return;
+    const seen = new IntersectionObserver(async news => { // a slow computer gets several at once
+      if (!news.some(e => e.isIntersecting)) return;
       seen.disconnect();
       await Promise.all([...space.querySelectorAll('img')].map(i => i.decode())).catch(() => { space.hidden = true; });
       if (!reduced.matches && !space.style.getPropertyValue('--split')) space.animate([.57, .94, .94, .06, .06, .57].map((x, i) => ({ '--split': x, offset: [0, .25, .35, .68, .78, 1][i], easing: 'ease-in-out' })), 6000);

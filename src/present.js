@@ -8,6 +8,7 @@ import { kitTile, showKit, stopKit, kitAsks, kitMoves, SENSED } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
 import { showModel, turnHtml, tableQr } from './model.js';
 import { shows, spaceView, sweep, yearsOf } from './space.js';
+import { planSlide, movePlan } from './ahead.js';
 import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
 
 const $ = s => document.querySelector(s);
@@ -37,7 +38,7 @@ function tested({ all, table }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, kit, space, twin, ways, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, space, twin, plan, ways, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   first = Math.max(0, PROTOTYPES.findIndex(p => p.id === ways?.from.ways[0].models[0]));
@@ -77,6 +78,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <p class="ps-lead">${app.esc(result.site)}</p>
         <div class="ps-ba">${result.sides.map(s => `<figure class="${s.stage}" style="--v:${(s.litter / result.top).toFixed(3)}">${s.photo ? `<img src="${app.url(s.photo)}" alt="">` : ''}
           <figcaption>${s.name}<b>${s.litter}</b></figcaption><i></i></figure>`).join('')}</div><p class="ps-source">${t('prPer100', { limit })}</p></section>` },
+    plan && { stay: 16, html: planSlide(plan, head(`${app.esc(plan.name)}${plan.demo ? ` · ${t('example')}` : ''}`, t('planTitle'))), enter: el => movePlan(el, plan), print: el => movePlan(el, plan, true) },
     ways && { stay: 16, html: `<section class="ps ps-ways"><div class="ps-head">${head(app.esc(ways.name), t('prWays'))}<p class="ps-lead">${t('prWaysText')}</p></div>${waysHtml(ways.from, ways.greece)}
         <p class="ps-source">${t('wayNote')}</p></section>`,
       soon: litter, print: litter, enter: el => el.querySelectorAll('[data-model]').forEach(b => { b.onclick = () => { first = PROTOTYPES.findIndex(p => p.id === b.dataset.model) - round; go(at + 1); }; }) },
@@ -277,14 +279,14 @@ stage.onpointerup = e => {
   swiped = true;
   go(at + (by < 0 ? 1 : -1));
 };
-stage.onclick = e => { if (!swiped && !e.target.closest('button, a, .see')) go(at + 1); };
+stage.onclick = e => { if (!swiped && !e.target.closest('button, a, input, .see')) go(at + 1); };
 $('#present-next').onclick = () => go(at + 1);
 $('#present-back').onclick = () => go(at - 1);
 $('#present-auto').onclick = e => { e.stopPropagation(); runs(!auto); stage.focus({ preventScroll: true }); };
 $('#present-pdf').onclick = print16x9;
 $('#present-close').onclick = () => dlg.close();
 const awake = () => { later(60); refill(); }; // somebody is looking around: it waits a minute
-dlg.addEventListener('click', awake);
+for (const kind of ['click', 'input']) dlg.addEventListener(kind, awake); // a slider keeps its clicks to itself
 
 // The buttons and the pointer disappear while nobody moves the mouse.
 let still;

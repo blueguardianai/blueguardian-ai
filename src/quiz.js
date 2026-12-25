@@ -72,6 +72,21 @@ const BANK = [
   { q: ['Ποιο από αυτά ΔΕΝ περιέχει πλαστικό;', 'Which of these does NOT contain plastic?'],
     a: [['Ένα γυάλινο μπουκάλι', 'A glass bottle'], ['Μια τσίχλα', 'Chewing gum'], ['Ένα υγρό μαντηλάκι', 'A wet wipe'], ['Ένα φίλτρο τσιγάρου', 'A cigarette filter']],
     why: () => ['Οι περισσότερες τσίχλες, τα υγρά μαντηλάκια και τα φίλτρα έχουν πλαστικό μέσα τους.', 'Most chewing gum, wet wipes and filters have plastic in them.'] },
+  { q: ['Κάποιος ρίχνει μια μπατονέτα στην τουαλέτα. Πώς φτάνει σε μια παραλία;', 'Somebody flushes a cotton bud down the toilet. How does it get to a beach?'],
+    a: [['Περνά από τις σχάρες του βιολογικού καθαρισμού και βγαίνει στη θάλασσα', 'It slips through the screens of the sewage works and out to sea'], ['Δεν φτάνει ποτέ: διαλύεται στο νερό', 'It never does: it dissolves in water'], ['Τη μεταφέρουν τα πουλιά', 'Birds carry it there'], ['Μόνο με τα πλοία', 'Only by ship']],
+    why: () => ['Είναι λεπτή και ελαφριά. Γι’ αυτό οι πλαστικές μπατονέτες δεν πωλούνται πια στην ΕΕ, από το 2021.', 'It is thin and light. That is why plastic cotton buds have not been sold in the EU since 2021.'] },
+  { q: ['Από πόσο ψηλά φωτογραφίζει την ακτή ο δορυφόρος Sentinel-2 του Copernicus;', 'From how high does the Copernicus satellite Sentinel-2 photograph the coast?'],
+    a: [['Από 786 χιλιόμετρα', '786 kilometres'], ['Από 10 χιλιόμετρα, όπως ένα αεροπλάνο', '10 kilometres, like a plane'], ['Από 100 μέτρα, όπως ένα drone', '100 metres, like a drone'], ['Από τη Σελήνη', 'From the Moon']],
+    why: () => ['Κάθε κουκκίδα της φωτογραφίας του είναι 10 μέτρα: βλέπει την παραλία, όχι τα απορρίμματα. Αυτά τα μετράμε εμείς.', 'Every dot of its photo is 10 metres: it sees the beach, not the litter. That is for us to count.'] },
+  { q: ['Τι είναι το ψηφιακό δίδυμο μιας παραλίας;', 'What is the digital twin of a beach?'],
+    a: [['Ένα μοντέλο της που αλλάζει με κάθε μέτρηση', 'A model of it that changes with every measurement'], ['Μια άλλη παραλία που της μοιάζει', 'Another beach that looks like it'], ['Μια φωτογραφία της', 'A photo of it'], ['Ένα παιχνίδι για το κινητό', 'A game for the phone']],
+    why: () => ['Δείχνει πώς ήταν η παραλία σε κάθε επίσκεψη, πριν και μετά τη δράση.', 'It shows how the beach was at every visit, before and after the action.'] },
+  { q: ['Μια παραλία έχει 5 απορρίμματα ανά 100 m, και κάθε 2 μέρες έρχεται 1 ακόμη. Σε πόσες μέρες φτάνει τα 20, το όριο της ΕΕ;', 'A beach has 5 pieces of litter per 100 m, and 1 more arrives every 2 days. After how many days does it reach 20, the EU limit?'],
+    a: [['Σε 30 μέρες', '30 days'], ['Σε 15 μέρες', '15 days'], ['Σε 40 μέρες', '40 days'], ['Σε 10 μέρες', '10 days']],
+    why: () => ['Λείπουν 20 − 5 = 15, και το καθένα θέλει 2 μέρες: 15 × 2 = 30. Έτσι υπολογίζει το Ψηφιακό Δίδυμο κάθε πότε χρειάζεται καθαρισμός.', 'It is 20 − 5 = 15 short, and each takes 2 days: 15 × 2 = 30. The Digital Twin works out in the same way how often a beach needs a clean-up.'] },
+  { q: ['Η AI λέει «πλαστικό», αλλά η φωτογραφία δείχνει φύκια. Τι κάνουμε;', 'The AI says "plastic", but the photo shows seaweed. What do we do?'],
+    a: [['Τη διορθώνουμε, και το θυμάται στις επόμενες', 'We correct it, and it remembers that for the next ones'], ['Τίποτα: η AI δεν κάνει λάθος', 'Nothing: the AI is never wrong'], ['Σβήνουμε τη φωτογραφία', 'We delete the photo'], ['Αλλάζουμε παραλία', 'We go to another beach']],
+    why: () => ['Τον τελευταίο λόγο τον έχει ο άνθρωπος. Οι φωτογραφίες που μοιάζουν με μια διορθωμένη γέρνουν προς τη σωστή κατηγορία.', 'A person has the last word. Photos that look like a corrected one lean towards the right category.'] },
 ];
 
 // { i: question, qs: [{ n: its place in the bank, order, picked: 0 is right }] }. Kept in this tab, as the game is (ideas.js).

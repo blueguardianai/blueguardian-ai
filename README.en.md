@@ -30,6 +30,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |
 | **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. The result also comes as a picture, ready to be shared. |
 | **Digital Twin** | Every beach in miniature, in 3D. On the sand lies what was counted, kind by kind, and from visit to visit you see what the sea brought and what your clean-up took away. Next to it: the kit's readings, how warm the sea usually is there (Copernicus) and what the AI saw. The 65 Greek reference beaches have one too. From the beach it goes up to the satellite: the same coast in 2017 and in 2026, in two real photos by Copernicus Sentinel-2 with a line to drag. |
+| **How often to clean?** | From a beach's own counts it works out how fast litter comes back, when the beach goes over the EU limit again and how often a clean-up is enough. Move the slider and see the year ahead, in the chart and on the sand: always as an estimate. The clean-ups can go into your calendar. |
 | **Dashboard** | A high-resolution satellite map, charts per beach with the EU limit, a comparison with 65 Greek beaches, and findings in plain language. |
 | **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI and the kit live, the result of your action. For a class, an event or a jury, with or without internet. It also comes as a PDF, and at a stand the slides change by themselves. A little before, one press tries the AI, the camera and the rest on your computer. |
 | **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. It starts from the data: where the litter of each beach comes from (food and drink, smoking, fishing…) and which prototype stops it on its way. Turn every model in 3D with a finger and watch it being printed, layer by layer. A phone puts it on your own table, as big as the print. |
@@ -118,7 +119,7 @@ npm run record          # films the website's video again (needs ffmpeg)
 
 | Folder | Contents |
 |---|---|
-| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `twin.js` the Digital Twin, `space.js` the coast from space, `present.js` presentation, `kit.js` the Smart Monitoring Kit, `card.js` pictures to share, `platform-web.js` storage and AI in the browser. |
+| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `twin.js` the Digital Twin, `plan.js` how often a beach needs a clean-up, `space.js` the coast from space, `present.js` presentation, `kit.js` the Smart Monitoring Kit, `card.js` pictures to share, `platform-web.js` storage and AI in the browser. |
 | `src/ai/` | The AI: descriptions, prediction, and its own thread (`worker.js`). |
 | `src/sw.js` | The service worker (photos, offline use). |
 | `src/cloud.js`, `supabase/` | The community: client, database schema, and the function that checks every share. |

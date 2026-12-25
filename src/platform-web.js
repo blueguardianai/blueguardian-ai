@@ -169,9 +169,9 @@ if (!window.api) {
       waiting.set(++asked, { resolve, reject });
       worker.postMessage({ id: asked, image }, image instanceof ImageBitmap ? [image] : []);
     }),
-    saveFile: async (name, text) => {
+    saveFile: async (name, text, type = '') => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([text]));
+      a.href = URL.createObjectURL(new Blob([text], { type }));
       a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);

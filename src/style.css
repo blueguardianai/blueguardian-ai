@@ -188,6 +188,15 @@ main { view-transition-name: main; overflow-x: hidden; }
 .ch-dumbbell circle { stroke: var(--surface); stroke-width: 2; }
 .ch-dumbbell .a { fill: color-mix(in oklab, var(--text) 45%, var(--surface)); }
 .ch-dumbbell .b { fill: var(--good); }
+/* What was counted, and the year ahead: dots and a line, then an estimate on a tinted ground. */
+.ch-ahead .mark, .ch-ahead .ghost { stroke: var(--surface); stroke-width: 2; }
+.ch .soon { fill: color-mix(in oklch, var(--text) 5%, transparent); }
+.ch .none { stroke: var(--bad); stroke-width: 2.5; stroke-dasharray: 0 6; stroke-linecap: round; }
+.ch path.over { stroke: var(--bad); stroke-width: 2; stroke-linecap: round; }
+.ch text.over { stroke: var(--surface); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+.ch .bad { fill: color-mix(in oklab, var(--bad) 75%, var(--text)); font-weight: 650; }
+.ch .ghost { opacity: 0; fill: var(--accent); }
+.ch .on .ghost { opacity: 1; }
 .ch .on .mark { filter: brightness(1.18); }
 #charts .warm, #report .warm { --c: var(--warm); }
 .ch-tip { position: absolute; z-index: 2; padding: 5px 9px; translate: -50% 0; pointer-events: none; white-space: nowrap; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--bg); background: var(--text); box-shadow: 0 6px 18px -6px var(--shade); }
@@ -259,6 +268,7 @@ ul.legend { list-style: none; margin: 8px 0 0; padding: 0; }
 .stage.before { --c: var(--accent); }
 .stage.action { --c: var(--good); }
 .stage.after { --c: var(--warm); }
+.stage.soon { --c: var(--c-purple); border-style: dashed; }
 
 /* photo cards */
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
@@ -1043,7 +1053,7 @@ button, a, .btn { touch-action: manipulation; }
   #report .delta b { font-size: 11.5pt; }
   #report .delta small { display: block; margin: 0; }
   #report .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; break-inside: avoid; }
-  #report .pair img { display: block; width: 100%; height: 190px; object-fit: cover; border-radius: 10px; }
+  #report .pair img { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 10px; }
   #report .pair figcaption { margin-top: 5px; font-size: 9.5pt; }
   #report .chart { margin-top: 14px; break-inside: avoid; }
   #report .chart figcaption { font-size: 10pt; color: #444; }
@@ -1709,6 +1719,24 @@ a.btn { text-decoration: none; color: var(--text); }
 .kit-from.now::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: var(--good); }
 #slides .ps-kit-do { display: none; }
 /* Where the litter comes from: one line for each way */
+/* The year ahead: how often the beach is cleaned on the left, what comes of it on the right. */
+.ps-plan { display: grid; grid-template-columns: calc(var(--u) * 31) minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 4); }
+.ps-plan > div { display: grid; gap: calc(var(--u) * 1.6); min-width: 0; }
+.ps-plan h2 { font-size: calc(var(--u) * 3.6); }
+.ps-plan .plan-says { display: grid; gap: calc(var(--u) * .8); min-height: calc(var(--u) * 16.6); margin-top: calc(var(--u) * 1); align-content: start; font-size: calc(var(--u) * 2.3); font-weight: 600; line-height: 1.3; }
+.ps-plan .plan-says span { text-wrap: balance; }
+.ps-plan .plan-says b { font-size: calc(var(--u) * 4.6); line-height: 1.05; font-weight: 780; letter-spacing: -.04em; }
+.ps-plan .plan-says.good b { color: var(--good); }
+.ps-plan .plan-says.bad b { color: var(--bad); }
+.ps-plan .ch { width: 100%; height: auto; }
+/* As large as the slide, not as the screen: the browser's own slider is too small for a projector. */
+.ps-plan input { --track: linear-gradient(to right, var(--accent) calc(var(--v) * 100%), color-mix(in oklab, var(--text) 22%, var(--surface)) 0); appearance: none; height: calc(var(--u) * 3); margin: 0; border: 0; background: none; box-shadow: none; cursor: pointer; }
+.ps-plan input::-webkit-slider-runnable-track { height: calc(var(--u) * .8); border-radius: calc(var(--u) * .4); background: var(--track); }
+.ps-plan input::-moz-range-track { height: calc(var(--u) * .8); border-radius: calc(var(--u) * .4); background: var(--track); }
+.ps-plan input::-webkit-slider-thumb { appearance: none; width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); margin-top: calc(var(--u) * -.9); border-radius: 50%; background: var(--accent); border: calc(var(--u) * .4) solid var(--surface); box-shadow: var(--elev); }
+.ps-plan input::-moz-range-thumb { box-sizing: border-box; width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); border-radius: 50%; background: var(--accent); border: calc(var(--u) * .4) solid var(--surface); box-shadow: var(--elev); }
+.ps-plan .plan-ends { margin-top: calc(var(--u) * -1.2); font-size: calc(var(--u) * 1.6); }
+#slides .ps-plan :is(input, .plan-ends) { display: none; }
 .ps-ways { gap: calc(var(--u) * 1.1); padding-block: calc(var(--u) * 3); }
 .ps-ways .ps-head { display: grid; gap: calc(var(--u) * .7); }
 .ps-ways .ps-lead { font-size: calc(var(--u) * 1.85); }
@@ -1765,6 +1793,8 @@ a.btn { text-decoration: none; color: var(--text); }
   .ps-map { height: calc(var(--u) * 42); }
   .ps-how ol { grid-template-columns: 1fr 1fr; }
   .ps-nums .ps-num { font-size: calc(var(--u) * 8); }
+  .ps-plan { grid-template-columns: minmax(0, 1fr); align-content: safe center; }
+  .ps-plan .plan-says { min-height: 0; }
   .ps-ways .ways-list > li { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 22); gap: calc(var(--u) * .6) calc(var(--u) * 1.6); }
   .ps-ways .way-sand { grid-area: 2 / 1; }
   .ps-ways .way-stop { grid-area: 1 / 2 / span 2; }
@@ -1820,9 +1850,9 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-view:not(.touched) [data-rest] { display: none; } /* until somebody has turned it */
 .twin-time { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
 .twin-time [data-play] { flex: none; min-width: 12.2em; justify-content: center; } /* as wide with one word as with the other */
-.twin-days { --tall: 28px; flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.twin-days { --tall: 28px; flex: 1; min-width: 0; display: flex; gap: 3px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .twin-days button {
-  position: relative; flex: 1 0 64px; max-width: 14em; display: grid; grid-template-rows: 1.3em calc(var(--tall) + 4px) auto auto; justify-items: center; padding: 6px 4px; border-radius: 11px;
+  position: relative; flex: 1 0 60px; max-width: 14em; display: grid; grid-template-rows: 1.3em calc(var(--tall) + 4px) auto auto; justify-items: center; padding: 6px 2px; border-radius: 11px;
   font-size: 12.5px; line-height: 1.3; font-weight: 550; color: var(--muted); transition: background .15s;
 }
 .twin-days button:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
@@ -1830,6 +1860,8 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-days i { align-self: end; width: 24px; height: max(2px, var(--v) * var(--tall)); border-radius: 4px 4px 0 0; background: color-mix(in oklab, var(--text) 32%, var(--surface)); transition: background .15s; }
 .twin-days [aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
 .twin-days [aria-pressed="true"] i { background: var(--accent); }
+.twin-days .soon i { border: 1.5px dashed color-mix(in oklab, var(--text) 45%, var(--surface)); border-bottom: 0; background: none; } /* estimated, not counted */
+.twin-days .soon[aria-pressed="true"] i { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 25%, var(--surface)); }
 .twin-days :focus-visible { outline-offset: -2px; }
 .twin-facts { display: grid; gap: 12px; min-width: 0; }
 .twin-facts .card { --r: 20px; --p: 14px; }
@@ -1840,6 +1872,20 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-facts .kit-now .tile { padding: 12px 14px 8px; }
 .twin-facts .kit-now .tile b { font-size: 28px; }
 .twin-facts .kit-now + .hint { margin-top: 6px; }
+/* The year ahead (ahead.js): how often it is cleaned, what comes of it, and why. */
+.twin-plan input, .ps-plan input { display: block; width: 100%; padding: 0; accent-color: var(--accent); }
+.twin-plan input { height: 32px; }
+.plan-ends { display: flex; justify-content: space-between; margin: 0; font-size: 12.5px; font-weight: 550; color: var(--muted); }
+.twin-plan .plan-says { display: grid; gap: 2px; min-height: 5.1em; margin: 12px 0 8px; align-content: start; line-height: 1.35; } /* the chart below keeps its place */
+.plan-says b { font-size: 21px; line-height: 1.2; font-weight: 720; letter-spacing: -.02em; }
+.plan-says.good span { color: color-mix(in oklab, var(--good) 75%, var(--text)); }
+.plan-says.bad span { color: color-mix(in oklab, var(--bad) 75%, var(--text)); }
+.plan-chart { position: relative; min-width: 0; }
+.plan-paper { display: none; }
+.twin-plan .row { margin-top: 12px; }
+.twin-plan :is(.callout, details, .btn[data-ways]) { margin-top: 12px; }
+.twin-plan summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.twin-plan details .hint { margin-top: 6px; }
 .twin-kinds { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .twin-kinds button { /* the coloured part behind a row is as long as its number */
   display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 2px 10px 2px 4px; border-radius: 10px; text-align: left; font-weight: 550;
@@ -1985,6 +2031,15 @@ a.btn { text-decoration: none; color: var(--text); }
 @media print {
   .twin-view canvas:not(.twin-paper), .twin-tools, .twin-press, .twin-time [data-play] { display: none; }
   .twin-view .twin-paper { display: block; animation: none; } /* a printer does not wait until it has faded in */
+  .twin-view { aspect-ratio: 1.64; min-height: 0; max-height: none; } /* PAPER in twin.js */
+  .twin-chip { translate: var(--paper) !important; }
+  #twin .head > div { flex-basis: 300px; }
+  .twin-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; } /* the words and their chart next to each other: one sheet with the beach */
+  .twin-plan > * { grid-column: 1; }
+  .twin-plan > .plan-paper { display: block; grid-area: 1 / 2 / span 8; }
+  .plan-paper * { animation: none !important; }
+  .twin-plan .plan-says { min-height: 0; margin-top: 0; }
+  .twin-plan :is(input, .plan-ends, .plan-chart, .row, details:not([open])) { display: none; }
   /* Nobody can drag a line on paper: the two photos from space stand next to each other. */
   .twin-up, .space :is(.space-line, .space-km, input) { display: none; }
   .twin-view.up { aspect-ratio: auto; min-height: 0; max-height: none; overflow: visible; }

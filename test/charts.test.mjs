@@ -1,6 +1,6 @@
 // node test/charts.test.mjs: the charts draw what the numbers say
 import assert from 'node:assert/strict';
-import { columns, dumbbell, fitting, line, strip, ticks } from '../src/charts.js';
+import { ahead, columns, dumbbell, fitting, line, strip, ticks } from '../src/charts.js';
 
 const nums = (svg, tag, attr) => [...svg.matchAll(new RegExp(`<${tag}[^>]* ${attr}="(-?[\\d.]+)"`, 'g'))].map(m => +m[1]);
 const fine = svg => { // closed, and no number went missing on the way
@@ -46,6 +46,25 @@ fine(season);
 assert.ok(edge.length > 20 && edge.every(([x, y]) => x >= 0 && x <= 400 && y >= 0 && y <= 132));
 assert.ok(edge[0][1] - edge[edge.length / 2 - 1][1] > 60, 'it climbs with the sea');
 fine(line([{ at: 3 * day, value: 15, label: 'x', say: 'x' }], { width: 200, band: { at: warm, label: 'usual' } })); // one visit
+
+// The year ahead: the counts, the plan's line in three colours (below the limit, over it, and the clean-ups), and the line without them.
+const plan = [[0, 10], [40, 30], [40, 5], [70, 20], [100, 35]].map(([d, n]) => [d * day, n]), say = v => ({ value: v, say: `${v}` });
+const year = (none, width = 600, more = {}) => ahead([{ at: -50 * day, ...say(40) }, { at: 0, ...say(10) }], { soon: [{ at: 40 * day, ...say(30) }, { at: 100 * day, ...say(35) }], plan, none, limit: { value: 20, labels: ['EU limit', '20'] },
+  words: { guess: 'estimate', plan: 'every 6 weeks', none: 'never' }, month: ms => `${new Date(ms).getMonth() + 1}`, width, name: 'Plan', ...more });
+const y1 = year([[0, 10], [100 * day, 60]]), parts = (svg, kind) => (svg.match(new RegExp(`<path class="${kind}" d="([^"]+)"`))?.[1] ?? '').split('M').filter(Boolean).map(p => p.split('L').map(q => q.split(' ').map(Number)));
+fine(y1);
+fine(year(null));
+fine(year([[0, 10], [100 * day, 5000]], 300)); // far more than the rest: its line leaves the picture at the top
+const all = [...y1.matchAll(/<path class="path" d="([^"]+)"/g)].map(m => m[1]), red = parts(y1, 'over'), green = parts(y1, 'event'), at20 = +y1.match(/class="limit" d="M[\d.]+ ([\d.]+)H/)[1];
+assert.equal(all.length, 2, 'what was counted, and the rises below the limit');
+assert.equal(red.length, 2);
+assert.ok(red.flat().every(([, v]) => v <= at20 + .1) && red.every(p => Math.abs(Math.max(...p.map(q => q[1])) - at20) < .2), 'red begins at the limit and stays above it');
+assert.equal(green.length, 1);
+assert.ok(green[0][0][0] === green[0][1][0] && green[0][1][1] > green[0][0][1], 'a clean-up goes straight down');
+assert.equal(year(null).match(/class="none"/), null);
+assert.equal(y1.match(/class="pt"/g).length, 4, 'every count and every clean-up can be asked for its number');
+const flown = parts(year([[0, 10], [100 * day, 5000]]), 'none')[0];
+assert.ok(flown[1][1] >= 33.9 && flown[1][0] < 600, 'not out of the picture');
 
 // The strip: a dot per beach, further right the more litter, and the own count between the right ones.
 const s = strip([5, 20, 200, 2000], { value: 100, label: 'Mine' }, { width: 600, limit: { value: 20, labels: ['EU limit', '20'] } });

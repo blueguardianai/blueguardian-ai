@@ -123,12 +123,12 @@ void main() {
   }
   gl_Position = cam * vec4(p, 1);
 }`, `
-in vec3 p, n, c; in float kind; uniform float only; out vec4 o; ${SHARED} ${LIGHT}
+in vec3 p, n, c; in float kind; uniform float only, guess; out vec4 o; ${SHARED} ${LIGHT}
 void main() {
   vec3 look = normalize(eye - p), m = normalize(n); if (dot(m, look) < 0.) m = -m;
   float bright = lit(p + m * .08); vec3 b = under(c, m, bright) + .22 * pow(max(dot(m, normalize(SUN + look)), 0.), 30.) * bright;
   if (only >= 0. && kind >= 0. && kind != only) b = mix(b, vec3(.55, .42, .27), .82); // another kind was asked for
-  o = seen(b);
+  o = seen(b) * (kind < 0. ? 1. : 1. - guess * .45); // what was not counted but estimated can be seen through
 }`];
 const DARK = [THING[0], 'void main() {}'];
 
@@ -209,7 +209,7 @@ export function shore(look) {
   const none = gl.createVertexArray();
   gl.enable(gl.DEPTH_TEST);
 
-  let beach = null, state, fixed, now = 0, since = 1e3, only = -1, beamed = false; // since: seconds since it went to another visit
+  let beach = null, state, fixed, now = 0, since = 1e3, only = -1, beamed = false, guess = 0; // since: seconds since it went to another visit
   let due = 0, last = 0, time = 40, sharp = 2, slow = 0, tired = false, again, pause, seen = true, drawn = 0;
 
   function shadows(values) {
@@ -251,7 +251,7 @@ export function shore(look) {
       const high = Math.max(...far.map(p => dot(p, to) + half * dot(p, back))), low = Math.min(...far.map(p => dot(p, to) - half * dot(p, back)));
       return [(high - low) / half / 2, (high + low) / 2];
     });
-    const away = Math.max(across, down) * 1.03 * view.zoom, eye = sum(sum(sum(MIDDLE, back, away), right, x), top, y), cam = lens(three, eye, FOV, wide, Math.max(1, away - 95), away + 110), values = { time, since, only, cam, sun, eye };
+    const away = Math.max(across, down) * 1.03 * view.zoom, eye = sum(sum(sum(MIDDLE, back, away), right, x), top, y), cam = lens(three, eye, FOV, wide, Math.max(1, away - 95), away + 110), values = { time, since, only, guess, cam, sun, eye };
     if (since < LONG + SPREAD + .2 || size || drawn++ % 4 === 0) shadows(values); // while nothing flies only the buoy moves, and slowly
     gl.viewport(0, 0, width, height);
     gl.depthMask(true);
@@ -290,6 +290,7 @@ export function shore(look) {
     eyeAt = p => { const v = [0, 1, 3].map(r => cam[r] * p[0] + cam[4 + r] * p[1] + cam[8 + r] * p[2] + cam[12 + r]); return [v[0] / v[2] * .5 + .5, .5 - v[1] / v[2] * .5]; };
   }
   let eyeAt = null;
+  const spots = () => { const right = ways(view).side; return { sky: sum(over(), right, 10.5), buoy: sum([...BUOY, 3], right, -7.5) }; }; // right of the satellite, left of the buoy
 
   function frame(t) {
     due = 0;
@@ -309,17 +310,17 @@ export function shore(look) {
     }
     last = t;
     since += step;
+    guess += Math.max(-step, Math.min(step, beach.soon[now] - guess));
     if (!calm.matches) time += step;
     view.step(step);
     if (!view.touched && !calm.matches) view.turn = REST.turn + Math.sin(time * .16) * .09;
     draw();
-    const right = ways(view).side;
-    look?.(eyeAt, { sky: sum(over(), right, 10.5), buoy: sum([...BUOY, 3], right, -6) }); // right of the satellite, left of the buoy
+    look?.(eyeAt, spots());
     if (tired && !flying) { if (!calm.matches) setTimeout(wake, 120); } else if (!calm.matches || flying) wake();
   }
   const wake = () => { due ||= requestAnimationFrame(frame); };
   const view = orbit(canvas, { rest: { ...REST }, tilts: [.12, 1.35], zooms: [.28, 1.2], wake, wheel: () => document.activeElement === canvas });
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) wake(); }).observe(canvas);
+  new IntersectionObserver(news => { seen = news.at(-1).isIntersecting; if (seen) wake(); }).observe(canvas); // a slow computer gets several at once: the last one counts
 
   return {
     canvas,
@@ -338,7 +339,7 @@ export function shore(look) {
       gl.bindVertexArray(null);
       fixed = buffer(own);
       state = buffer(new Float32Array(order.length * 4));
-      beach = { per, pieces, there, at, order, rows };
+      beach = { per, pieces, there, at, order, rows, soon: visits.map(v => +!!v.soon) };
       only = -1;
       view.back();
       this.to(i, false);
@@ -355,6 +356,7 @@ export function shore(look) {
         return [+was[n], +is[n], change && !other ? (turn++ * 7919 % many) / many * SPREAD : 0, other || !change ? 0 : cleaned && was[n] ? 2 : 1];
       })));
       now = i;
+      if (!moving || calm.matches) guess = beach.soon[i];
       since = moving && !calm.matches ? 0 : 1e3;
       last = performance.now();
       wake();
@@ -391,7 +393,7 @@ export function shore(look) {
         for (let i = 3; i < 6; i++) gl.disableVertexAttribArray(i);
         gl.vertexAttrib4f(4, ...color(colors(kind)[look % colors(kind).length]), k);
         gl.vertexAttrib4f(5, 1, 1, 1, -1);
-        thing({ time, since: 9, only: -1, cam: lens(three, eye, FOV, FOV, away - round * 2, away + round * 2), sun, eye, put: Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...high, 1]) });
+        thing({ time, since: 9, only: -1, guess: 0, cam: lens(three, eye, FOV, FOV, away - round * 2, away + round * 2), sun, eye, put: Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...high, 1]) });
         gl.drawArrays(gl.TRIANGLES, 0, kinds[k].corners);
         out[kind] = canvas.toDataURL();
       }
@@ -399,14 +401,15 @@ export function shore(look) {
       if (eyeAt) draw(kept); // or it would be empty until the next picture
       return out;
     },
-    // The beach at one of the visits as a picture that a printer can take: as at first, from somewhere else ({ tilt }), or as it is seen now.
+    // The beach at one of the visits as a picture that a printer can take: as at first, from somewhere else ({ tilt }), or as it is
+    // seen now. Its `at` says where in it the satellite and the buoy are.
     photo(i, width, height, rest = true) {
       const kept = [now, view.turn, view.tilt, view.zoom, canvas.width, canvas.height];
       this.to(i, false);
       if (rest) Object.assign(view, REST, rest);
       Object.assign(canvas, { width, height });
       draw([width, height]);
-      const out = Object.assign(document.createElement('canvas'), { width, height });
+      const out = Object.assign(document.createElement('canvas'), { width, height, at: Object.fromEntries(Object.entries(spots()).map(([name, p]) => [name, eyeAt(p)])) });
       out.getContext('2d').drawImage(canvas, 0, 0);
       this.to(kept[0], false);
       [view.turn, view.tilt, view.zoom, canvas.width, canvas.height] = kept.slice(1);

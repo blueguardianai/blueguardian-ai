@@ -72,4 +72,11 @@ assert.equal(usualOn(null, null, 0, sea), null);
 // The reference beaches have the satellite's temperature of their day (NOAA): two sources that must agree.
 const measured = JSON.parse(file('src/preset/beaches.json')).filter(b => b.temp != null).map(b => [b, usual(sea, b.lat, b.lon, new Date(b.visited_at).getMonth())]);
 assert.ok(measured.length > 100 && measured.every(([b, u]) => u && b.temp > u.from - 2 && b.temp < u.to + 2), 'the two satellites disagree');
+// The year ahead: never more pieces than there is room for, and it does not make the counted ones fewer.
+const counted = [{ litter: 24, items: { butts: 20, caps: 4 } }, { litter: 7, items: { butts: 7 } }], soon = n => ({ litter: n, items: { butts: 27, caps: 4 }, soon: true });
+for (const n of [0, 12, 480, 9000]) {
+  const all = lay([...counted, soon(n)]), there = i => all.there[i].filter(Boolean).length;
+  assert.equal(all.per, 1);
+  assert.deepEqual([there(0), there(1), there(2)], [24, 7, Math.min(n, MOST)]);
+}
 console.log('twin: ok');

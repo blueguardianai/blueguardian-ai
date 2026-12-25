@@ -193,11 +193,12 @@ export function places(many, word) {
 
 export const MOST = 480; // pieces in the picture
 
-// visits: [{ litter, items }], oldest first. Gives back how many counted pieces one in the picture stands for (`per`), the
-// pieces themselves ({ kind, spot }: the same spot for the same piece on every visit) and for each visit which are there.
+// visits: [{ litter, items, soon }], oldest first (soon: not counted, but estimated for the year ahead). Gives back how many
+// counted pieces one in the picture stands for (`per`), the pieces themselves ({ kind, spot }: the same spot for the same piece on
+// every visit) and for each visit which are there.
 // A visit without a count shows what the last count before it found.
 export function lay(visits) {
-  const per = steps(Math.max(0, ...visits.map(v => v.litter ?? 0)));
+  const per = steps(Math.max(0, ...visits.map(v => (v.soon ? 0 : v.litter ?? 0)))); // an estimate may be more than there is room for
   const known = KINDS.filter(k => k !== 'any'), shares = visits.map(v => share(v, per, known));
   const top = Object.fromEntries(KINDS.map(k => [k, Math.max(0, ...shares.map(s => s?.[k] ?? 0))]));
   // The kinds take turns, so that the first places hold some of each: visits without kinds fill the places from the front.
@@ -217,7 +218,7 @@ function steps(most) {
 // How many pieces of each kind stand for a visit's count. The sum is right; what is left over goes to the largest parts.
 function share({ litter: count, items }, per, known) {
   if (count == null) return null;
-  const total = count ? Math.max(1, Math.round(count / per)) : 0, sum = known.reduce((n, k) => n + (items?.[k] ?? 0), 0);
+  const total = count ? Math.min(MOST, Math.max(1, Math.round(count / per))) : 0, sum = known.reduce((n, k) => n + (items?.[k] ?? 0), 0);
   if (!sum) return { any: total };
   const parts = known.map(k => [k, (items[k] ?? 0) / sum * total]), out = Object.fromEntries(parts.map(([k, v]) => [k, Math.floor(v)]));
   const left = total - Object.values(out).reduce((a, b) => a + b, 0);

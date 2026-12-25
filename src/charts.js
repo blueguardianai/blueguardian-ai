@@ -1,5 +1,5 @@
 // The app's charts, drawn as SVG: sharp on a projector and on paper, coloured by style.css in light and dark.
-// columns(), line(), strip() and dumbbell() return the SVG for a width in pixels, so a report can print them as they are.
+// columns(), line(), ahead(), strip() and dumbbell() return the SVG for a width in pixels, so a report can print them as they are.
 // plot() puts one in the page, draws it again when its box changes, and shows the values under the pointer.
 // Pure functions except plot(): tested in test/charts.test.mjs.
 
@@ -87,6 +87,44 @@ export function line(points, { width, height = 132, band, range, format = String
     + points.map((p, i) => `<g class="pt" data-i="${i}"><circle class="mark" cx="${n1(xs[i])}" cy="${n1(y(p.value))}" r="4.5"/></g>`).join('')
     + (points.length ? text(xs[last] + 10, y(points[last].value) + 4, format(points[last].value), 'value', 'start') : '')
     + fitting(xs, 2 * half + 6).map(i => text(xs[i], bottom + 17, points[i].label)).join('')
+    + '</svg>';
+}
+
+// What was counted, and how it goes on with a plan (plan.js): points { at (ms), value, say } and `soon`, the same for the days of
+// the clean-ups; `plan`, the corners [ms, count] of its line, and `none`, the line without clean-ups if the plan is another one.
+// Rises over the limit are red, clean-ups green. words: { guess, plan, none }; month(ms): its short name.
+export function ahead(points, { soon, plan, none, limit, words, month, width, height = 224, format = String, name = '' }) {
+  const most = Math.max(limit.value, ...points.map(p => p.value), ...plan.map(p => p[1])), end = (none ?? plan).at(-1), max = Math.min(Math.max(most, end[1]), most * 2.5);
+  const top = 34, bottom = height - 24, from = Math.min(plan[0][0], ...points.map(p => p.at)), axis = ticks(0, max, 4);
+  const left = Math.ceil(widest(axis.map(format)) + 8), right = width - widest(limit.labels) - 10;
+  const x = at => left + (at - from) / (end[0] - from) * (right - left), y = v => bottom - v / max * (bottom - top);
+  const path = (kind, lines) => lines.length ? `<path class="${kind}" d="${lines.map(l => `M${l.map(([at, v]) => `${n1(x(at))} ${n1(y(v))}`).join('L')}`).join('')}"/>` : '';
+  const rises = [], over = [], falls = [], till = (a, b, v) => [a[0] + (v - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), v]; // where the line from a to b has the height v
+  plan.slice(1).forEach((b, i) => {
+    const a = plan[i], cross = till(a, b, limit.value);
+    if (a[0] === b[0]) falls.push([a, b]);
+    else if (b[1] <= limit.value) rises.push([a, b]);
+    else if (a[1] >= limit.value) over.push([a, b]);
+    else { rises.push([a, cross]); over.push([cross, b]); }
+  });
+  const free = none && [none[0], end[1] > max ? till(none[0], end, max) : end], [ex, ey] = free ? [x(free[1][0]), y(free[1][1])] : [];
+  // A month every so many, so that the names fit side by side.
+  const all = [], first = new Date(from);
+  for (let m = 1; ; m++) { const at = +new Date(first.getFullYear(), first.getMonth() + m, 1); if (at > end[0]) break; all.push([at, new Date(at).getMonth()]); }
+  const wideM = widest(all.map(([at]) => month(at))) + 12, step = [1, 2, 3, 6].find(k => all.length < 2 || (x(all[1][0]) - x(all[0][0])) * k >= wideM) ?? 12;
+  const months = all.filter(([at, m]) => m % step === 0 && x(at) + wideM / 2 - 6 < width), last = points.at(-1), highest = points.reduce((a, b) => (b.value > a.value ? b : a), points[0]);
+  const high = Math.min(y(limit.value), y(Math.max(...plan.filter(p => x(p[0]) > right - widest([words.plan]) - 8).map(p => p[1])))) - 7;
+  return open('ahead', width, height, `${sayAll(name, points)}. ${words.guess}, ${words.plan}: ${soon.map(p => p.say).join(', ')}. ${limit.labels.join(' ')}`)
+    + `<rect class="soon" x="${n1(x(plan[0][0]))}" y="${top - 18}" width="${n1(right - x(plan[0][0]))}" height="${bottom - top + 18}"/>${text(right, top - 24, words.guess, '', 'end')}`
+    + axis.map(v => `<path class="grid" d="M${left} ${n1(y(v))}H${n1(right)}"/>${text(left - 8, y(v) + 4, format(v), '', 'end')}`).join('')
+    + `<path class="base" d="M${left} ${bottom}H${n1(right)}"/><path class="limit" d="M${left} ${n1(y(limit.value))}H${n1(right)}"/>`
+    + limit.labels.map((s, i) => text(right + 6, Math.min(y(limit.value), bottom - 13) + 4 + (i - (limit.labels.length - 1) / 2) * 14, s, i ? 'strong' : '', 'start')).join('')
+    + (free ? path('none', [free]) + text(ex - 8, ey - 4, `${words.none}: ${format(Math.ceil(end[1]))}`, 'bad', 'end') : '')
+    + path('path', points.length > 1 ? [points.map(p => [p.at, p.value])] : []) + path('path', rises) + path('over', over) + path('event', falls)
+    + text(right - 4, high, words.plan, 'strong over', 'end')
+    + points.map((p, i) => `<g class="pt" data-i="${i}"><circle class="mark" cx="${n1(x(p.at))}" cy="${n1(y(p.value))}" r="4.5"/>${p === last || p === highest ? text(x(p.at) - (p === last && p !== highest ? 9 : 0), y(p.value) + (p === last && p !== highest ? 5 : -10), format(p.value), 'value', p === last && p !== highest ? 'end' : 'middle') : ''}</g>`).join('')
+    + soon.map((p, i) => `<g class="pt" data-i="${points.length + i}"><circle class="ghost" cx="${n1(x(p.at))}" cy="${n1(y(Math.min(p.value, max)))}" r="4.5"/></g>`).join('')
+    + months.map(([at]) => `<path class="base" d="M${n1(x(at))} ${bottom}v4"/>${text(x(at), bottom + 18, month(at), new Date(at).getMonth() ? '' : 'strong')}`).join('')
     + '</svg>';
 }
 
