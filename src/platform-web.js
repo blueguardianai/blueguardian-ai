@@ -149,6 +149,11 @@ if (!window.api) {
       const cache = sw && await photos();
       await Promise.all(names.map(n => (sw ? cache.delete(photoUrl(n)) : kv('readwrite', s => s.delete('photo:' + n)))));
     },
+    // Everything people put into the app, gone from this device. The app itself, the AI and the pictures stay.
+    forget: async () => {
+      await kv('readwrite', s => s.clear());
+      await window.caches?.delete('photos');
+    },
     // A photo (Blob) or a camera frame (ImageBitmap, handed over) in, its embedding out.
     embed: image => new Promise((resolve, reject) => {
       if (!worker) startWorker();

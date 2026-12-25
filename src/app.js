@@ -5,6 +5,8 @@ import { t, lang, translate } from './i18n.js';
 import { renderLab, renderGame } from './ideas.js';
 import { openModel } from './model.js';
 import { renderQuiz } from './quiz.js';
+import { beachPicture, resultPicture, openCard } from './card.js';
+import { canKit, openKit } from './kit.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive } from './live.js';
 import { openPresent } from './present.js';
@@ -64,11 +66,11 @@ if (db.model !== TEXT.model) {
 // Every change is written at once. The write first merges whatever another open tab saved meanwhile (store.js),
 // and the other tabs are told, so they show it too.
 let base = base0, rev = db.rev ?? 0; // what this tab last read or wrote
-let writing = null, again = false, failed = false;
+let writing = null, again = false, failed = false, over = false;
 const tabs = window.BroadcastChannel && new BroadcastChannel('blueguardian');
 function save() {
   scorer.stale = true;
-  again = true;
+  again = !over;
   return writing ??= (async () => {
     try { while (again) { again = false; await write(); } failed = false; }
     catch (e) { failed = true; console.error(e); toast(t(e.name === 'QuotaExceededError' ? 'saveFull' : 'saveFailed'), true); }
@@ -102,8 +104,15 @@ async function catchUp() {
   $('#why').close();
   render();
 }
-if (tabs) tabs.onmessage = catchUp;
-addEventListener('pagehide', () => { if (writing || failed) try { localStorage.unsaved = unsaved(base, db.observations); } catch {} });
+// Everything was deleted, here or in another tab: what this page still holds must not be written back. Start like the first time.
+function startOver() {
+  over = true;
+  draft = null;
+  history.replaceState(null, '', location.pathname);
+  location.reload();
+}
+if (tabs) tabs.onmessage = e => (e.data === 'deleted' ? startOver() : catchUp());
+addEventListener('pagehide', () => { if (!over && (writing || failed)) try { localStorage.unsaved = unsaved(base, db.observations); } catch {} });
 addEventListener('visibilitychange', () => document.visibilityState === 'visible' && catchUp());
 
 // ---------- AI ----------
@@ -764,6 +773,7 @@ const fitNew = (m, pts) => { if (!m.fitted || String(pts) !== String(m.pts)) fit
 const pinScale = m => Math.min(1, Math.max(.6, 1 - (9 - (m.getZoom() ?? 9)) * .13));
 function pinAt(m, ll, litter) {
   const pin = L.circleMarker(ll, pinStyle(litter)).addTo(m.pins);
+  pin.getElement()?.setAttribute('tabindex', -1); // Chrome's Tab key would stop at every pin: the beaches are also in a list, and there it works
   pin.size = pin.getRadius();
   return pin.setRadius(pin.size * pinScale(m));
 }
@@ -786,7 +796,7 @@ function popupHtml({ name, sub, o, photos, action }) {
   const shown = photos.slice(0, 4);
   return `<div class="pop">
     ${photos.length ? `<div class="pop-photos" data-photos="${esc(JSON.stringify(photos))}" data-cap="${esc(name)}">${shown.map((u, i) => `
-      <button data-i="${i}" aria-label="${t('mapPhotos', { n: photos.length })}"><img src="${u}" alt="" loading="lazy">${i === shown.length - 1 && photos.length > shown.length ? `<span>+${photos.length - shown.length}</span>` : ''}</button>`).join('')}
+      <button data-i="${i}" aria-label="${t('photoOf', { i: i + 1, n: photos.length })}"><img src="${u}" alt="" loading="lazy">${i === shown.length - 1 && photos.length > shown.length ? `<span>+${photos.length - shown.length}</span>` : ''}</button>`).join('')}
     </div>` : ''}
     <h3>${esc(name)} <span class="stage ${o.stage}">${stage(o.stage)}</span></h3>
     <p class="sub">${sub}</p>
@@ -826,7 +836,7 @@ function slidePhoto(dir) {
 $('#viewer-prev').onclick = () => slidePhoto(-1);
 $('#viewer-next').onclick = () => slidePhoto(1);
 $('#viewer-close').onclick = () => viewer.close();
-viewer.onclick = e => e.target === viewer && viewer.close(); // backdrop
+viewer.onclick = e => { if (e.target === viewer) viewer.close(); }; // backdrop
 viewer.onkeydown = e => {
   if (e.key === 'ArrowLeft') slidePhoto(-1);
   if (e.key === 'ArrowRight') slidePhoto(1);
@@ -1037,7 +1047,7 @@ function renderObservations() {
   const byId = id => db.observations.find(o => o.id === id);
   document.querySelectorAll('#obs-list .obs').forEach(el => {
     el.onclick = () => openObs(byId(el.dataset.id));
-    el.onkeydown = e => e.key === 'Enter' && e.target === el && el.click();
+    el.onkeydown = e => { if (e.key === 'Enter' && e.target === el) el.click(); };
   });
   // The buttons sit inside the clickable card: stop the click from also opening the editor.
   document.querySelectorAll('[data-share]').forEach(b => b.onclick = e => { e.stopPropagation(); openShare(byId(b.dataset.share)); });
@@ -1116,6 +1126,12 @@ function openObs(obs, preset = {}, kept = null) {
   renderDraftPhotos();
   analyzeAll(draft.photos, renderDraftPhotos);
 }
+$('#obs-kit').hidden = !canKit;
+$('#obs-kit').onclick = () => openKit(({ temp, ph }) => {
+  if (temp != null) form.temp.value = temp;
+  if (ph != null) form.ph.value = ph;
+  keepDraft();
+});
 form.stage.onchange = () => { $('#stage-help').textContent = t('stageHelp_' + form.stage.value); };
 form.site.onchange = () => {
   if (!draft) return; // also sent when the form closes
@@ -1374,7 +1390,7 @@ function renderCompare() {
   const sel = $('#cmp-site'), pickRound = $('#cmp-round');
   fillSiteSelect(sel, renderCompare);
   const site = sel.value;
-  $('#cmp-report').hidden = pickRound.hidden = true;
+  $('#cmp-report').hidden = $('#cmp-card').hidden = pickRound.hidden = true;
   if (!site) {
     $('#cmp').innerHTML = emptyState(`<b>${t('visitsEmpty')}</b>${t('stepCompareText')}`, icon('plus') + t('newVisit'), 'cmp-new', 'compare');
     $('#cmp-new').onclick = () => openObs(null);
@@ -1384,6 +1400,8 @@ function renderCompare() {
   const r = (cmpRound.site === site && all[cmpRound.i]) || latestRound(all) || {};
   $('#cmp-report').hidden = false;
   $('#cmp-report').onclick = () => printReport(site, r);
+  $('#cmp-card').hidden = !(complete(r) && change(r.before.litter, r.after.litter));
+  $('#cmp-card').onclick = () => shareResult(site, r).catch(() => toast(t('err_other'), true));
   if (all.length > 1) { // cleaned more than once: one comparison per clean-up
     pickRound.hidden = false;
     pickRound.innerHTML = all.map((x, i) => `<option value="${i}" ${x === r ? 'selected' : ''}>${roundName(x, i)}</option>`).join('');
@@ -1435,17 +1453,18 @@ const deltas = ({ before, after }, litter = true) =>
   delta(t('waterTemp'), before.temp, after.temp, { unit: ' °C' }) +
   delta('pH', before.ph, after.ph);
 
+const byHow = c => (c.pct == null ? signed(c.diff, 0) : `${signed(c.pct, 0)}%`); // −85%, or +12 where there was nothing before
+const nowIs = after => t(after.litter <= EU_LIMIT ? 'outUnder' : 'outOver', { n: show2(after.litter), limit: EU_LIMIT });
 // The answer first: how much litter fell, as one big number, two bars on the same scale and the EU limit.
 function outcome(r) {
   const { before, after } = r, c = change(before.litter, after.litter);
   const rest = deltas(r, false), seasonal = before.temp != null && after.temp != null || before.ph != null && after.ph != null;
   if (!c) return rest ? `<div class="card outcome"><h2>${t('result')}</h2><div class="result">${rest}</div>${seasonal ? `<p class="hint">${t('seasonal')}</p>` : ''}</div>` : '';
   const top = Math.max(before.litter, after.litter, EU_LIMIT, 1), at = n => `--v:${(n / top).toFixed(4)}`;
-  const big = c.pct == null ? signed(c.diff, 0) : `${signed(c.pct, 0)}%`;
   return `<div class="card outcome ${c.diff < 0 ? 'good' : c.diff > 0 ? 'bad' : ''}">
     <div class="o-top">
-      <div><b class="o-num">${big}</b><p>${t('outSay')}</p>
-        <p class="hint">${t(after.litter <= EU_LIMIT ? 'outUnder' : 'outOver', { n: show2(after.litter), limit: EU_LIMIT })}</p></div>
+      <div><b class="o-num">${byHow(c)}</b><p>${t('outSay')}</p>
+        <p class="hint">${nowIs(after)}</p></div>
       <div class="o-bars" role="img" aria-label="${t('litterItems')}: ${stage('before')} ${show2(before.litter)}, ${stage('after')} ${show2(after.litter)}">
         ${[['before', before.litter], ['after', after.litter]].map(([s, n]) => `<div class="o-row ${s}" style="${at(n)}"><span>${stage(s)}</span><i><i></i></i><b>${show2(n)}</b></div>`).join('')}
         <div class="o-limit" style="${at(EU_LIMIT)}"><span></span><i><i></i></i><b></b><small>${t('euLimit', { limit: EU_LIMIT })}</small></div>
@@ -1460,6 +1479,17 @@ function outcome(r) {
 const litterShare = p => { const { probs } = classify(p); return probs[1] + probs[2]; };
 const cleanFirst = photos => photos.sort((a, b) => litterShare(a) - litterShare(b));
 const typical = o => cleanFirst(o.photos.filter(p => p.emb)).at(o.stage === 'before' ? -1 : 0) ?? o.photos[0];
+
+// The same answer as a picture to share (card.js).
+async function shareResult(site, { before, after }) {
+  const c = change(before.litter, after.litter), seen = o => { const p = typical(o); return p && ai.url(p); };
+  const canvas = await resultPicture({
+    name: site, number: byHow(c), tone: c.diff < 0 ? 'good' : c.diff > 0 ? 'bad' : 'warm', says: t('outSay'), means: nowIs(after),
+    sub: [`${fmtDay(before.date)} – ${fmtDay(after.date)}`, after.demo ? t('example') : localStorage.school].filter(Boolean).join(' · '),
+    sides: [before, after].map(o => ({ name: stage(o.stage), value: o.litter, label: show2(o.litter), photo: seen(o) })), limit: { value: EU_LIMIT, label: t('euLimit', { limit: EU_LIMIT }) },
+  });
+  await openCard(canvas, site, `${site}: ${byHow(c)} ${t('outSay')} (${show2(before.litter)} → ${show2(after.litter)}). ${nowIs(after)}`);
+}
 
 // ---------- presentation ----------
 
@@ -1804,7 +1834,7 @@ $('#com-list').addEventListener('click', e => { const c = e.target.closest('.bea
 
 // The beach sheet: latest number against the EU limit, history, materials, top items, sea values, school visits.
 const beachDlg = $('#beach');
-beachDlg.onclick = e => e.target === beachDlg && beachDlg.close(); // backdrop
+beachDlg.onclick = e => { if (e.target === beachDlg) beachDlg.close(); }; // backdrop
 function openBeach(site) {
   const b = comBeaches.find(x => x.site === site);
   if (!b) return;
@@ -1833,7 +1863,7 @@ function openBeach(site) {
   body.innerHTML = `
     <header class="sheet-head"><div><h2 id="beach-title">${esc(b.name)}</h2><p class="hint">${esc(b.area)}</p></div>
       <button type="button" class="btn icon" data-close aria-label="${t('close')}">${icon('x')}</button></header>
-    ${photos.length ? `<div class="b-photos" data-photos="${esc(JSON.stringify(photos))}" data-cap="${esc(b.name)}">${photos.slice(0, 6).map(u => `<img src="${u}" alt="" loading="lazy">`).join('')}</div>` : ''}
+    ${photos.length ? `<div class="b-photos" data-photos="${esc(JSON.stringify(photos))}" data-cap="${esc(b.name)}">${photos.slice(0, 6).map((u, i) => `<button type="button" data-i="${i}" aria-label="${t('photoOf', { i: i + 1, n: photos.length })}"><img src="${u}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     ${n != null ? `<div class="b-hero ${tone(n)}"><b>${show2(n)}</b><p>${t('latestRecord', { date: fmtDay(b.latest.visited_at) })}<br>
       <strong>${n > EU_LIMIT ? t('timesOver', { x: fmtNum(n / EU_LIMIT, n / EU_LIMIT < 10 ? 1 : 0) }) : t('underLimit')}</strong></p></div>` : ''}
     <div class="tiles b-tiles">
@@ -1876,7 +1906,7 @@ function openBeach(site) {
     comMap.once('moveend', () => comPins.get(b.site)?.openTooltip());
   };
   const card = body.querySelector('[data-card]');
-  if (card) card.onclick = () => shareCard(b).catch(() => toast(t('err_other'), true));
+  if (card) card.onclick = () => shareBeach(b).catch(() => toast(t('err_other'), true));
   body.querySelectorAll('[data-report]').forEach(btn => btn.onclick = async () => {
     if (!(await ask(t('confirmReport'), { ok: t('report'), danger: true }))) return;
     await reportVisit(btn.dataset.report).catch(() => {});
@@ -1887,72 +1917,17 @@ function openBeach(site) {
   body.scrollTop = 0;
 }
 
-// Share image: a 1080×1350 picture of a beach's result (the size Instagram and Viber show whole).
-// The phone's share menu when it can share files, otherwise a download.
-const CARD_TONE = { good: 'oklch(0.50 0.14 150)', warm: 'oklch(0.60 0.16 55)', bad: 'oklch(0.52 0.19 22)' };
-async function shareCard(b) {
-  const W = 1080, H = 1350, P = 84;
-  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
-  const font = getComputedStyle(document.body).fontFamily;
-  const logo = new Image();
-  logo.src = new URL('../build/favicon.png', location.href).href; // transparent
-  await Promise.all([document.fonts.ready, logo.decode().catch(() => {})]);
-  const n = b.latest.litter, col = CARD_TONE[tone(n)];
-  const text = (s, x, y, size, weight, color, max = W - 2 * P) => { // shrinks to fit one line
-    let px = size;
-    do g.font = `${weight} ${px}px ${font}`; while (g.measureText(s).width > max && (px -= 2) > 20);
-    g.fillStyle = color;
-    g.fillText(s, x, y);
-    return g.measureText(s).width;
-  };
-  const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, 'oklch(0.98 0.015 240)');
-  sky.addColorStop(1, 'oklch(0.90 0.05 235)');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, W, H);
-  if (logo.naturalWidth) g.drawImage(logo, P, P - 6, 84, 84 * (logo.naturalHeight / logo.naturalWidth));
-  text('BlueGuardian AI', P + 104, P + 52, 44, 800, 'oklch(0.40 0.15 258)');
-  const ink = 'oklch(0.24 0.03 255)', muted = 'oklch(0.48 0.025 255)';
-  text(b.name, P, 300, 84, 800, ink);
-  text(b.area, P, 366, 42, 500, muted);
-  // The number and what it means.
-  g.fillStyle = 'oklch(1 0 0)';
-  g.beginPath();
-  g.roundRect(P - 24, 420, W - 2 * P + 48, 380, 40);
-  g.fill();
-  const w = text(String(n), P + 16, 620, 210, 800, col, 620);
-  text('/100 m', P + 36 + w, 620, 52, 700, muted, W - 2 * P - w - 40);
-  text(t('cardItems', { date: fmtDay(b.latest.visited_at) }), P + 16, 690, 36, 500, muted);
-  text(n > EU_LIMIT ? t('timesOver', { x: fmtNum(n / EU_LIMIT, n / EU_LIMIT < 10 ? 1 : 0) }) : t('underLimit'), P + 16, 750, 36, 700, ink);
-  // History: up to 10 records, oldest first.
-  const hist = b.visits.filter(v => v.litter != null).slice(0, 10).reverse();
-  if (hist.length > 1) {
-    text(t('historyTitle'), P, 880, 38, 700, ink);
-    const top = Math.max(...hist.map(v => v.litter)), slot = (W - 2 * P) / hist.length, base = 1140;
-    hist.forEach((v, i) => {
-      const h = Math.max(8, (v.litter / top) * 200), x = P + i * slot + slot * 0.18;
-      g.fillStyle = CARD_TONE[tone(v.litter)];
-      g.beginPath();
-      g.roundRect(x, base - h, slot * 0.64, h, 10);
-      g.fill();
-      g.textAlign = 'center';
-      text(new Date(v.visited_at).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }), x + slot * 0.32, base + 40, 26, 600, muted, slot - 8);
-      g.textAlign = 'start';
-    });
-  }
-  const from = b.school ? b.visits.find(v => !isPreset(v)).school : t('cardSource');
-  text(from, P, H - 110, 32, 600, muted);
-  text('blueguardianai.gr', P, H - 60, 40, 800, 'oklch(0.40 0.15 258)');
-
-  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = new File([blob], `${fold(b.name).replace(/[^a-z0-9]+/g, '-')}-blueguardian.png`, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: b.name }); } catch {} // closing the menu is not an error
-  } else {
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }
+// The beach as a picture to share (card.js).
+async function shareBeach(b) {
+  const n = b.latest.litter, over = n / EU_LIMIT;
+  const canvas = await beachPicture({
+    name: b.name, area: b.area, number: show2(n), tone: tone(n), when: t('cardItems', { date: fmtDay(b.latest.visited_at) }),
+    means: over > 1 ? t('timesOver', { x: fmtNum(over, over < 10 ? 1 : 0) }) : t('underLimit'),
+    bars: b.visits.filter(v => v.litter != null).slice(0, 10).reverse()
+      .map(v => ({ value: v.litter, tone: tone(v.litter), label: new Date(v.visited_at).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }) })),
+    from: b.school ? b.visits.find(v => !isPreset(v)).school : t('cardSource'),
+  });
+  await openCard(canvas, b.name, `${b.name}: ${show2(n)} / 100 m`);
 }
 
 // ---------- data: export, backup, restore ----------
@@ -2081,6 +2056,21 @@ fileRestore.onchange = async () => {
     note.textContent = t(e.name === 'QuotaExceededError' ? 'saveFull' : 'restoreBad');
   }
   fileRestore.value = '';
+};
+
+// For a computer that others use too. The language, the colours and how fast the AI may run say nothing about anybody: they stay.
+$('#wipe').onclick = async () => {
+  const shared = db.observations.filter(o => o.shared).length;
+  const question = t('confirmWipe', { n: db.observations.length, photos: allPhotos().length }) + (shared ? ' ' + t('confirmWipeShared', { n: shared }) : '');
+  if (!(await ask(question, { ok: t('wipeBtn'), danger: true }))) return;
+  over = true; // the AI may still be reading photos: its answers must not bring the visits back
+  try {
+    await writing;
+    await api.forget();
+    for (const key of Object.keys(localStorage)) if (!['lang', 'theme', 'aiThreads'].includes(key)) localStorage.removeItem(key);
+    sessionStorage.clear();
+    tabs?.postMessage('deleted');
+  } finally { startOver(); } // had something gone wrong, it would show what is still there
 };
 
 // ---------- theme + language ----------

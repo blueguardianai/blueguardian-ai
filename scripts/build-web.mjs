@@ -61,7 +61,7 @@ const parts = {
           <a class="see-3d" href="app/#model-${p.id}"><img src="app/img/lab-${p.id}.jpg" width="1120" height="700" loading="lazy" alt=""><span><svg class="i"><use href="#i-cube"/></svg>${t(['Δείτε το σε 3D', 'See it in 3D'])}</span></a>
           <p>${t(p.does)}</p>
           <details><summary>${t(['Πώς το φτιάχνουμε και το δοκιμάζουμε', 'How we make and test it'])}</summary><p>${t(p.make)}</p><p>${t(p.test)}</p>
-          <p><a href="app/lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${t(['Κατέβασε το μοντέλο 3D (STL) και άνοιξέ το στο Tinkercad', 'Download the 3D model (STL) and open it in Tinkercad'])}</a></p></details></li>`).join('\n        '),
+          <p><a href="app/lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${t(['Κατεβάστε το μοντέλο 3D (STL) και ανοίξτε το στο Tinkercad', 'Download the 3D model (STL) and open it in Tinkercad'])}</a></p></details></li>`).join('\n        '),
   'game-stats': [[EVENTS.length, ['κάρτες γεγονότων', 'event cards']], [ROLES.length, ['ρόλοι', 'roles']], [METERS.length, ['δείκτες', 'indicators']],
     [`${Math.min(...rounds)}–${Math.max(...rounds)}`, ['γύροι', 'rounds']], [Object.keys(LEVELS).length, ['επίπεδα δυσκολίας', 'difficulty levels']]]
     .map(([n, label]) => `<li><b data-pop>${n}</b>${t(label)}</li>`).join(''),
@@ -87,6 +87,7 @@ parts['beaches-more'] = raw([`Στην εφαρμογή θα βρείτε ${new 
 const { all: tested } = JSON.parse(fs.readFileSync('src/ai/measured.json', 'utf8')), of100 = n => Math.round(n / tested.photos * 100);
 parts.measured = raw([`Πόσο σωστά απαντά; Το μετρήσαμε σε <b>${tested.photos} δημόσιες φωτογραφίες</b>: στο <b>${of100(tested.right)}%</b> βρήκε τη σωστή κατηγορία, και στο <b>${of100(tested.litter)}%</b> αν υπάρχουν απορρίμματα ή όχι.`,
   `How often is it right? We measured it on <b>${tested.photos} public photos</b>: for <b>${of100(tested.right)}%</b> it found the right category, and for <b>${of100(tested.litter)}%</b> whether there is litter or not.`]);
+parts['measured-faq'] = raw([`Σε ${tested.photos} δημόσιες φωτογραφίες βρήκε τη σωστή κατηγορία στο ${of100(tested.right)}%.`, `On ${tested.photos} public photos it found the right category for ${of100(tested.right)}%.`]);
 const colour = n => (n > 300 ? 'red' : n > 20 ? 'orange' : 'green'); // as on the app's map: green is what the EU calls a clean beach
 parts.beaches = beaches.map(b => {
   const [, en, el, region] = b.site.match(/^(.+?) \((.+?)\), (.+)$/);
@@ -259,7 +260,7 @@ fs.writeFileSync(page, must(fs.readFileSync(page, 'utf8'), /<\/head>/, `${[...mo
 // What the app needs without internet: read by the app (offline.json) and by its service worker (sw.js).
 const list = (dir, keep = () => true) => fs.readdirSync(path.join(out, 'app', dir)).filter(keep).map(f => [`${dir}/${f}`, sizeOf(`${dir}/${f}`)]);
 const ai = [...model, ...runtimeFiles.map(f => [f, sizeOf(f)])];
-const media = [...list('img'), ...list('lab'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg'))];
+const media = [...list('img'), ...list('lab'), ...list('kit'), ...list('demo', f => f.endsWith('.jpg')), ...list('preset', f => f.endsWith('.jpg'))];
 fs.writeFileSync(path.join(out, 'app/offline.json'), JSON.stringify({ runtime, model, ai, media }));
 const sw = path.join(out, 'app/sw.js');
 fs.writeFileSync(sw, must(fs.readFileSync(sw, 'utf8'), /const BUILD = .*/, `const BUILD = ${JSON.stringify({ version,

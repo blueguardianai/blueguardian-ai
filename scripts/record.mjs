@@ -115,6 +115,7 @@ const T = { // what the captions say: [Greek, English]
   why: [['Τι βλέπει η AI', 'δείχνει πού είναι τα απορρίμματα, και γιατί'], ['What the AI sees', 'it shows where the litter is, and why']],
   teach: [['Ο άνθρωπος αποφασίζει', 'κάθε έλεγχος τη μαθαίνει κάτι'], ['People decide', 'every check teaches it something']],
   compare: [['Πριν / Μετά', 'είχε αποτέλεσμα η δράση μας;'], ['Before / After', 'did our action make a difference?']],
+  share: [['Το αποτέλεσμα', 'μια εικόνα έτοιμη για κοινοποίηση'], ['The result', 'a picture, ready to be shared']],
   lab: [['3D Innovation Lab', '12 πρωτότυπα για 3D εκτυπωτή'], ['3D Innovation Lab', '12 prototypes for a 3D printer']],
   print: [['Μοντέλα 3D', 'δείτε τα να τυπώνονται, στρώση στρώση'], ['3D models', 'watch them being printed, layer by layer']],
   game: [['Save Symphonia Bay', 'παιχνίδι στρατηγικής για την τάξη'], ['Save Symphonia Bay', 'a strategy game for the classroom']],
@@ -289,6 +290,14 @@ async function film(chrome, lang) {
       await wait(2000);
       await scroll('main', '#cmp svg.ch', 900);
       await wait(1700);
+      caption('share');
+      js(`stage.scroll('main', -9999, 700)`);
+      await move('#cmp-card', 750);
+      await click('#cmp-card', 100);
+      await until('the picture to share', `$('#card[open] img')?.complete`);
+      await wait(2100);
+      await click('#card [data-close]', 500);
+      await wait(250);
     },
     async lab() {
       caption('lab');
@@ -345,7 +354,7 @@ async function film(chrome, lang) {
       await click('#present-open', 600);
       js('stage.hide()');
       await wait(1500);
-      for (const [n, ms] of [[1, 2700], [4, 2100], [1, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
+      for (const [n, ms] of [[1, 2700], [4, 4000], [1, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
     },
     async end() {
       caption();

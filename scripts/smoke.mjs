@@ -25,6 +25,8 @@ async function openTab(label, width) {
 }
 
 // Waits up to 30 seconds for something to become true.
+// A click on this link does what links do: nothing on its way up cancels it.
+const works = link => `(() => { let off; addEventListener('click', e => { off = e.defaultPrevented; e.preventDefault(); }, { once: true }); document.querySelector('${link}').click(); return off === false; })()`;
 const until = condition => `new Promise(async done => { for (let i = 0; i < 150; i++) { if (${condition}) return done(true); await new Promise(r => setTimeout(r, 200)); } done(false); })`;
 
 async function check(page, width, steps) {
@@ -89,7 +91,7 @@ async function checkWidths() {
 async function checkSaving() {
   const app = ORIGIN + '/app/', one = await openTab('saving, tab 1', 1280), two = await openTab('saving, tab 2', 1280);
   const type = (tab, name, value) => tab.js(`(f => { f.value = ${JSON.stringify(value)}; f.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('#obs-form').elements[${JSON.stringify(name)}])`);
-  const esc = async tab => { for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(500); };
+  const press = async (tab, key, code) => { for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); await sleep(500); };
   const saved = `new Promise(ok => { const q = indexedDB.open('blueguardian', 1); q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get('db'); r.onsuccess = () => { q.result.close(); ok(r.result.observations.map(o => o.site)); }; }; })`;
   const submit = "document.querySelector('#obs-form [type=submit]').click()";
   for (const tab of [one, two]) { await tab.send('Page.navigate', { url: app }); await sleep(2500); }
@@ -98,7 +100,7 @@ async function checkSaving() {
   await one.js("document.querySelector('#new-obs').click()");
   await type(one, 'site', 'Check One');
   await one.js("document.querySelector('#file-photos').dispatchEvent(new Event('cancel', { bubbles: true }))"); // the photo picker closed without a photo
-  await esc(one);
+  await press(one, 'Escape', 27);
   await one.expect('Esc closed a half-filled visit without asking', "document.querySelector('#ask').open && document.querySelector('#obs-dialog').open");
   await one.js("document.querySelector('#ask-no').click()");
   await sleep(600);
@@ -115,6 +117,10 @@ async function checkSaving() {
   await sleep(2500);
   await two.expect('a visit was lost with two tabs open or a quick reload', `${saved}.then(s => s.includes('Check One') && s.includes('Check Two'))`);
   await one.expect('the first tab does not show what the second one saved', "(document.querySelector('.tab[data-tab=observations]').click(), new Promise(r => setTimeout(() => r(document.querySelector('#obs-list').textContent.includes('Check Two')), 800)))");
+  await one.send('Page.bringToFront');
+  await one.js("document.querySelector('#obs-list .obs').focus()");
+  await press(one, 'Tab', 9);
+  await one.expect('the Tab key does not get past a visit', "document.activeElement !== document.querySelector('#obs-list .obs')");
 
   // A visit that is saved before the AI has read its photo, and a backup in which one of two photos is broken.
   await one.send('Page.bringToFront');
@@ -158,6 +164,15 @@ async function checkOffline() {
   await sleep(4000);
   await tab.expect('the app does not open', "document.querySelectorAll('#tiles .tile').length === 4");
   await tab.expect('the AI does not answer', "fetch('demo/plastic_1.jpg').then(r => r.blob()).catch(() => new Promise(r => { const c = document.createElement('canvas'); c.width = c.height = 300; c.toBlob(r); })).then(api.embed).then(e => e.length === 512, () => false)");
+  // Last of all: "Delete everything" leaves nothing of what people put in, and the app starts like the first time.
+  await tab.js("document.querySelector('#wipe').click()");
+  await sleep(500);
+  await tab.js("document.querySelector('#ask-ok').click()");
+  await sleep(4000);
+  await tab.expect('something is left after deleting everything', `(async () => {
+    const left = [await api.loadDb() && 'the visits', await api.loadDraft() && 'the form', await caches.has('photos') && (await (await caches.open('photos')).keys()).length && 'photos', localStorage.school && 'the school'].filter(Boolean);
+    return document.querySelector('#welcome').open ? !left.length || left.join(', ') : 'no welcome window';
+  })()`);
   tab.close();
 }
 
@@ -268,6 +283,7 @@ const app = [
     const half = await full(slide.max / 2), all = await full(slide.max);
     return (half > 300 && all > half * 1.2) || half + ' and ' + all;
   })()`, 0],
+  ['the file of a 3D model cannot be downloaded', works('#model a[download]'), 0],
   [null, "document.querySelector('#model [data-close]').click()", 500],
   // The charts on the dashboard and next to the result, and the printed report made of them.
   ['a chart on the dashboard is wrong', charts('#charts', 4), 0],
@@ -278,6 +294,47 @@ const app = [
     document.querySelector('#cmp-report').click();
     setTimeout(() => done('nothing to print'), 9000);
   })`, 0],
+  // The same result as a picture to share: whole, with the photos on it, and ready to be saved.
+  [null, "document.querySelector('#cmp-card').click()", 0],
+  ['the picture to share did not come', until("document.querySelector('#card[open] img')?.naturalHeight === 1350"), 0],
+  ['the picture to share is not right', `(() => {
+    const img = document.querySelector('#card img'), g = Object.assign(document.createElement('canvas'), { width: 54, height: 18 }).getContext('2d'), colours = new Set();
+    g.drawImage(img, 60, 350, 960, 360, 0, 0, 54, 18); // where the two photos are
+    g.getImageData(0, 0, 54, 18).data.forEach((v, i, all) => i % 4 || colours.add(all.slice(i, i + 3).map(c => c >> 4).join()));
+    return (colours.size > 60 && img.alt.includes('−85%') && document.querySelector('#card a').download === 'blueguardian-symphonia-bay.jpg') || colours.size + ' colours, ' + img.alt;
+  })()`, 0],
+  ['the picture to share cannot be saved', works('#card a[download]'), 0],
+  [null, "document.querySelector('#card [data-close]').click()", 500],
+  // The Smart Monitoring Kit, with a pretend board on the USB port: at the first speed it gives only noise, at the second
+  // its lines, in pieces. The numbers must reach the visit, and closing the window must let go of the port.
+  ['the readings of the kit do not reach the visit', `(async () => {
+    const wait = async (what, s) => { for (let i = 0; i < s * 10; i++) { if (what()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+    let speed, timer, stream, n = 0, open = false;
+    navigator.serial.requestPort = async () => ({
+      getInfo: () => ({}),
+      open: async o => { speed = o.baudRate; open = true; },
+      close: async () => { open = false; },
+      get readable() {
+        return stream ??= new ReadableStream({
+          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed === 115200 ? ['temp:18', '.4 ph:8.0', '5\\r\\n'][n++ % 3] : '\\u0001x~\\n')), 40); },
+          cancel() { clearInterval(timer); stream = null; },
+        });
+      },
+    });
+    const form = document.querySelector('#obs-form'), kit = document.querySelector('#kit'), use = () => kit.querySelector('[data-use]');
+    document.querySelector('#new-obs').click();
+    document.querySelector('#obs-kit').click();
+    kit.querySelector('[data-way=usb]').click();
+    if (!await wait(() => use() && !use().hidden && kit.querySelectorAll('.tile .i').length === 2, 20)) return 'no steady numbers: ' + kit.innerText;
+    kit.querySelector('summary').click();
+    if (!kit.querySelector('details').open) return 'the program for the board does not open';
+    use().click();
+    if (!await wait(() => !open, 5)) return 'the port stayed open';
+    const got = form.temp.value + ' ' + form.ph.value;
+    document.querySelector('#obs-cancel').click();
+    document.querySelector('#ask-ok').click();
+    return got === '18.4 8.05' || got;
+  })()`],
   // Every page opens and shows something. On a phone every button of the bar has its name, and the last pages are behind "More".
   ['a page is missing', `(async () => {
     const wrong = [];
@@ -297,7 +354,9 @@ const app = [
   ['the community list is empty', "document.querySelectorAll('#com-list .beach-card').length > 0", 0],
   [null, "document.querySelector('#com-list .beach-card').click()", 800],
   ['the beach sheet did not open', "document.querySelector('#beach').open && !!document.querySelector('#beach-body .b-hero')", 0],
-  [null, "document.querySelector('#beach').close()", 300],
+  [null, "document.querySelector('#beach [data-card]').click()", 0],
+  ['the picture of a beach did not come', until("document.querySelector('#card[open] img')?.naturalHeight === 1350"), 0],
+  [null, "document.querySelector('#card').close(); document.querySelector('#beach').close()", 300],
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
   // The game and the quiz: a reload in the middle, then on to the end.
   [null, "document.querySelector('.tab[data-tab=ideas]').click(), document.querySelector('[data-sub=game]').click(), document.querySelector('.game-start').click()", 300],

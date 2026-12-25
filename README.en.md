@@ -12,7 +12,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 
 [Website](https://blueguardianai.gr/en/) ·
-[One-minute video](https://blueguardianai.gr/en/#app) ·
+[Video](https://blueguardianai.gr/en/#app) ·
 [Privacy](https://blueguardianai.gr/privacy.html) ·
 [Ελληνικά](README.md)
 
@@ -23,11 +23,12 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | | |
 |---|---|
 | **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. |
+| **Smart Monitoring Kit** | The Arduino or the micro:bit connects by USB or Bluetooth, and temperature and pH go into the visit by themselves. The programs for both boards are in [`src/kit/`](src/kit/). |
 | **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. |
 | **Live camera** | Point the camera at something and the AI says what it sees, several times a second, on the device itself. If it is wrong, press the right category and it learns on the spot. |
 | **Why?** | For every photo the AI shows at which spots it sees litter, and which descriptions the photo fits. |
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |
-| **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. |
+| **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. The result also comes as a picture, ready to be shared. |
 | **Dashboard** | A high-resolution satellite map, charts per beach with the EU limit, a comparison with 65 Greek beaches, and findings in plain language. |
 | **Presentation** | The project in full-screen slides, made from your own data: the problem on a map, the AI live, the result of your action. For a class, an event or a jury, with or without internet. It also comes as a PDF, and at a stand the slides change by themselves. |
 | **3D Innovation Lab** | Design prototypes in Tinkercad for a 3D printer (12 projects, such as the Smart River Gate, Floating Waste Collector and Smart Coastal Station) and track the cycle: design, build, test, measure, improve. Turn every model in 3D with a finger and watch it being printed, layer by layer. |
@@ -112,7 +113,7 @@ npm run record          # films the website's video again (needs ffmpeg)
 
 | Folder | Contents |
 |---|---|
-| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `present.js` presentation, `platform-web.js` storage and AI in the browser. |
+| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `present.js` presentation, `kit.js` the Smart Monitoring Kit, `card.js` pictures to share, `platform-web.js` storage and AI in the browser. |
 | `src/ai/` | The AI: descriptions, prediction, and its own thread (`worker.js`). |
 | `src/sw.js` | The service worker (photos, offline use). |
 | `src/cloud.js`, `supabase/` | The community: client, database schema, and the function that checks every share. |

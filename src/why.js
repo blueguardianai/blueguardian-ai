@@ -6,7 +6,7 @@ import { pieces, spots } from './ai/scan.js';
 
 const $ = s => document.querySelector(s);
 const dlg = $('#why'), body = $('#why-body');
-dlg.onclick = e => e.target === dlg && dlg.close(); // backdrop
+dlg.onclick = e => { if (e.target === dlg) dlg.close(); }; // backdrop
 const isLitter = c => c?.id === 'plastic' || c?.id === 'other';
 const quote = s => (lang === 'el' ? `«${s}»` : `“${s}”`);
 const top = xs => xs.indexOf(Math.max(...xs));
@@ -91,7 +91,7 @@ export async function scan(figure, photo, app, go) {
   figure.style.setProperty('--ratio', bmp.width / bmp.height);
   dots.style.cssText = `--cols:${grid.cols};--rows:${grid.rows}`;
   dots.innerHTML = '<i></i>'.repeat(grid.cols * grid.rows);
-  figure.onclick = () => figure.classList.toggle('bare');
+  figure.onclick = () => { figure.classList.toggle('bare'); };
   let best;
   const draw = () => {
     best = spots(grid, answers).map(p => p && { k: top(p), p: Math.max(...p) });

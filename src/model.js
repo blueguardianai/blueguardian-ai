@@ -333,7 +333,7 @@ export async function showModel(box, id, say) {
 // ---------- the window ----------
 
 const dlg = $('#model'), body = $('#model-body');
-dlg.onclick = e => e.target === dlg && dlg.close(); // backdrop
+dlg.onclick = e => { if (e.target === dlg) dlg.close(); }; // backdrop
 dlg.onclose = () => setTimeout(() => dlg.open || (body.innerHTML = ''), 300); // it fades out first
 
 export async function openModel(id, pressed) { // pressed: which of the two buttons below led here

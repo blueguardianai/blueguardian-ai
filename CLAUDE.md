@@ -10,6 +10,8 @@ A school project against beach litter. Website only: no desktop apps.
 - `src/model.js` draws the 3D Lab models with WebGL, from the printable files in `src/lab/` (`src/stl.js` reads them), for the Lab page and the presentation. Without WebGL the model's photo stays.
 - `src/charts.js` draws the charts as SVG, for the dashboard, the comparison and the printed report. The smoke test fails if a chart's texts overlap or run out of it.
 - `src/why.js` shows what the AI sees in a photo and why (`src/ai/scan.js` cuts the photo into pieces). `src/live.js` is the live camera.
+- `src/kit.js` takes the readings of the Smart Monitoring Kit straight into a visit, over USB (Web Serial) or Bluetooth. The programs for its boards are in `src/kit/`. The smoke test uses a pretend board: try a real one after changing it.
+- `src/card.js` draws the pictures to share: a beach of the community map, or the result of an action.
 - `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists.
 - `supabase/` holds the shared community map: the `share` edge function and the `shared_visits` table.
 - `scripts/build-web.mjs` builds everything into `dist/web`. It also:
