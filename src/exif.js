@@ -22,7 +22,7 @@ function read(v, found) {
   if (main.has(0x8769)) {
     const at = directory(u32(main.get(0x8769))).get(0x9003); // the moment itself: 2026:06:12 10:32:05, in the time of the place
     const [, y, m, d, time] = (at && text(u32(at), 16).match(/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d)/)) || [], date = `${y}-${m}-${d}T${time}`;
-    if (Date.parse(date) < Date.now() + 864e5) found.date = date; // a clock that nobody set says 0000, or tomorrow
+    if (date > '2000' && Date.parse(date) < Date.now() + 864e5) found.date = date; // a clock that nobody set says 0000 or 1980, or a day to come
   }
   if (main.has(0x8825)) {
     const gps = directory(u32(main.get(0x8825)));

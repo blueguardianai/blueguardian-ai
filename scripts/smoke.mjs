@@ -71,22 +71,66 @@ const sticksOut = `(() => {
   }
   return wrong.slice(0, 3).join(', ');
 })()`;
+async function screen(send, width) { // a phone's screen is touched: buttons are bigger there
+  await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: width < 600 });
+  await sleep(100);
+}
 async function checkWidths() {
   for (const [page, lang] of [['/', 'el'], ['/en/', 'en'], ['/teachers.html', 'el'], ['/privacy.html', 'el'], ['/data.html', 'el'], ['/poster.html', 'el'], ['/app/', 'en'], ['/app/', 'el']]) {
     const { send, js, close } = await openTab(page, 1280);
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.lang = '${lang}'` });
     await send('Page.navigate', { url: ORIGIN + page });
     await sleep(1500);
+    const greek = await js("[...document.images].filter(i => /[α-ω]/i.test(i.alt)).length");
+    if ({ '/': !greek, '/en/': greek }[page]) failures.push(`${page}: the pictures are described in the wrong language`);
+    // Where a finger may press next to a small button (style.css): it sticks out on purpose.
+    if (page === '/app/') await js("document.head.append(Object.assign(document.createElement('style'), { textContent: ':is(.photo .x, .why-btn, .clear, .link)::after { display: none }' }))");
     for (const tab of page === '/app/' ? await js("[...document.querySelectorAll('.tab[data-tab]')].map(b => b.dataset.tab)") : ['']) {
       if (tab) await js(`document.querySelector('.tab[data-tab=${tab}]').click(); new Promise(r => setTimeout(r, 500)).then(() => document.querySelectorAll('.page.active details').forEach(d => d.open = true))`);
       for (const width of [320, 360, 414, 600, 768, 820, 900, 1024, 1180, 1366]) {
-        await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false });
-        await sleep(100);
+        await screen(send, width);
         const wrong = await js(sticksOut);
         if (wrong) failures.push(`${page}${tab} (${lang}) @${width}px: something does not fit (${wrong})`);
       }
     }
+    if (page === '/app/') await checkWindows({ send, js }, lang);
     close();
+  }
+}
+
+// The same for the app's windows, each opened as people do: nothing runs out of one or slides sideways in it.
+const windowSticksOut = id => `(() => {
+  for (const a of document.getAnimations()) try { a.finish(); } catch {} // on its way to a new place, or without an end
+  const dlg = document.querySelector('#${id}'), wrong = [], frame = dlg.getBoundingClientRect();
+  if (!dlg.open) return 'it did not open';
+  for (const e of dlg.querySelectorAll('*')) {
+    const box = e.getBoundingClientRect(), s = getComputedStyle(e), fold = e.parentElement.closest('details')?.getBoundingClientRect() ?? frame; // it cuts off what runs out of it
+    if (!box.width || s.clipPath !== 'none' || e.closest('.map, svg, details:not([open])')) continue;
+    const words = e.matches('button, .btn, h2, h3, li > b') && s.display !== 'inline';
+    if (box.right > Math.min(frame.right, fold.right) + 1 || box.left < Math.max(frame.left, fold.left) - 1 || (e.scrollWidth > e.clientWidth + 1 && (words || /auto|scroll/.test(s.overflowX))))
+      wrong.push(e.tagName.toLowerCase() + '#' + e.id + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
+  }
+  return wrong.slice(0, 3).join(', ');
+})()`;
+async function checkWindows({ send, js }, lang) {
+  const tab = name => `document.querySelector('.tab[data-tab=${name}]').click(); await pause(500);`, hit = what => `document.querySelector('${what}').click(); await pause(500);`;
+  const visit = `${tab('observations')} ${hit('#obs-list .obs:has(.example)')} document.querySelectorAll('#obs-dialog details').forEach(d => d.open = true);`;
+  const windows = [['obs-dialog', visit], ['ask', visit + hit('#obs-delete')], ['kit', visit + hit('#obs-kit')], ['live', visit + hit('#obs-live')], ['why', visit + hit('#obs-photos .why-btn')],
+    ['share-dialog', `if (!document.querySelector('[data-share]')) { ${hit('#new-obs')} document.querySelector('#obs-form').elements.site.value = 'Check Zero'; ${hit('#obs-form [type=submit]')} } ${tab('observations')} ${hit('[data-share]')}`],
+    ['beach', tab('community') + hit('.beach-card')], ['card', hit('.beach-card') + hit('#beach [data-card]')], ['model', tab('ideas') + hit('[data-model]')], ['card', `${tab('compare')} const beach = document.querySelector('#cmp-site'); beach.value = 'Symphonia Bay'; beach.dispatchEvent(new Event('change', { bubbles: true })); await pause(300); ${hit('#cmp-card')}`], ['tour', hit('#guide-open')]];
+  for (const [id, open] of windows) {
+    await screen(send, 390);
+    await js(`(async () => { const pause = ms => new Promise(r => setTimeout(r, ms)); ${open} })()`);
+    await js(until(`document.querySelector('#${id}').open`)); // a picture takes a moment
+    for (const width of [320, 390, 600, 1180]) {
+      await screen(send, width);
+      const wrong = await js(windowSticksOut(id));
+      if (wrong) failures.push(`/app/ window ${id} (${lang}) @${width}px: something does not fit (${wrong})`);
+    }
+    await js(`(async () => { // the one on top first; a form that was not touched closes without a question
+      for (const d of [...document.querySelectorAll('dialog[open]')].reverse()) { if (d.id === 'obs-dialog') document.querySelector('#obs-cancel').click(); else d.close(); await new Promise(r => setTimeout(r, 100)); }
+    })()`);
   }
 }
 
@@ -133,7 +177,7 @@ async function checkSaving() {
     give('#file-restore', new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'check', site: 'Check Three', date: '2026-05-05T10:00', photos: [{ file: 'a' }, { file: 'b' }] }] },
       photos: { a: 'data:image/jpeg;base64,AAAA', b: url } })], 'backup.json'));
     const form = document.querySelector('#obs-form').elements, photo = new File([jpg.slice(0, 2), new Uint8Array(${JSON.stringify([...exif()])}), jpg.slice(2)], 'photo.jpg', { type: 'image/jpeg' });
-    const add = async () => { give('#file-photos', photo); while (!document.querySelector('#obs-photos .photo')) await new Promise(r => setTimeout(r, 20)); };
+    const add = async () => { give('#file-photos', photo); while (!document.querySelector('#obs-photos .photo') || document.querySelector('#obs-form [type=submit]').disabled) await new Promise(r => setTimeout(r, 20)); };
     document.querySelector('#new-obs').click();
     form.site.value = 'Check Four';
     await add();
@@ -152,6 +196,98 @@ async function checkSaving() {
   await one.js("document.querySelector('.tab[data-tab=observations]').click()");
   await sleep(500);
   await one.expect('a backup with one broken photo is not restored', `${card('Check Three')}?.querySelectorAll('.thumbs img').length === 1`);
+
+  // Three photos that take their time, and "Save" pressed before they are in: it waits, and none is missing.
+  await one.expect('a visit is saved before all of its photos are in', `(async () => {
+    const real = createImageBitmap, input = document.querySelector('#file-photos'), list = new DataTransfer(), save = document.querySelector('#obs-form [type=submit]'), pause = ms => new Promise(r => setTimeout(r, ms));
+    const jpg = await (await fetch('demo/clean_1.jpg')).blob();
+    for (const name of ['a', 'b', 'c']) list.items.add(new File([jpg], name + '.jpg', { type: 'image/jpeg' }));
+    window.createImageBitmap = async (...x) => { await pause(300); return real(...x); };
+    document.querySelector('#new-obs').click();
+    document.querySelector('#obs-form').elements.site.value = 'Check Six';
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await pause(100);
+    save.click();
+    await pause(100);
+    const waits = document.querySelector('#obs-dialog').open && /3/.test(save.textContent);
+    for (let i = 0; i < 50 && save.disabled; i++) await pause(100);
+    window.createImageBitmap = real;
+    save.click();
+    await pause(600);
+    const visit = (await api.loadDb()).observations.find(o => o.site === 'Check Six');
+    return (waits && visit?.photos.length === 3) || save.textContent + ', ' + visit?.photos.length + ' photos';
+  })()`);
+
+  // The table for Excel: in Greek with ";" between the cells and a decimal comma, or all of it lands in one column. And a
+  // shared visit that is deleted without internet: its public copy goes as soon as there is a connection again.
+  await one.js(`(async () => {
+    const list = new DataTransfer(), input = document.querySelector('#file-restore'), save = api.saveFile;
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'shared', site: 'Check Seven', date: '2026-05-06T10:00', temp: 18.4, notes: 'one; "two"', photos: [], shared: { id: 'copy', key: 'key' } }, { id: 'long', site: 'Check Nine', date: '2026-05-07T10:00', notes: 'x'.repeat(600), photos: [] }] } })], 'backup.json'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 600));
+    api.saveFile = async (name, text) => { window.csv = text; };
+    document.querySelector('#export').click();
+    await new Promise(r => setTimeout(r, 200));
+    api.saveFile = save;
+  })()`);
+  await one.expect('the table for Excel is not right', `(rows => {
+    const sep = document.documentElement.lang === 'el' ? ';' : ',', row = rows.find(r => r.startsWith('Check Seven'));
+    return (rows[0].split(sep).length > 10 && row.includes(sep + (sep === ';' ? '18,4' : '18.4') + sep) && row.includes('2026-05-06 10:00') && row.endsWith('"one; ""two"""') && !csv.includes('Symphonia')) || rows[0] + ' / ' + row;
+  })(csv.split('\\r\\n'))`);
+  await one.expect('the public copy of a deleted visit stays', `(async () => {
+    const real = fetch, asked = [], pause = ms => new Promise(r => setTimeout(r, ms));
+    let up = false;
+    window.fetch = async (url, o) => {
+      if (!String(url).includes('/functions/')) return real(url, o);
+      if (!up) throw new TypeError('Failed to fetch');
+      asked.push(JSON.parse(o.body));
+      return new Response('{}');
+    };
+    document.querySelector('.tab[data-tab=observations]').click();
+    await pause(500);
+    ${card('Check Seven')}.click();
+    await pause(300);
+    document.querySelector('#obs-delete').click();
+    document.querySelector('#ask-ok').click();
+    await pause(500);
+    const kept = localStorage.leaving;
+    up = true;
+    dispatchEvent(new Event('online'));
+    await pause(500);
+    window.fetch = real;
+    return (kept.includes('copy') && asked.length === 1 && asked[0].action === 'delete' && asked[0].editKey === 'key' && localStorage.leaving === '[]') || JSON.stringify([kept, asked, localStorage.leaving]);
+  })()`);
+
+  // The map takes notes of 500 characters: longer ones are shortened. And what it refuses is not blamed on the connection.
+  await one.expect('long notes cannot be shared, or a refusal has the wrong reason', `(async () => {
+    const real = fetch, form = document.querySelector('#share-form').elements, note = document.querySelector('#share-note'), pause = ms => new Promise(r => setTimeout(r, ms));
+    let sent;
+    window.fetch = async (url, o) => {
+      if (!String(url).includes('/functions/')) return real(url, o);
+      sent = JSON.parse(o.body).visit;
+      return new Response('{"error":"bad_date"}', { status: 400 });
+    };
+    document.querySelector('[data-share=long]').click();
+    await pause(300);
+    form.school.value = 'Check';
+    document.querySelector('#share-send').click();
+    for (let i = 0; i < 30 && !sent; i++) await pause(100);
+    await pause(200);
+    window.fetch = real;
+    const says = note.textContent;
+    document.querySelector('#share-cancel').click();
+    return (sent.notes.length === 500 && sent.notes.endsWith('x…') && says && !/σύνδεση|connection/.test(says)) || sent.notes.length + ' characters, ' + says;
+  })()`);
+  await one.expect('a visit can be in the year 26', `(date => {
+    document.querySelector('#new-obs').click();
+    const good = date.checkValidity();
+    date.value = '0026-06-12T10:00';
+    const bad = date.checkValidity();
+    document.querySelector('#obs-cancel').click();
+    return good && !bad;
+  })(document.querySelector('#obs-form').elements.date)`);
 
   // The backup, as a phone's share menu gets it, adds nothing on a device that has it all: also not the example, under other names.
   await one.expect('a visit is there twice after a backup from another device', `(async () => {
@@ -201,6 +337,22 @@ async function checkSaving() {
     seen.push(banner.hidden);
     return seen.join() === 'false,true' || seen.join();
   })()`);
+
+  // An iPhone loses the connection to the database while the app is in the background: the app opens a new one.
+  await one.js(`(() => {
+    const real = IDBDatabase.prototype.transaction;
+    let lost;
+    IDBDatabase.prototype.transaction = function (...x) {
+      lost ??= this;
+      if (this === lost) throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'UnknownError');
+      return real.apply(this, x);
+    };
+    document.querySelector('#new-obs').click();
+  })()`);
+  await type(one, 'site', 'Check Eight');
+  await one.js(submit);
+  await sleep(500);
+  await one.expect('a visit is not saved after the connection to the database was lost', `${saved}.then(s => s.includes('Check Eight'))`);
 
   // The disk is full: what could not be saved comes back with the next start.
   await one.js("api.updateDb = async () => { throw new DOMException('full', 'QuotaExceededError'); }, document.querySelector('#new-obs').click()");
@@ -263,7 +415,7 @@ const board = `const wait = async (what, s) => { for (let i = 0; i < s * 10; i++
       close: async () => { port.isOpen = false; },
       get readable() {
         return stream ??= new ReadableStream({
-          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed === 115200 ? ['temp:18', '.4 ph:8.0', '5\\r\\n'][n++ % 3] : '\\u0001x~\\n')), 40); },
+          start(to) { timer = setInterval(() => to.enqueue(new TextEncoder().encode(speed !== 115200 ? '\\u0001x~\\n' : port.warm ? 'temp:' + n++ % 20 + '\\n' : ['temp:18', '.4 ph:8.0', '5\\r\\n'][n++ % 3])), 40); },
           cancel() { clearInterval(timer); stream = null; },
         });
       },
@@ -364,6 +516,14 @@ const app = [
   ['the next slide does not let go of the kit', "kit.wait(() => !kit.port.isOpen, 5)", 0],
   [null, tab => tab.js("navigator.serial.getPorts = async () => [kit.port]").then(() => press(tab, 'ArrowLeft', 37)), 0],
   ['a kit that was allowed before does not connect by itself', "kit.live()", 0],
+  // By itself the slide goes on after 5 seconds, but not while a number moves: somebody is warming the sensor in the hand.
+  ['the slides leave somebody who is holding the sensor', `(async () => {
+    kit.port.warm = true;
+    document.querySelector('#present-auto').click();
+    await new Promise(r => setTimeout(r, 7000));
+    kit.port.warm = false;
+    return !!kit.slide() && await kit.wait(() => !kit.slide(), 12);
+  })()`, 0],
   [null, "(delete navigator.serial.getPorts, delete navigator.serial.requestPort)", 0],
   [null, "document.querySelector('#present-close').click()", 600],
   ['the presentation does not end', "!document.querySelector('#present').open && !document.fullscreenElement && !document.querySelector('#present .ps')", 0],

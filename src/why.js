@@ -45,7 +45,7 @@ export async function openWhy(photo, app, { onChange, onClose } = {}) {
 
 // The answer, its reasons, and what the students' checks changed.
 function tell(photo, app, onChange) {
-  const { CLASSES, TEXT, cname, percents } = app, box = body.querySelector('.why-text');
+  const { CLASSES, TEXT, cname } = app, box = body.querySelector('.why-text');
   const r = app.classify(photo), none = photo.src && app.isOther(photo.emb), k = CLASSES.findIndex(c => c.id === r.ai);
   const sure = p => Math.round(p * 100), final = CLASSES.find(c => c.id === r.final);
   const why = reasons(photo.emb, none ? [...TEXT.classes, TEXT.nothing] : TEXT.classes);

@@ -3,7 +3,7 @@
 // exhibition it runs by itself, and as a PDF it can be handed in.
 import { t, lang } from './i18n.js';
 import { PROTOTYPES } from './ideas-data.js';
-import { kitTile, showKit, stopKit, kitAsks } from './kit.js';
+import { kitTile, showKit, stopKit, kitAsks, kitMoves } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
 import { showModel, turnHtml, tableQr } from './model.js';
 import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
@@ -12,7 +12,7 @@ const $ = s => document.querySelector(s);
 const L = pair => pair[lang === 'el' ? 0 : 1];
 const dlg = $('#present'), stage = $('#present-stage'), bar = $('.ps-bar'), paper = $('#slides');
 let slides = [], at = 0, leave, app, taken = [];
-let auto = false, next, round = 0; // does it run by itself, when does it go on, and how often did it start again
+let auto = false, next, round = 0, held = 0; // does it run by itself, when does it go on, how often did it start again, and how often did a sensor hold it
 
 const head = (kicker, title) => `<p class="ps-kicker">${kicker}</p><h2>${title}</h2>`;
 const count = (to, before = '', after = '') => `<b class="ps-num" role="img" style="--to:${to}" aria-label="${before}${to}${after}">${before}<i></i>${after}</b>`; // counts up (style.css)
@@ -131,6 +131,8 @@ function later(seconds) {
   clearTimeout(next);
   if (auto) next = setTimeout(() => {
     if ($('#live[open], #why[open]')) return later(20); // somebody is trying the camera
+    if (kitMoves() && held++ < 9) return later(5); // or warms a sensor in the hand. One that never settles gets a minute
+    held = 0;
     const on = [...slides.keys()].filter(i => !slides[i].hands), to = on.find(i => i > at) ?? on[0];
     if (to <= at) round++;
     go(to);

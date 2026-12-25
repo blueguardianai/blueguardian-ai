@@ -3,21 +3,28 @@
 // and the AI runs in a thread of the page (ai/worker.js).
 // A cloud backend would be a third implementation of this same object.
 if (!window.api) {
-  const idb = new Promise((resolve, reject) => {
+  let idb;
+  const open = () => idb ??= new Promise((resolve, reject) => {
     const req = indexedDB.open('blueguardian', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('kv');
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
-  const kv = async (mode, fn) => {
-    const tx = (await idb).transaction('kv', mode);
-    return new Promise((resolve, reject) => {
-      const req = fn(tx.objectStore('kv'));
-      if (mode === 'readwrite') tx.commit?.(); // do not wait for the page: it may be closing
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+  // An iPhone can lose the connection to the database while the app is in the background (webkit.org/b/197050): once more with a new one.
+  const withDb = async job => {
+    try { return await job(await open()); }
+    catch (e) {
+      if (e?.name === 'QuotaExceededError') throw e;
+      idb = null;
+      return job(await open());
+    }
   };
+  const kv = (mode, fn) => withDb(db => new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', mode), req = fn(tx.objectStore('kv'));
+    if (mode === 'readwrite') tx.commit?.(); // do not wait for the page: it may be closing
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }));
 
   // Browsers inside chat apps, and some private windows, have no service worker to serve the photos.
   // There the photos live in IndexedDB too, and are shown through blob: addresses made when the app starts.
@@ -40,7 +47,7 @@ if (!window.api) {
         return dispatchEvent(new CustomEvent('ai-progress', { detail: data.progress }));
       }
       if (data.error && !started) { // with several cores something can go wrong that one core does not mind: the next try uses one
-        if (crossOriginIsolated && !/fetch|download/i.test(data.error)) localStorage.aiThreads = 1;
+        if (crossOriginIsolated && !/fetch|load|import/i.test(data.error)) localStorage.aiThreads = 1;
         return stopWorker(data.error);
       }
       const { resolve, reject } = waiting.get(data.id);
@@ -124,17 +131,15 @@ if (!window.api) {
     loadDb: async () => (await kv('readonly', s => s.get('db'))) ?? null,
     // Hands `next` what is stored and writes what it returns, in one transaction: no other tab can write in between.
     // Resolves once it is really saved, rejects if it is not (a full disk).
-    updateDb: async next => {
-      const tx = (await idb).transaction('kv', 'readwrite'), store = tx.objectStore('kv');
-      return new Promise((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error ?? new Error('not saved'));
-        store.get('db').onsuccess = e => {
-          try { store.put(next(e.target.result ?? null), 'db'); tx.commit?.(); }
-          catch (err) { reject(err); try { tx.abort(); } catch {} } // already over
-        };
-      });
-    },
+    updateDb: next => withDb(db => new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('not saved'));
+      store.get('db').onsuccess = e => {
+        try { store.put(next(e.target.result ?? null), 'db'); tx.commit?.(); }
+        catch (err) { reject(err); try { tx.abort(); } catch {} } // already over
+      };
+    })),
     // The visit form as it is being filled in, so a closed page or a phone that ran out of memory loses nothing.
     loadDraft: async () => (await kv('readonly', s => s.get('draft'))) ?? null,
     saveDraft: draft => kv('readwrite', s => (draft ? s.put(draft, 'draft') : s.delete('draft'))),

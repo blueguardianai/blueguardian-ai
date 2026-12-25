@@ -79,7 +79,7 @@ Nothing was trained from scratch: each category is defined by 12 descriptions in
 When a student corrects a photo, it is stored as an example.
 In later predictions, photos that look like the example lean towards its category ([`src/ai/predict.js`](src/ai/predict.js)).
 
-**How often is it right?** On 405 public photos ([Open Images](https://storage.googleapis.com/openimages/web/index.html)) it finds the right category for 372 (92%), and for 396 (98%) whether there is litter or not.
+**How often is it right?** On 405 public photos ([Open Images](https://storage.googleapis.com/openimages/web/index.html)) it finds the right category for 372 (92%), and for 396 (98%) whether there is litter or not. The same photos in the finished app: 378 right in Chrome, 376 in WebKit (Safari's engine) and 370 in Firefox.
 Every photo was sorted by eye before the AI answered. 60 of them were not used at all while the descriptions were being written: on those it was right 56 times.
 `npm run measure-ai` repeats the measurement, and the app shows the result on its AI page.
 

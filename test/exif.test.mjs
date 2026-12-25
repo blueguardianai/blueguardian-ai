@@ -19,7 +19,7 @@ near(await taken(photo(exif({ lat: [[37, 1], [5420567, 100000], [0, 0]], lon: [[
 near(await taken(photo(exif({ lat: none, lon: none }))), then, 'the phone has taken the place out (0/0)');
 near(await taken(photo(exif({ lat: zero, lon: zero }))), then, 'the phone has taken the place out (0)');
 near(await taken(photo(exif({ lat: [[137, 1], [0, 1], [0, 1]] }))), then, 'a place that is not on Earth');
-for (const date of ['0000:00:00 00:00:00', '    :  :     :  :  ', '2026:13:45 10:32:05', '2999:01:01 00:00:00']) near(await taken(photo(exif({ date }))), here, `the date "${date}"`);
+for (const date of ['0000:00:00 00:00:00', '    :  :     :  :  ', '2026:13:45 10:32:05', '1980:01:01 00:00:00', '2999:01:01 00:00:00']) near(await taken(photo(exif({ date }))), here, `the date "${date}"`);
 near(await taken(photo()), {}, 'nothing inside');
 near(await taken(new Blob([])), {}, 'an empty file');
 near(await taken(new Blob([start, exif().slice(0, 100)])), then, 'cut off in the middle');

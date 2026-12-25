@@ -30,6 +30,7 @@ for (const path of ['src/i18n.js', 'src/ideas-data.js', 'src/ai/classes.json', '
 for (const path of pages.slice(1)) {
   const html = read(path), n = lang => html.match(new RegExp(`<(?!html)[^>]* lang="${lang}"`, 'g'))?.length ?? 0;
   assert.equal(n('el'), n('en'), `${path}: as many texts in Greek as in English`);
+  for (const [img, alt] of html.matchAll(/<img[^>]* alt="([^"]+)"[^>]*>/g)) assert.match(img, / data-alt="[A-Z][^"]+"/, `${path}: the picture "${alt}" is not described in English`);
 }
 
 console.log('texts: ok');

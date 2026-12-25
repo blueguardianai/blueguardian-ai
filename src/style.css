@@ -392,7 +392,7 @@ dialog[open]::backdrop { transition-duration: .2s; @starting-style { opacity: 0;
 dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); }
 dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .dlg-body { flex: 1; min-height: 0; padding: 12px var(--p) 24px; }
-.dlg-body h3 { margin: 18px 0 12px; }
+.dlg-body h3 { flex-wrap: wrap; margin: 18px 0 12px; }
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .form label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .form label > *, .form .clear-wrap input { font-size: 14.5px; font-weight: 450; color: var(--text); }
@@ -494,7 +494,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 #check-card .ready-list { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px 24px; }
 @media (max-width: 560px) { #check-card { grid-template-columns: 1fr; justify-items: start; gap: 14px; } }
 
-.empty .btn { margin-top: 12px; }
+.empty .btn { margin-top: 12px; max-width: 100%; white-space: normal; }
 .obs .example, .example { font-size: 12px; font-weight: 500; color: var(--muted); }
 
 .form label > span { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; font-size: 12.5px; font-weight: 600; color: var(--muted); }
@@ -502,8 +502,14 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .form small { font-size: 12.5px; font-weight: 450; color: var(--muted); }
 .dlg-body h3 .btn { padding: 5px 11px; font-size: 13.5px; }
 .dlg-body h3 .btn:first-of-type { margin-left: auto; }
-.dlg-body h3 .loc { font-weight: 450; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.dlg-body h3 .loc { flex: 1 1 70px; font-weight: 450; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .dlg-body h3 + .hint { margin: -6px 0 10px; font-size: 13px; }
+@media (max-width: 480px) {
+  .dlg-body h3:has(.btn + .btn) > span { flex-basis: 100%; } /* two buttons: below the heading, side by side */
+  .dlg-body h3:has(.btn + .btn) > .btn { flex: 1; margin: 0; }
+  #obs-delete { padding-inline: 12px; } /* only its picture, so that all three stand in one row */
+  #obs-delete span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .drop { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; border-radius: var(--inner); color: var(--muted); border: 1.5px dashed var(--line-strong); transition: border-color .15s, background .15s, color .15s; }
 .drop .i { width: 26px; height: 26px; --iw: 1.6; }
 /* What a mouse can do there, or what a finger can. */
@@ -621,7 +627,8 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
   position: fixed; width: min(330px, 100vw - 24px); padding: 16px 16px 12px; border-radius: 18px;
   background: var(--overlay); border: 1px solid var(--line-strong); box-shadow: 0 24px 64px -16px oklch(0 0 0 / .45), inset 0 1px 0 var(--highlight);
 }
-#tour.moving :is(.tour-hole, .tour-card) { transition: left .35s var(--ease-move), top .35s var(--ease-move), width .35s var(--ease-move), height .35s var(--ease-move); }
+#tour.moving .tour-hole { transition: left .35s var(--ease-move), top .35s var(--ease-move), width .35s var(--ease-move), height .35s var(--ease-move); }
+#tour.moving .tour-card { transition: left .35s var(--ease-move), top .35s var(--ease-move); } /* its size changes at once: tourStep() measures it */
 .tour-card .kicker { font-size: 12px; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
 .tour-card h3 { margin: 2px 0 4px; font-size: 16.5px; }
 @media (max-width: 345px) { .tour-card .btn { padding-inline: 10px; } .seg button { padding-inline: 8px; } }
@@ -680,11 +687,19 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 /* Touch screens: every control at least 44px tall, so it is easy to hit with a finger. */
 @media (pointer: coarse) {
   .btn, .tab, input, select, .seg button { min-height: 44px; }
+  .btn.icon { min-width: 44px; }
+  /* A finger is wider than an arrow: rows and the map's buttons get taller, and small buttons take a press next to them too. */
+  .bar { padding-block: 9px; }
+  .leaflet-touch .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+  details:is(.how, .count-by) > summary { padding-block: 9px; margin-block: -9px; }
+  .link { position: relative; }
+  :is(.photo .x, .why-btn, .clear, .link)::after { content: ""; position: absolute; inset: -9px; }
 }
 .tile b small { font-size: 15px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .col .empty { padding: 20px 8px; }
 [hidden] { display: none !important; } /* .btn and friends set display, which would otherwise beat the attribute */
 .actions { flex-wrap: wrap; }
+.actions [type=submit] { margin-left: auto; }
 
 /* ---- community + sharing ---- */
 .obs > .btn { align-self: flex-start; flex: none; }
@@ -697,6 +712,7 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 .com-map { margin-bottom: 16px; }
 .com-map .map { height: clamp(320px, 52svh, 540px); }
 #share-dialog { width: min(560px, 100dvw - 32px); }
+#share-what { margin-bottom: 14px; }
 .check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-weight: 550; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .rules { margin: 0; padding: 12px 14px 12px 30px; display: grid; gap: 4px; border-radius: var(--inner); color: var(--muted); font-size: 13.5px; background: color-mix(in oklab, var(--text) 4%, transparent); border: 1px solid var(--line); }
@@ -1173,7 +1189,7 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .b-tiles .tile { padding: 10px 12px; box-shadow: none; }
 .b-tiles .tile b { font-size: 22px; }
 .b-history, .b-items, .b-legend { list-style: none; margin: 0; padding: 0; }
-.b-history li { --c: var(--muted); display: grid; grid-template-columns: 190px minmax(0, 1fr) 5ch; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.b-history li { --c: var(--muted); display: grid; grid-template-columns: 190px minmax(0, 1fr) 6.2ch; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .b-history li > span { display: grid; font-weight: 550; font-variant-numeric: tabular-nums; }
 .b-history small { color: var(--muted); font-size: 12px; font-weight: 550; }
 .b-history li > i, .b-items li > i { height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--text) 8%, transparent); position: relative; overflow: hidden; }
@@ -1188,7 +1204,7 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .m-plastic { background: oklch(0.62 0.16 250); } .m-metal { background: oklch(0.62 0.03 255); } .m-glass { background: oklch(0.70 0.11 195); }
 .m-paper { background: oklch(0.78 0.11 85); } .m-wood { background: oklch(0.58 0.09 55); } .m-cloth { background: oklch(0.63 0.14 330); }
 .m-rubber { background: oklch(0.42 0.03 255); } .m-other { background: oklch(0.82 0.02 255); }
-.b-items li { --c: oklch(0.62 0.16 250); display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 4ch; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
+.b-items li { --c: oklch(0.62 0.16 250); display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 5ch; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
 .b-school { padding: 10px 0; border-top: 1px solid var(--line); }
 .b-school p { margin: 0 0 4px; }
 .b-src { margin: 20px 0 12px; font-size: 13px; font-weight: 500; color: var(--muted); text-wrap: pretty; }
@@ -1200,7 +1216,7 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 @media (max-width: 560px) {
   dialog.sheet { width: 100dvw; max-width: none; margin: auto 0 0; border-radius: var(--r) var(--r) 0 0; }
   #beach-body { max-height: 88dvh; padding: 16px; }
-  .b-history li { grid-template-columns: 128px minmax(0, 1fr) 5ch; }
+  .b-history li { grid-template-columns: 128px minmax(0, 1fr) 6.2ch; }
   .com-tools { flex-direction: column; align-items: stretch; }
   #com-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   #com-tiles .tile { padding: 12px; }
@@ -1218,8 +1234,8 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .count-by summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .count-by summary em { font-size: 12.5px; color: var(--muted); }
 .count-by .hint { margin: 4px 0 10px; }
-.tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 16px; }
-.tally-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 64px 40px; align-items: center; gap: 6px; font-size: 14px; }
+.tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 6px 16px; }
+.tally-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px auto; align-items: center; gap: 6px; font-size: 14px; }
 .tally-row .btn.icon { width: 40px; height: 40px; }
 .tally-row input { text-align: center; padding-inline: 4px; }
 .form input[readonly] { color: var(--muted); background: color-mix(in oklab, var(--surface) 70%, var(--bg)); }
@@ -1320,6 +1336,7 @@ a.btn { text-decoration: none; color: var(--text); }
 
 /* The kit's window: what the sensors say now, over a thin curve of the last minute and a half, and where the sea usually is. */
 #obs-kit { justify-self: start; }
+#obs-kit, .model-text > .btn { max-width: 100%; white-space: normal; text-align: left; }
 .kit-now:empty, .kit-ways:empty, .kit-note:empty { display: none; }
 .kit-now .tile { box-shadow: none; }
 .kit-now .tile b { font-size: 40px; }
@@ -1349,7 +1366,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .model-text p { margin: 0; text-wrap: pretty; }
 .model-text .does { font-size: 18px; font-weight: 650; line-height: 1.35; }
 .model-text nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
-.model-text nav .btn { flex: 1 1 0; min-width: 130px; white-space: normal; text-align: left; font-size: 13.5px; line-height: 1.25; }
+.model-text nav .btn { flex: 1 1 130px; min-width: min-content; white-space: normal; text-align: left; font-size: 13.5px; line-height: 1.25; }
 .model-text nav .btn + .btn { justify-content: end; text-align: right; }
 
 /* ---- How good the AI is ---- */

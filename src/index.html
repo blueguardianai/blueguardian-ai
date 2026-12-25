@@ -271,9 +271,9 @@
       <h2 id="obs-title"></h2>
       <div class="dlg-body scroll-fade">
         <div class="form">
-          <label><span data-t="fBeach"></span><span class="clear-wrap"><input name="site" list="sites" required pattern=".*\S.*" maxlength="120" data-t-placeholder="fBeachPh"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span></label>
+          <label><span data-t="fBeach"></span><span class="clear-wrap"><input name="site" list="sites" required pattern=".*\S.*" maxlength="80" data-t-placeholder="fBeachPh"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span></label>
           <datalist id="sites"></datalist>
-          <label><span data-t="fDate"></span><input name="date" type="datetime-local" required></label>
+          <label><span data-t="fDate"></span><input name="date" type="datetime-local" min="2000-01-01T00:00" required></label>
           <label class="wide"><span data-t="fStage"></span>
             <select name="stage">
               <option value="monitor" data-t="stage_monitor"></option>
@@ -286,7 +286,7 @@
           <button type="button" id="obs-kit" class="btn wide" hidden><svg class="i"><use href="#i-plug"/></svg><span data-t="kitOpen"></span></button>
           <label><span><span data-t="fTemp"></span> <em data-t="optional"></em></span><input name="temp" type="number" step="0.1" min="-5" max="45" inputmode="decimal"><small data-t="tempHelp"></small></label>
           <label><span><span data-t="fPh"></span> <em data-t="optional"></em></span><input name="ph" type="number" step="0.01" min="0" max="14" inputmode="decimal"><small data-t="phHelp"></small></label>
-          <label><span><span data-t="fLitter"></span> <em data-t="optional"></em></span><input name="litter" type="number" step="1" min="0" inputmode="numeric"><small data-t="litterHelp"></small></label>
+          <label><span><span data-t="fLitter"></span> <em data-t="optional"></em></span><input name="litter" type="number" step="1" min="0" max="100000" inputmode="numeric"><small data-t="litterHelp"></small></label>
           <details class="wide count-by" id="obs-items"><summary><span data-t="countByType"></span> <em data-t="optional"></em></summary>
             <p class="hint" data-t="countByTypeHint"></p>
             <div class="tally" id="obs-tally"></div>

@@ -59,7 +59,9 @@ async function start() {
     await video.play();
     $('#live-flip').hidden = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length < 2;
   } catch (e) {
-    if (mine === turn) $('#live-note').textContent = cameraProblem(e);
+    if (mine !== turn) return;
+    $('#live-note').textContent = cameraProblem(e);
+    $('#live-busy').textContent = ''; // there is nothing to analyse
     return;
   }
   if (mine === turn) look();

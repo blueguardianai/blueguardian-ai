@@ -31,12 +31,21 @@ function toast(text) {
   toastTimer = setTimeout(() => el.hidePopover?.(), 2600);
 }
 const say = (el, en) => (document.documentElement.lang === 'el' ? el : en);
+// What only a screen reader says: the pictures' descriptions (data-alt is the other language's) and the buttons without words.
+let described = location.pathname.startsWith('/en/') ? 'en' : 'el';
+function describe() {
+  if (described !== document.documentElement.lang) for (const img of document.querySelectorAll('[data-alt]')) [img.alt, img.dataset.alt] = [img.dataset.alt, img.alt];
+  described = document.documentElement.lang;
+  for (const b of document.querySelectorAll('.btn.icon:not(#lang)')) b.setAttribute('aria-label', say(b.dataset.tipEl, b.dataset.tipEn));
+}
 
 addEventListener('DOMContentLoaded', () => {
+  describe();
   // Language: the page's text swaps with a short cross-fade.
   document.querySelector('#lang').onclick = () => {
     localStorage.lang = document.documentElement.lang === 'el' ? 'en' : 'el';
-    document.startViewTransition && !reduced.matches ? document.startViewTransition(setLang) : setLang();
+    const speak = () => { setLang(); describe(); };
+    document.startViewTransition && !reduced.matches ? document.startViewTransition(speak) : speak();
   };
   const swap = document.querySelector('#theme .swap');
   const syncTheme = () => swap.classList.toggle('on', document.documentElement.dataset.theme === 'dark');

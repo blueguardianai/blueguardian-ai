@@ -243,6 +243,7 @@ for (const [k, v] of Object.entries({
   'og:description': enText, 'twitter:description': enText, 'og:image:alt': enAlt, 'twitter:image:alt': enAlt,
   'og:url': 'https://blueguardianai.gr/en/', 'og:locale': 'en_US', 'og:locale:alternate': 'el_GR',
 })) en = must(en, new RegExp(`(<meta (?:name|property)="${k}" content=")[^"]*"`), `$1${v}"`);
+en = must(en, / alt="([^"]*)" data-alt="([^"]*)"/g, ' alt="$2" data-alt="$1"');
 fs.mkdirSync(path.join(out, 'en'));
 fs.writeFileSync(path.join(out, 'en/index.html'), en.replace(/(href|src|poster)="(?!https?:|#|mailto:|data:|\/)(\.\/)?/g, '$1="/'));
 

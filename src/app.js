@@ -224,7 +224,8 @@ function photoCard(photo, { onChange, onRemove } = {}) {
 }
 
 const errors = new WeakMap(); // photo -> what went wrong
-const aiProblem = e => t(/fetch|download/i.test(e.message) ? 'aiNoNet' : 'aiError', { msg: e.message });
+const aiProblem = e => (/decod/i.test(e.message) ? t('badFiles', { n: 1 }) // not a photo, or of a kind that this browser cannot open
+  : t(/fetch|load|import/i.test(e.message) ? 'aiNoNet' : 'aiError', { msg: e.message })); // Safari says "Load failed"
 // The AI reads the photos one after the other. New ones go to the front: somebody has just added them and is waiting.
 let queue = new Map(), reading = false; // photo -> what to draw again once it is read
 async function analyzeAll(photos, redraw = photoRead) {
@@ -250,13 +251,15 @@ const analyzeRest = () => analyzeAll(allPhotos().map(p => p.ref));
 const photoRead = () => ['dashboard', 'observations', 'ai', 'compare'].includes(current) && render();
 
 // Phone photos are several MB each: shrink to 1600px JPEG before storing, so backups and browser storage stay small.
-async function storePhoto(blob) {
+const storePhoto = async blob => api.savePhoto(await (await shrunk(blob, 1600, 0.85)).arrayBuffer(), '.jpg');
+async function shrunk(blob, size, quality) {
   const bmp = await createImageBitmap(blob); // throws for files that are not images
-  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const canvas = new OffscreenCanvas(Math.round(bmp.width * s), Math.round(bmp.height * s));
-  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
-  return api.savePhoto(await jpeg.arrayBuffer(), '.jpg');
+  const s = Math.min(1, size / Math.max(bmp.width, bmp.height));
+  const canvas = new OffscreenCanvas(Math.round(bmp.width * s), Math.round(bmp.height * s)), draw = canvas.getContext('2d');
+  draw.imageSmoothingQuality = 'medium'; // else Chrome skips pixels: rough edges, and bigger files
+  draw.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close(); // up to 200 MB each, and there may be thirty of them
+  return canvas.convertToBlob({ type: 'image/jpeg', quality });
 }
 
 // ---------- tabs ----------
@@ -1113,7 +1116,9 @@ function openObs(obs, preset = {}, kept = null) {
   addedFiles = kept ? kept.added : [];
   [shots, ownDate] = [[], kept ? kept.ownDate : obs ? null : draft.date];
   touched = !!kept;
+  comes(-coming);
   holdDraft();
+  form.date.max = localIso(Date.now() + DAY); // a year typed as "26" is the year 26, and "2062" a slip
   for (const k of ['site', 'date', 'stage', 'temp', 'ph', 'litter', 'notes']) form[k].value = draft[k] ?? '';
   for (const k of ITEM_KEYS) form['it_' + k].value = draft.items?.[k] ?? '';
   form.litter.readOnly = false;
@@ -1166,17 +1171,21 @@ function setLoc(lat, lon) {
 }
 
 $('#obs-locate').hidden = !navigator.geolocation;
-$('#obs-locate').onclick = () => navigator.geolocation.getCurrentPosition(
-  pos => { if (draft) { setLoc(pos.coords.latitude, pos.coords.longitude); keepDraft(); } },
-  () => { $('#obs-loc').textContent = t('locateFail'); },
-  { enableHighAccuracy: true, timeout: 10000 });
+$('#obs-locate').onclick = () => {
+  $('#obs-loc').textContent = t('locating'); // outdoors it takes a few seconds
+  navigator.geolocation.getCurrentPosition(
+    pos => { if (draft) { setLoc(pos.coords.latitude, pos.coords.longitude); keepDraft(); } },
+    () => { $('#obs-loc').textContent = t('locateFail'); },
+    { enableHighAccuracy: true, timeout: 10000 });
+};
 
+const draftCard = p => photoCard(p, {
+  onChange: () => { renderDraftPhotos(); keepDraft(); },
+  onRemove: photo => { draft.photos = draft.photos.filter(x => x !== photo); renderDraftPhotos(); keepDraft(); },
+});
 function renderDraftPhotos() {
   if (!draft) return; // closed while the AI was still reading its photos
-  $('#obs-photos').replaceChildren(...draft.photos.map(p => photoCard(p, {
-    onChange: () => { renderDraftPhotos(); keepDraft(); },
-    onRemove: photo => { draft.photos = draft.photos.filter(x => x !== photo); renderDraftPhotos(); keepDraft(); },
-  })));
+  $('#obs-photos').replaceChildren(...draft.photos.map(draftCard));
 }
 
 // A visit is often written down later, at school. Its photos know the day and the spot, and near a beach of ours its name
@@ -1198,24 +1207,34 @@ function fillFromPhotos() {
   return found;
 }
 
+// A big photo takes a phone a second. "Save" waits for all of them and says so: a visit saved earlier would miss the rest.
+let coming = 0;
+function comes(n) {
+  coming += n;
+  const save = $('#obs-form [type=submit]');
+  save.disabled = coming > 0;
+  save.textContent = coming ? t('photosComing', { n: coming }) : t('save');
+}
 async function addFiles(files) {
-  const mine = draft; // the dialog may be closed or reopened while photos are still being stored
+  const mine = draft, photos = []; // the dialog may be closed or reopened while photos are still being stored
   let bad = 0, full = false;
-  const photos = [];
+  comes(files.length);
   for (const f of files) {
     try {
-      const [file, shot] = await Promise.all([storePhoto(f), taken(f)]);
-      if (mine !== draft) { api.removePhotos([file]); continue; }
+      const [file, shot] = await Promise.all([storePhoto(f), taken(f)]), photo = { file, emb: null, label: null };
+      if (mine !== draft) return void api.removePhotos([file]);
       addedFiles.push(file);
       shots.push(shot);
-      photos.push({ file, emb: null, label: null });
+      photos.push(photo);
+      draft.photos.push(photo);
+      $('#obs-photos').append(draftCard(photo));
+      keepDraft();
     } catch (e) { if (e.name === 'QuotaExceededError') full = true; else bad++; }
+    if (mine !== draft) return;
+    comes(-1);
   }
-  if (mine !== draft) return;
   const found = fillFromPhotos();
   $('#photo-note').textContent = [full ? t('saveFull') : bad && t('badFiles', { n: bad }), found.length && t('photoFilled', { what: found.join(' · ') })].filter(Boolean).join(' ');
-  draft.photos.push(...photos);
-  renderDraftPhotos();
   keepDraft();
   await analyzeAll(photos, renderDraftPhotos);
 }
@@ -1311,8 +1330,7 @@ $('#obs-form').onsubmit = () => {
 $('#obs-delete').onclick = async () => {
   if (!(await ask(t('confirmDelete', { site: draft.site }), { ok: t('delete'), danger: true }))) return;
   api.removePhotos([...original.photos.map(p => p.file), ...addedFiles]);
-  // The edit key lives in this visit: remove the shared copy now, or nobody could later.
-  if (original.shared) unshareVisit(original.shared.id, original.shared.key).catch(() => {});
+  if (original.shared) takeBack(original.shared);
   db.observations = db.observations.filter(o => o.id !== original.id);
   endDraft();
   dlg.close();
@@ -1603,10 +1621,15 @@ function printReport(site, round) {
   // Wait for the photos, or the print preview shows empty boxes.
   Promise.all([...$('#report').querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => print());
 }
-addEventListener('afterprint', () => { $('#report').innerHTML = ''; });
+// A phone says "printed" while its print window is still drawing the page: the report stays until the next press.
+let printed = false;
+addEventListener('afterprint', () => { printed = true; });
+for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => { if (printed) { printed = false; $('#report').innerHTML = ''; } }, true);
 
 // ---------- community: share, browse, report ----------
 
+// What the map takes (supabase/functions/share): so many photos, and texts up to a length.
+const MAX_SHARED = 8, upTo = (s, n) => (s.length > n ? `${s.slice(0, n - 1).replace(/[\ud800-\udbff]$/, '').trimEnd()}…` : s);
 const shareDlg = $('#share-dialog');
 const shareForm = $('#share-form').elements;
 let sharing; // the visit in the share dialog
@@ -1617,7 +1640,7 @@ function openShare(o) {
   shareForm.school.value = localStorage.school ?? '';
   shareForm.photos.checked = true;
   shareForm.photos.closest('label').hidden = !o.photos.length;
-  $('#share-photos-label').textContent = t('sharePhotos', { n: o.photos.length });
+  $('#share-photos-label').textContent = t(o.photos.length > MAX_SHARED ? 'sharePhotosMost' : 'sharePhotos', { n: o.photos.length, most: MAX_SHARED });
   $('#share-note').textContent = '';
   $('#share-send').disabled = false;
   $('#share-send span').textContent = t('shareSend'); // after a share it read "Shared"
@@ -1643,11 +1666,7 @@ $('#share-cancel').onclick = () => shareDlg.close();
 
 // Shared photos are smaller than the stored ones: 1024px is plenty for a public map.
 async function photoForSharing(p) {
-  const bmp = await createImageBitmap(await (await fetch(api.photoUrl(p.file))).blob());
-  const s = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
-  const canvas = new OffscreenCanvas(Math.round(bmp.width * s), Math.round(bmp.height * s));
-  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  const url = await dataUrl(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 }));
+  const url = await dataUrl(await shrunk(await (await fetch(api.photoUrl(p.file))).blob(), 1024, 0.8));
   return { data: url.slice(url.indexOf(',') + 1), class: classify(p)?.final ?? null };
 }
 
@@ -1661,36 +1680,44 @@ $('#share-form').onsubmit = async e => {
   try {
     await peopleCheck;
     const allowed = o.photos.filter(p => shareForm.people.checked || !flagged.has(p));
-    const photos = shareForm.photos.checked ? await Promise.all(allowed.slice(0, 8).map(photoForSharing)) : [];
+    const photos = shareForm.photos.checked ? await Promise.all(allowed.slice(0, MAX_SHARED).map(photoForSharing)) : [];
     const key = crypto.randomUUID() + crypto.randomUUID(); // proves later that this device shared it
-    const visit = { site: o.site, lat: o.lat, lon: o.lon, date: new Date(o.date).toISOString(), stage: o.stage, temp: o.temp, ph: o.ph, litter: o.litter, notes: o.notes, items: o.items };
+    const visit = { site: upTo(o.site, 80), lat: o.lat, lon: o.lon, date: new Date(o.date).toISOString(), stage: o.stage, temp: o.temp, ph: o.ph, litter: o.litter, notes: upTo(o.notes ?? '', 500), items: o.items };
     const res = await shareVisit(school, visit, photos, key);
     (db.observations.find(x => x.id === o.id) ?? o).shared = { id: res.id, key };
     refresh();
+    toast(t('sharedToast'));
+    if (sharing !== o) return; // the window shows another visit by now
     note.textContent = t(res.photos === 'disabled' ? 'shareOkNoPhotos' : 'shareOk');
     swapText($('#share-send span'), t('shared'));
-    toast(t('sharedToast'));
     $('#share-send').classList.add('ok');
     navigator.vibrate?.(12);
     setTimeout(() => $('#share-send').classList.remove('ok'), 600);
     setTimeout(() => shareDlg.close(), res.photos === 'disabled' ? 3500 : 1200);
   } catch (err) {
-    const key = 'err_' + err.message;
-    note.textContent = t(key) === key ? t('err_other') : t(key);
+    const key = err.message.startsWith('bad_') ? 'err_bad' : 'err_' + err.message, says = t(key) === key ? t('err_other') : t(key);
+    if (sharing !== o) return toast(says, true);
+    note.textContent = says;
     shake(note);
     $('#share-send').disabled = false;
   }
 };
 
+const goneBy = err => { if (err.message !== 'not_yours') throw err; }; // not_yours: it was gone already (hidden or deleted)
 async function unshare(o) {
   if (!(await ask(t('confirmUnshare', { site: o.site }), { ok: t('unshareBtn') }))) return;
-  try {
-    await unshareVisit(o.shared.id, o.shared.key);
-  } catch (err) {
-    if (err.message !== 'not_yours') return toast(t('err_other'), true); // not_yours: already gone (hidden or deleted)
-  }
+  try { await unshareVisit(o.shared.id, o.shared.key).catch(goneBy); } catch { return toast(t('err_other'), true); }
   delete (db.observations.find(x => x.id === o.id) ?? o).shared;
   refresh();
+}
+
+// The key to a shared copy lives in the visit. Once that is deleted here, it is kept until the copy is gone too: without
+// internet that is later.
+const leaving = () => JSON.parse(localStorage.leaving ?? '[]');
+function takeBack(...more) {
+  if (more.length) localStorage.leaving = JSON.stringify([...leaving(), ...more]);
+  for (const { id, key } of leaving()) unshareVisit(id, key).catch(goneBy)
+    .then(() => { localStorage.leaving = JSON.stringify(leaving().filter(x => x.id !== id)); }, () => {});
 }
 
 // Moderator mode lasts for this browser session only. The server checks the key on every request.
@@ -1923,7 +1950,7 @@ function openBeach(site) {
       <div class="b-mats" role="img" aria-label="${mats.map(([k, x]) => `${t('mat_' + k)} ${pct(x)}`).join(', ')}">${mats.map(([k, x]) => `<i class="m-${k}" style="flex:${x.toFixed(2)}"></i>`).join('')}</div>
       <ul class="b-legend">${mats.filter(([, x]) => x / matSum >= 0.01).map(([k, x]) => `<li><i class="m-${k}"></i>${t('mat_' + k)} <b>${pct(x)}</b></li>`).join('')}</ul>` : ''}
     ${items.length ? `<h3>${t('topItems')}</h3><ul class="b-items">${items.map(([k, x]) => `
-      <li style="--v:${(x / items[0][1]).toFixed(3)}"><span>${t('it_' + k)}</span><i></i><b>${Math.round(x)}</b></li>`).join('')}</ul>` : ''}
+      <li style="--v:${(x / items[0][1]).toFixed(3)}"><span>${t('it_' + k)}</span><i></i><b>${show2(Math.round(x))}</b></li>`).join('')}</ul>` : ''}
     ${schools.length ? `<h3>${t('schoolRecords')}</h3>${schools.map(v => `
       <div class="b-school">
         <p><b>${esc(v.school)}</b> · ${fmtDay(v.visited_at)} <span class="stage ${v.stage}">${stage(v.stage)}</span></p>
@@ -2053,8 +2080,10 @@ addEventListener('online', () => {
   network();
   for (const p of allPhotos()) errors.delete(p.ref);
   analyzeRest();
+  takeBack();
 });
 network();
+takeBack();
 
 const today = () => localIso(Date.now()).slice(0, 10);
 const flashDone = btn => { // download icon blurs into a check for a moment
@@ -2066,16 +2095,18 @@ const flashDone = btn => { // download icon blurs into a check for a moment
 };
 
 $('#export').onclick = async () => {
-  const kinds = ITEM_KEYS.filter(k => db.observations.some(o => o.items?.[k])); // only the item types somebody counted
-  const head = ['site', 'date', 'stage', 'lat', 'lon', 'water_temp_c', 'ph', 'litter_items', ...kinds.map(k => 'items_' + k), 'photos',
-    ...CLASSES.map(c => 'photos_' + c.id), 'notes'];
-  const q = v => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v);
-  const rows = db.observations.map(o => {
+  const own = ownVisits(), visits = own.length ? own : db.observations; // the example only while there is nothing else
+  const kinds = ITEM_KEYS.filter(k => visits.some(o => o.items?.[k])); // only the item types somebody counted
+  const head = [t('fBeach'), t('fDate'), t('fStage'), t('lat'), t('lon'), t('fTemp'), 'pH', t('fLitter'), ...kinds.map(k => t('it_' + k)), t('photos'), ...CLASSES.map(cname), t('fNotes')];
+  // Excel reads such a file the way the country writes numbers: with a decimal comma, as in Greece, ";" stands between the cells.
+  const comma = lang === 'el' || (0.5).toLocaleString().includes(','), sep = comma ? ';' : ',';
+  const q = v => (v == null ? '' : typeof v === 'number' ? (comma ? `${v}`.replace('.', ',') : v) : /[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const rows = visits.toSorted((a, b) => a.date.localeCompare(b.date)).map(o => {
     const s = classShare([o]);
-    return [o.site, o.date, o.stage, o.lat, o.lon, o.temp, o.ph, o.litter, ...kinds.map(k => (o.items ? o.items[k] ?? 0 : null)), s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
+    return [o.site, o.date.replace('T', ' '), stage(o.stage), o.lat, o.lon, o.temp, o.ph, o.litter, ...kinds.map(k => (o.items ? o.items[k] ?? 0 : null)), s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
   });
   // BOM so Excel shows Greek correctly
-  if (await api.saveFile(`blueguardian-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\n')))
+  if (await api.saveFile(`blueguardian-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(q).join(sep)).join('\r\n')))
     flashDone($('#export'));
 };
 
@@ -2123,10 +2154,12 @@ fileRestore.onchange = async () => {
     const backup = JSON.parse(await fileRestore.files[0].text());
     if (backup.app !== 'blueguardian' || !Array.isArray(backup.db?.observations)) throw new Error('not a backup');
     const sameModel = backup.db.model === TEXT.model;
-    const have = new Set(db.observations.map(o => o.id)), example = hasDemo();
-    for (const o of backup.db.observations.filter(o => !have.has(o.id) && !(o.demo && example))) {
+    const have = new Set(db.observations.map(o => o.id)), example = hasDemo(), missing = backup.db.observations.filter(o => !have.has(o.id) && !(o.demo && example));
+    let left = missing.reduce((n, o) => n + (o.photos?.length ?? 0), 0);
+    for (const o of missing) {
       const photos = [];
       for (const p of o.photos ?? []) {
+        note.textContent = t('photosComing', { n: left-- });
         if (!String(backup.photos?.[p.file]).startsWith('data:')) continue;
         const file = await storePhoto(await (await fetch(backup.photos[p.file])).blob())
           .catch(e => { if (e.name === 'QuotaExceededError') throw e; }); // one broken photo must not stop the rest
@@ -2162,7 +2195,7 @@ $('#wipe').onclick = async () => {
   try {
     await writing;
     await api.forget();
-    for (const key of Object.keys(localStorage)) if (!['lang', 'theme', 'aiThreads'].includes(key)) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) if (!['lang', 'theme', 'aiThreads', 'leaving'].includes(key)) localStorage.removeItem(key);
     sessionStorage.clear();
     tabs?.postMessage('deleted');
   } finally { startOver(); } // had something gone wrong, it would show what is still there
@@ -2197,10 +2230,10 @@ if (link) {
   history.replaceState(null, '', location.pathname);
   const lat = Number(link.lat), lon = Number(link.lon), ok = link.lat && link.lon && Number.isFinite(lat) && Number.isFinite(lon);
   render();
-  openObs(null, { site: String(link.site ?? '').slice(0, 120), ...(ok && { lat, lon }) });
+  openObs(null, { site: String(link.site ?? '').slice(0, 80), ...(ok && { lat, lon }) });
 } else if (['lab', 'game', 'quiz'].includes(hash)) { setSub(hash); show('ideas'); } // links from the website
 else if (hash.startsWith('model-')) { show('ideas'); openModel(hash.slice(6)); } // a 3D Lab model
-else if (hash in pages) show(hash); // e.g. app/#community from the website
+else if (Object.hasOwn(pages, hash)) show(hash); // e.g. app/#community from the website
 else if (hash === 'present') { render(); present(); }
 else if (hash === 'live') show('ai');
 else render();

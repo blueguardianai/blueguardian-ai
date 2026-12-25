@@ -121,6 +121,7 @@ export function stopKit() {
   hang();
 }
 export const kitAsks = () => asking; // the browser's own list of boards is open
+export const kitMoves = () => talking && numbers().some(k => !stand(lists[k], SENSORS[k].calm).steady); // somebody may be holding a sensor
 navigator.serial?.addEventListener('connect', e => { if (shown && !talking) connect(WAYS.usb, e.target); }); // the cable is back in
 
 const dlg = $('#kit');
