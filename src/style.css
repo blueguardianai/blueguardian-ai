@@ -1726,7 +1726,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .space figure { position: absolute; inset: 0; container-type: size; overflow: hidden; }
 .space .then { clip-path: inset(0 calc(100% - var(--x) * 100%) 0 0); }
 .space-pic { --w: max(100cqw, 150cqh); position: absolute; width: var(--w); aspect-ratio: 1.5; left: clamp(100cqw - var(--w), 50cqw - var(--mx) * var(--w), 0px); top: clamp(100cqh - var(--w) / 1.5, 50cqh - var(--my) * var(--w) / 1.5, 0px); }
-.space-pic img { display: block; width: 100%; height: 100%; }
+.space-pic img { display: block; width: 100%; height: 100%; color: transparent; } /* a photo that does not come leaves no words behind */
 .space-spot { position: absolute; left: calc(var(--mx) * 100%); top: calc(var(--my) * 100%); }
 .space-spot::before { content: ""; position: absolute; inset: calc(var(--s) * -9); border: calc(var(--s) * 3) solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px oklch(0 0 0 / .45), inset 0 0 0 1.5px oklch(0 0 0 / .45); }
 .space-spot b { position: absolute; left: 50%; bottom: 17px; translate: -50%; padding: .2em .65em; border-radius: 8px; font-size: 13px; line-height: 1.35; white-space: nowrap; background: oklch(0.2 0.04 255 / .78); }

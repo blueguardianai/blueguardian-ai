@@ -14,7 +14,7 @@ import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent } from './present.js';
 import { columns, line, strip, dumbbell, plot } from './charts.js';
 import { loadSea, usualAt, usualOn } from './sea.js';
-import { loadSpace, photoAt } from './space.js';
+import { loadSpace, photoAt, shows } from './space.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
 // Install as an app (Chrome, Edge, Android): keep the browser's install prompt and offer it on the dashboard,
@@ -1622,13 +1622,14 @@ async function slideData() {
   const twin = { ...beach, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = json('./preset/greece.json').catch(() => null);
   await Promise.all([refReady, loadSpace().catch(() => {})]);
+  const coast = photoAt(twin), space = coast && await shows(coast) ? coast : null;
   return {
     greece: await greece, limit: EU_LIMIT, measured: MEASURED, link: 'blueguardianai.gr', qr: qrSvg('https://blueguardianai.gr/app/'), school: localStorage.school || t('prSchool'),
     refs: refBeaches.map(b => ({ lat: b.lat, lon: b.lon, litter: b.latest.litter })),
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, space: photoAt(twin), kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space, kit: { temp: sea.temp, ph: sea.ph, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, photo: typical(done[s]) })) },
   };

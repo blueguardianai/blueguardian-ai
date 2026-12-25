@@ -98,7 +98,7 @@ addEventListener('DOMContentLoaded', () => {
     const seen = new IntersectionObserver(async ([e]) => {
       if (!e.isIntersecting) return;
       seen.disconnect();
-      await Promise.all([...space.querySelectorAll('img')].map(i => i.decode())).catch(() => {});
+      await Promise.all([...space.querySelectorAll('img')].map(i => i.decode())).catch(() => { space.hidden = true; });
       if (!reduced.matches && !space.style.getPropertyValue('--x')) space.animate([.57, .94, .94, .06, .06, .57].map((x, i) => ({ '--x': x, offset: [0, .25, .35, .68, .78, 1][i], easing: 'ease-in-out' })), 6000);
     }, { threshold: .6 });
     seen.observe(space);

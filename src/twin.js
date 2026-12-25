@@ -159,6 +159,10 @@ export function twinIn(box, beach, options = {}) {
     if (small) lift.prepend(small);
     lift.style = spot(photo, beach).map((v, i) => `--m${'xy'[i]}:${v.toFixed(4)}`).join(';');
   }
+  function photos() {
+    scene.insertBefore(space = spaceView(photo, beach), lift);
+    space.querySelectorAll('img').forEach(i => { i.onerror = () => { lift.hidden = true; fly(false); }; }); // without them there is only the beach
+  }
   const loaded = () => Promise.race([Promise.all([...space.querySelectorAll('img')].map(i => i.decode())).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
   async function fly(up) {
     if (up === mine.up) return;
@@ -167,7 +171,7 @@ export function twinIn(box, beach, options = {}) {
     sign();
     then?.(at);
     if (!space) {
-      scene.insertBefore(space = spaceView(photo, beach), lift);
+      photos();
       await loaded();
     }
     scene.classList.replace('up', 'flying') || scene.classList.add('flying');
@@ -239,7 +243,7 @@ export function twinIn(box, beach, options = {}) {
   const start = () => play(from != null && at < last);
   if (lift && options.up) {
     play(false);
-    scene.insertBefore(space = spaceView(photo, beach), lift);
+    photos();
     mine.up = true;
     if (options.up === 'down') { // all of the newer photo, for a moment, and down
       space.style.setProperty('--x', 0);

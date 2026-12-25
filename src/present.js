@@ -6,7 +6,7 @@ import { PROTOTYPES } from './ideas-data.js';
 import { kitTile, showKit, stopKit, kitAsks, kitMoves } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
 import { showModel, turnHtml, tableQr } from './model.js';
-import { files, spaceView, sweep, yearsOf } from './space.js';
+import { shows, spaceView, sweep, yearsOf } from './space.js';
 import { scan, seeHtml, saysHtml, sharesHtml } from './why.js';
 
 const $ = s => document.querySelector(s);
@@ -67,7 +67,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
       enter: el => { showKit(el); el.querySelector('[data-way]')?.setAttribute('data-main', ''); return stopKit; } }, // Enter connects
     space && { stay: 16, html: `<section class="ps ps-space"><div>${head('Copernicus', t('prSpace'))}<p class="ps-lead">${t('prSpaceText')}</p>${space.name === 'alimos' ? `<p>${t('spaceAirport')}</p>` : ''}<p>${t('prSpaceWhy')}</p>
         <p class="ps-source">${t('spaceSource', { years: yearsOf(space).join(', ') })}</p></div><div class="ps-sat"></div></section>`,
-      soon: () => files(space).forEach(src => { new Image().src = src; }), enter: el => { sweep(fromSpace(el, space, twin)); }, print: el => fromSpace(el, space, twin) },
+      soon: () => shows(space), enter: el => { sweep(fromSpace(el, space, twin)); }, print: el => fromSpace(el, space, twin) },
     { stay: 7 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
         <p class="ps-source">${app.esc(twin.name)}${twin.demo ? ` · ${t('example')}` : ''}<br>${t('prTwinNote')}</p></section>`,
       soon: () => setTimeout(() => dlg.open && twinCode().then(code => code.warm()), 1200), enter: el => playTwin(el, twin), print: el => printTwin(el, twin) },

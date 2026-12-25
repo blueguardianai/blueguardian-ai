@@ -728,6 +728,21 @@ await check('/app/#twin', 390, [ // a page: the welcome waits until they go to a
 ]);
 await check('/app/#space', 1440, [
   ['the link to the view from space does not show it', until("document.querySelector('.twin-view.up .space img')?.naturalWidth && !document.querySelector('dialog[open]')"), 0],
+  // Its photos do not come, as without internet: then it shows the beach, and the presentation has no slide about them.
+  [null, async ({ send }) => {
+    await send('Network.enable');
+    await send('Network.setBypassServiceWorker', { bypass: true });
+    await send('Network.setBlockedURLs', { urls: ['*/space/*.avif*'] });
+    await send('Page.reload');
+  }, 1500],
+  ['without its photos the view from space does not come down', until("document.querySelector('.twin-up')?.hidden && document.querySelector('.twin-view:not(.up, .flying) canvas')"), 0],
+  [null, "document.querySelector('#present-open').click()", 0],
+  ['the presentation does not open without the photos from space', until("document.querySelector('#present[open] .ps-title')"), 0],
+  ['a slide without its photos from space', `(() => {
+    const [, n] = document.querySelector('#present-at').textContent.split(' / ');
+    for (let i = 0; i < n; i++) { if (document.querySelector('#present .ps-space')) return false; document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); }
+    return true;
+  })()`, 0],
 ]);
 await check('/app/', 1440, app);
 await check('/app/', 390, app);

@@ -21,6 +21,8 @@ export function photoAt(place, photos = all) {
 }
 export const files = p => p.days.map(d => `space/${p.name}-${d.slice(0, 4)}.avif`); // the older one first
 export const yearsOf = p => p.days.map(d => d.slice(0, 4));
+// Can they be shown? Without internet, and never seen before, they cannot. A slow line gets the benefit of the doubt.
+export const shows = p => Promise.race([Promise.all(files(p).map(src => Object.assign(new Image(), { src }).decode())).then(() => true, () => false), new Promise(r => setTimeout(r, 800, true))]);
 
 // The two photos on top of each other, with a mark where the place is, and a line between them that follows the finger, the
 // mouse or the arrow keys. It fills the box it is put in; the mark stays as close to the middle as the photo allows.
