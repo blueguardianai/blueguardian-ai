@@ -24,6 +24,7 @@ let auto = false, next, round = 0, held = 0; // does it run by itself, when does
 const NAMES = { title: 'BlueGuardian AI', problem: 'prProblem', idea: 'prIdea', see: 'BlueVision AI', live: 'liveOpen', good: 'prGood', kit: 'Smart Monitoring Kit', warm: 'prWarm', space: 'prSpace', twin: 'tabTwin',
   result: 'prResult', plan: 'planTitle', ways: 'prWays', lab: '3D Innovation Lab', end: 'prNow' };
 export const slideName = id => t(NAMES[id]);
+const sentences = text => text.split('\n').map(s => `<span>${s}</span>`).join(''); // each begins a line of its own
 const head = (kicker, title) => `<p class="ps-kicker">${kicker}</p><h2>${title}</h2>`;
 const count = (to, before = '', after = '') => `<b class="ps-num" role="img" style="--to:${to}" aria-label="${before}${to}${after}">${before}<i></i>${after}</b>`; // counts up (style.css)
 export const waves = `<div class="ps-sea" aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 2400 200" preserveAspectRatio="none"><path d="M0 60C200 ${20 + i * 8} 400 ${20 + i * 8} 600 60S1000 ${100 - i * 8} 1200 60S1600 ${20 + i * 8} 1800 60S2200 ${100 - i * 8} 2400 60V200H0Z"/></svg>`).join('')}</div>`;
@@ -62,13 +63,13 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
     { id: 'title', stay: 8, html: `<section class="ps ps-title">${waves}<img class="ps-logo" src="../build/favicon.png" alt=""><p class="ps-kicker">${app.esc(school)}</p>
         <h1>BlueGuardian AI</h1><p class="ps-lead">${t('tagline')}</p><p class="ps-keys">${t('prKeys')}</p></section>` },
     refs.length && greece && { id: 'problem', stay: 16, html: `<section class="ps ps-two ps-problem"><div>${head(t('prProblem'), `${count(over)} ${t('prOf', { of: refs.length })}`)}
-        <p class="ps-lead">${t('prOver')}</p><p>${t('prLimit', { limit, median: `<b>${median}</b>`, times: Math.round(median / limit) })}</p><p class="ps-source">${t('cardSource')}</p></div>${beachMap(greece, refs, own, limit, app)}</section>` },
+        <p class="ps-lead">${t('prOver')}</p><p>${t('prLimit', { limit, median: `<b>${median}</b>`, times: Math.round(median / limit) })}</p><p class="ps-source">${t('cardSource')}</p></div><div class="ps-greece">${beachMap(greece, refs, own, limit, app)}</div></section>` },
     { id: 'idea', stay: 14, html: `<section class="ps ps-how">${head(t('prIdea'), t('prIdeaTitle'))}<ol>${STEPS.map(([ic, c, key], i) => `<li style="--c:var(--c-${c});--i:${i}"><span>${app.icon(ic)}</span><b>${t(key)}</b><p>${t(key + 'Text')}</p></li>`).join('')}</ol></section>` },
     { id: 'see', stay: 20, html: `<section class="ps ps-two ps-see"><div class="ps-photo">${seeHtml(photos[0], app)}
         <div class="ps-strip">${photos.map((p, i) => `<button type="button" data-photo="${i}" aria-label="${i + 1} / ${photos.length}"><img src="${app.url(p)}" alt=""></button>`).join('')}</div></div>
         <div>${head('BlueVision AI', t('prSees'))}<div class="ps-says" role="status"></div></div></section>`,
       enter: el => readPhotos(el, photos), print: el => readPhoto(el, photos[0]) },
-    canLive && { id: 'live', hands: true, html: `<section class="ps ps-live">${head(t('prTry'), t('prTryTitle'))}<p class="ps-lead">${t('prTryText')}</p>
+    canLive && { id: 'live', hands: true, html: `<section class="ps ps-live">${head(t('prTry'), t('prTryTitle'))}<p class="ps-lead">${sentences(t('prTryText'))}</p>
         <button type="button" class="btn primary" data-main>${app.icon('camera')}${t('liveOpen')} <kbd>Enter</kbd></button>
         <ul>${[...app.CLASSES.map(c => [app.cname(c), c.color]), [t('somethingElse'), 'var(--else)']].map(([name, color]) => `<li style="--c:${color}"><i class="dot"></i>${name}</li>`).join('')}</ul></section>`,
       enter: el => { el.querySelector('[data-main]').onclick = () => openLive({ ...app, keep: files => taken.push(...files) }); } },
@@ -76,7 +77,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <p>${count(share(measured.all.right, measured.all.photos), '', '%')}<span>${t('prRight')}</span></p>
         <p>${count(share(measured.all.litter, measured.all.photos), '', '%')}<span>${t('prLitter')}</span></p>
         ${score ? `<p>${count(share(score.after, score.n), '', '%')}<span>${t('prOwn', { n: score.n })}</span></p>` : ''}</div>
-        <p class="ps-lead">${t('prPeople')}</p></div></section>` },
+        <p class="ps-lead">${sentences(t('prPeople'))}</p></div></section>` },
     { id: 'kit', stay: 13, html: `<section class="ps ps-two ps-kit"><div>${head('Smart Monitoring Kit', t('prKitTitle'))}<p class="ps-lead">${t('prKitText')}</p><p>${t('prKitWhy')}</p>
         <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
         <div><div class="kit-now">${SENSED.filter(k => kit.read[k] != null).map(k => kitTile(k, kit.read[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,

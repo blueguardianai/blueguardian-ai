@@ -2,7 +2,7 @@
 // through with the arrow keys or to play. Next to it: what was found, what the kit measured and what is usual there (sea.js),
 // and what the AI saw in the photos. From the beach it goes up to the satellite and back (space.js). app.js has it on a page,
 // present.js on a slide.
-import { t, lang, inMonth } from './i18n.js';
+import { t, LOCALE, inMonth, dated } from './i18n.js';
 import { shore } from './shore.js';
 import { calm } from './gl.js';
 import { KINDS, BUOY, HALF, colors, lay, onSand, places, shoreline } from './shapes.js';
@@ -13,12 +13,11 @@ import { year } from './plan.js';
 import { surveys } from './stats.js';
 import { PLANS, planName, planSays, bestPlan, planCard } from './ahead.js';
 
-const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', STEP = 3000, FLY = 1500; // milliseconds from one visit to the next when it plays, and from the beach up to the satellite
+const STEP = 3000, FLY = 1500; // milliseconds from one visit to the next when it plays, and from the beach up to the satellite
 const PAPER = [656, 400]; // how large the picture is on a sheet of A4: the shape is in style.css
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const show = (v, digits = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
-const day = (d, how = { dateStyle: 'medium' }) => new Date(d).toLocaleDateString(LOCALE, how);
 const stage = o => (o.stage === 'monitor' ? '' : t('stage_' + o.stage)); // an ordinary visit needs no name
 const kindName = k => t(k === 'any' ? 'twinAny' : 'it_' + k);
 
@@ -95,7 +94,7 @@ export function twinIn(box, beach, options = {}) {
     </div>
     <div class="twin-time" ${end ? '' : 'hidden'}><button type="button" class="btn primary" data-play></button>
       <div class="twin-days" role="group" aria-label="${t('twinTime')}">${seen.map((o, i) => `<button type="button" data-visit="${i}" style="--v:${lying.includes(o) ? (o.litter / top).toFixed(3) : 0}"><b>${lying.includes(o) ? `${show(o.litter)}<span class="vh"> ${
-        t(o.litter === 1 ? 'item' : 'items')}</span>` : ''}</b><i></i><span>${stage(o) || day(o.date, { year: 'numeric' })}</span><small>${day(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}${plan ? `<button type="button" class="soon"><b></b><i></i><span>${t('planGuess')}</span><small>${t('planSoon')}</small></button>` : ''}</div></div>`;
+        t(o.litter === 1 ? 'item' : 'items')}</span>` : ''}</b><i></i><span>${stage(o) || dated(o.date, { year: 'numeric' })}</span><small>${dated(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}${plan ? `<button type="button" class="soon"><b></b><i></i><span>${t('planGuess')}</span><small>${t('planSoon')}</small></button>` : ''}</div></div>`;
   const $ = s => box.querySelector(s), scene = $('.twin-view'), row = $('.twin-days'), days = [...row.children], [sky, buoy] = box.querySelectorAll('.twin-chip'), tip = $('.twin-tip');
   let at = from ?? (options.ahead && plan ? seen.length + chosen : last), timer, counting, playing = false, space; // space: the view from there, once somebody has gone up
 
@@ -156,7 +155,7 @@ export function twinIn(box, beach, options = {}) {
   function words(quick) {
     const o = visits[at], n = o.litter, picked = n != null && o.stage === 'action', there = counts[at], here = !o.soon && usualAt(beach.lat, beach.lon, o.date), eu = $('.twin-eu');
     $('.twin-day').innerHTML = o.soon ? `<span class="stage soon">${t('planGuess')}</span>`
-      : `${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}${day(o.date)}`;
+      : `${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}${dated(o.date)}`;
     number(there, quick);
     $('.twin-num span').textContent = there == null ? '' : t(o.soon ? 'planMost' : picked ? 'twinPicked' : 'twinItems', { n: there });
     $('.twin-num').classList.toggle('old', n == null);
@@ -307,7 +306,7 @@ export function twinSheet(box, beach) {
   box.classList.toggle('four', visits.length === 4);
   box.replaceChildren(...visits.map((o, i) => {
     const f = document.createElement('figure');
-    f.innerHTML = `<figcaption><b>${show(o.litter)}</b>${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}<span>${day(o.date)}</span></figcaption>`;
+    f.innerHTML = `<figcaption><b>${show(o.litter)}</b>${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}<span>${dated(o.date)}</span></figcaption>`;
     f.prepend(pictures[i]);
     return f;
   }));

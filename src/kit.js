@@ -2,7 +2,7 @@
 // sends what its sensors read, and the numbers go into the visit. The board writes lines in which every number has its
 // name, like "temp:18.4 ph:8.05". src/kit/ has a program for both boards; any other that writes such lines works too.
 // Nothing leaves the device.
-import { t, lang } from './i18n.js';
+import { t, LOCALE } from './i18n.js';
 
 const $ = s => document.querySelector(s);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -98,7 +98,7 @@ export const canKit = Object.values(WAYS).some(w => w.there);
 // ---------- what is shown: in a window, or on a slide of the presentation ----------
 
 let body, lists, use, painting, shown = false, asking = false;
-const local = (n, digits) => n.toLocaleString(lang === 'el' ? 'el-GR' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const local = (n, digits) => n.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const empty = () => Object.fromEntries(SENSED.map(k => [k, []]));
 const numbers = () => SENSED.filter(k => lists[k].length);
 // Where a sensor's number is now. A visit gets the average of the light and the sound; a slide shows every one of them at once.

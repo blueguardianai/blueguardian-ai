@@ -272,11 +272,12 @@ const poster = path.join(out, 'poster.html');
 fs.writeFileSync(poster, fs.readFileSync(poster, 'utf8').replace('<!--@qr-->',
   `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="QR: blueguardianai.gr"><path fill="oklch(0.24 0.03 255)" d="${cells}"/></svg>`));
 
-// A number and its unit stay on one line: "100 m" gets a space at which a line cannot end. Only in the texts: in the 3D
-// code "vec3 m" is something else.
+// A number and its unit stay on one line: "100 m" gets a space at which a line cannot end. So do "20 ανά 100 m" and
+// "γι’ αυτό". Only in the texts: in the 3D code "vec3 m" is something else.
 for (const f of ['index.html', 'data.html', 'teachers.html', 'privacy.html', 'app/i18n.js', 'app/quiz.js', 'app/ideas-data.js']) {
   const file = path.join(out, f);
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/([\d}]) (m|km|cm|MB|°C|μέτρα|metres)(?!\w)/g, '$1\u00a0$2'));
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/([\d}]) (m|km|cm|MB|°C|μέτρα|metres)(?!\w)/g, '$1\u00a0$2')
+    .replace(/([\d}]) (ανά|per) (?=\d)/g, '$1\u00a0$2\u00a0').replace(/([α-ω]’) (?=[α-ωά-ώ])/g, '$1\u00a0'));
 }
 
 // English address /en/: the same page with English first and English titles, so search engines and

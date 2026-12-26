@@ -23,7 +23,7 @@ for (const [key, row] of Object.entries(T)) {
 
 // The first of a month has an article of its own in Greek.
 const t = new Function('T', 'lang', `${source.match(/^export (const t = [^]*?;)\n/m)[1]} return t;`)(T, 'el');
-assert.match(t('planSolve', { day: '1 Μαΐου 2027' }), /γύρω στην 1η Μαΐου 2027\.$/);
+assert.match(t('planSolve', { day: '1 Μαΐου 2027' }), /γύρω στην 1η\u00a0Μαΐου 2027\.$/);
 assert.match(t('planSolve', { day: '21 Μαΐου 2027' }), /γύρω στις 21 Μαΐου 2027\.$/);
 
 // Every text that is asked for exists. t('stage_' + x): at least one starts like that.

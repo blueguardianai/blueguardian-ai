@@ -1,6 +1,9 @@
 // Greek (default) + English. One table, [el, en] per key, so a missing translation is visible at a glance.
 export const lang = localStorage.lang ?? 'el'; // Greek unless the visitor switches
 document.documentElement.lang = lang;
+export const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB'; // how it writes numbers and dates
+// A date for people. Its words stay in one line: none ends with "31" while the next one begins with "Ιανουαρίου".
+export const dated = (d, how = { dateStyle: 'medium' }) => new Date(d).toLocaleString(LOCALE, how).replace(/(\d) (?=\p{L})|(\p{L}\.?) (?=\d{4})/gu, '$1$2\u00a0');
 
 // A month as it stands after "in": «τον Νοέμβριο». Browsers only know «Νοεμβρίου».
 const MONTHS = ['Ιανουάριο', 'Φεβρουάριο', 'Μάρτιο', 'Απρίλιο', 'Μάιο', 'Ιούνιο', 'Ιούλιο', 'Αύγουστο', 'Σεπτέμβριο', 'Οκτώβριο', 'Νοέμβριο', 'Δεκέμβριο'];
@@ -593,7 +596,7 @@ const T = {
   prStep4: ['Ξαναμετράμε', 'We measure again'],
   prStep4Text: ['Έτσι φαίνεται αν άλλαξε κάτι.', 'That shows whether anything changed.'],
   prSees: ['Βλέπει πού είναι τα απορρίμματα', 'It sees where the litter is'],
-  prDots: ['Γεμάτη κουκκίδα: απορρίμματα. Κύκλος: όχι απορρίμματα.', 'Full dot: litter. Ring: no litter.'],
+  prDots: ['Γεμάτη κουκκίδα: απορρίμματα. Κύκλος:\u00a0όχι\u00a0απορρίμματα.', 'Full dot: litter. Ring:\u00a0no\u00a0litter.'],
   prTry: ['Ζωντανά', 'Live'],
   prTryTitle: ['Δείξτε κάτι στην κάμερα', 'Show the camera something'],
   prTryText: ['Η AI απαντά αμέσως, μέσα σε αυτή τη συσκευή.\nΑν κάνει λάθος, μαθαίνει επί τόπου.', 'The AI answers at once, inside this device.\nIf it is wrong, it learns on the spot.'],
@@ -604,7 +607,7 @@ const T = {
   prOwn: ['σωστές στις {n} φωτογραφίες που ελέγξαμε', 'right on the {n} photos we checked'],
   prMeasured: ['Κάθε κουκκίδα είναι μία από {n} δημόσιες φωτογραφίες, ταξινομημένες με το μάτι πριν απαντήσει η AI.', 'Each dot is one of {n} public photos, sorted by eye before the AI answered.'],
   prWrong: ['Λάθος απάντηση', 'Wrong answer'],
-  prPeople: ['Κάνει και λάθη. Γι’ αυτό τον τελευταίο λόγο τον έχει ο άνθρωπος.', 'It makes mistakes too. That is why people have the last word.'],
+  prPeople: ['Κάνει και λάθη.\nΓι’ αυτό τον τελευταίο\u00a0λόγο τον έχει ο άνθρωπος.', 'It makes mistakes too.\nThat is why people have the last word.'],
   prKitTitle: ['Μετράμε και ό,τι δεν φαίνεται', "We also measure what you can't see"],
   prKitText: ['Arduino ή micro:bit με αισθητήρες: η θερμοκρασία του νερού, το pH και ό,τι άλλο μετρούν πάνε κατευθείαν στην εφαρμογή.', "An Arduino or a micro:bit with sensors: the water's temperature, its pH and whatever else they measure go straight into the app."],
   prKitWhy: ['Πιο ζεστό ή πιο όξινο νερό δυσκολεύει τη ζωή στη θάλασσα.', 'Warmer or more acidic water makes life in the sea harder.'],
@@ -632,7 +635,7 @@ const T = {
   prWaysText: ['Ο καθαρισμός βοηθά σήμερα. Για να κρατήσει, σταματάμε τα απορρίμματα στον δρόμο τους.', 'A clean-up helps today. To make it last, we stop the litter on its way.'],
   prLab: ['{n} κατασκευές για 3D εκτυπωτή', '{n} inventions for a 3D printer'],
   prTable: ['Βάλτε το στο τραπέζι σας', 'Put it on your own table'],
-  prGame: ['Και ένα παιχνίδι στρατηγικής για την τάξη: Save Symphonia Bay.', 'And a strategy game for the classroom: Save Symphonia Bay.'],
+  prGame: ['Και ένα παιχνίδι στρατηγικής για την τάξη: Save\u00a0Symphonia\u00a0Bay.', 'And a strategy game for the classroom: Save\u00a0Symphonia\u00a0Bay.'],
   prEvery: ['Για κάθε σχολείο', 'For every school'],
   prNow: ['Δοκιμάστε το τώρα', 'Try it now'],
   prSoFar: ['Η ομάδα μας ως τώρα', 'Our team so far'],
@@ -847,7 +850,7 @@ const T = {
 // "{n} photos" with n = 1 uses the row called nPhotos1, if there is one. In Greek the first of a month is "την 1η", not "τις 1".
 export const t = (key, vars = {}) =>
   (((vars.n === 1 && T[key + '1']) || T[key])?.[lang === 'el' ? 0 : 1] ?? key).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '')
-    .replace(/([Σσ]?τ)ις 1 (?=[Α-Ω])/g, '$1ην 1η ');
+    .replace(/([Σσ]?τ)ις 1[ \u00a0](?=[Α-Ω])/g, '$1ην 1η\u00a0');
 
 // Fills static HTML: data-t sets the text, data-t-title / data-t-placeholder / data-t-aria-label set attributes.
 export function translate(root = document) {

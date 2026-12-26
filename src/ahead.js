@@ -1,15 +1,15 @@
 // The year ahead of a beach, for its page with the Digital Twin and for its slide: how often it is cleaned is up to whoever
 // moves the slider, and the words, the chart and (twin.js) the beach itself follow. The maths is in plan.js.
-import { t, lang } from './i18n.js';
+import { t, LOCALE, dated } from './i18n.js';
 import { ahead, plot } from './charts.js';
 import { calm } from './gl.js';
 import { WEEKS, NEVER, year, enough, begins, target, passes, later, calendar } from './plan.js';
 
-const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', DAY = 864e5;
+const DAY = 864e5;
 const show = (v, how = { maximumFractionDigits: 0 }) => v.toLocaleString(LOCALE, how), slope = v => show(v, { maximumSignificantDigits: 3 });
 const first = s => s[0].toLocaleUpperCase(LOCALE) + s.slice(1);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-export const onDay = (d, how = { day: 'numeric', month: 'long' }) => new Date(d).toLocaleDateString(LOCALE, how);
+export const onDay = (d, how = { day: 'numeric', month: 'long' }) => dated(d, how);
 
 export const PLANS = [...WEEKS, NEVER]; // as the slider has them: the further right, the fewer clean-ups
 export const planName = weeks => (weeks ? t('every', { n: weeks }) : t('planNone'));

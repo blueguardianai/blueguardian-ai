@@ -2,11 +2,11 @@
 // summer of 2026, with a line to drag between them. The Digital Twin goes up to them and comes down again (twin.js), and the
 // presentation has them on a slide. scripts/build-space.py makes the photos (src/space/) and the list of where and when each
 // was taken (src/preset/space.json).
-import { t, lang } from './i18n.js';
+import { t, dated } from './i18n.js';
 import { calm } from './gl.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const day = d => new Date(d).toLocaleDateString(lang === 'el' ? 'el-GR' : 'en-GB', { dateStyle: 'long' });
+const day = d => dated(d, { dateStyle: 'long' });
 const within = v => Math.min(1, Math.max(0, v));
 
 let all = []; // the list, once it is here

@@ -61,7 +61,7 @@ export function renderLab() {
       <img src="img/lab-team.jpg" alt="">
       <div>
         <h2>3D Innovation Lab${L(['<small>Εργαστήριο Τρισδιάστατης Καινοτομίας</small>', ''])}</h2>
-        <p>${L(['Δεν θέλουμε το BlueGuardian AI απλώς να μας δείχνει ότι υπάρχει ένα πρόβλημα. Θέλουμε τα δεδομένα να μας οδηγούν και σε πιθανές λύσεις. Γι’ αυτό στο <b>3D Innovation Lab</b> σχεδιάζουμε <b>prototypes</b>, δηλαδή πρωτότυπες κατασκευές.',
+        <p>${L(['Δεν θέλουμε το BlueGuardian AI απλώς να μας δείχνει ότι υπάρχει ένα πρόβλημα. Θέλουμε τα δεδομένα να μας οδηγούν και σε πιθανές λύσεις. Γι’\u00a0αυτό στο <b>3D Innovation Lab</b> σχεδιάζουμε <b>prototypes</b>, δηλαδή πρωτότυπες κατασκευές.',
           'We don\'t want BlueGuardian AI to only show us that there is a problem. We want the data to lead us to possible solutions too. That is why in the <b>3D Innovation Lab</b> we design <b>prototypes</b>.'])}</p>
         <p class="hint">${L(['Χρησιμοποιούμε εργαλεία όπως το Tinkercad και 3D εκτυπωτές για να σχεδιάσουμε και να κατασκευάσουμε τις ιδέες μας.', 'We use tools like Tinkercad and 3D printers to design and build our ideas.'])}</p>
         <a class="btn primary" href="https://www.tinkercad.com/" target="_blank" rel="noopener">${L(['Άνοιγμα Tinkercad', 'Open Tinkercad'])}${icon('arrow')}</a>

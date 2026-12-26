@@ -1,14 +1,14 @@
 // The poster for a stand: the school's result, large, and around it the problem, the AI, the plan and where a solution starts.
 // One upright sheet from the slides' data (slideData() in app.js) and their parts (present.js). The browser makes an A3 of it;
 // as nearly all of it is drawn, a copy shop can print it as large as A0.
-import { t, lang } from './i18n.js';
+import { t, LOCALE, dated } from './i18n.js';
 import { STEPS, beachMap, tested, waves, litter } from './present.js';
 import { PLANS, planChart, planSays, bestPlan, paceSays } from './ahead.js';
 import { waysHtml } from './ideas.js';
 import { kitTile, SENSED } from './kit.js';
 
-const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', SHARP = [1800, 1160]; // of a beach's picture, in points
-const day = d => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' }), num = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
+const SHARP = [1800, 1160]; // of a beach's picture, in points
+const day = d => dated(d), num = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
 const short = s => (s.length > 24 ? `${s.slice(0, 23).trimEnd()}…` : s);
 const sea = ({ temp, ph }) => [temp != null && `${num(temp)}\u00a0°C`, ph != null && `pH\u00a0${num(ph)}`].filter(Boolean).join('<br>'); // what was measured in the water on that day
 const part = (name, kicker, title, body) => `<section class="po-${name}"><p class="po-kicker">${kicker}</p><h3>${title}</h3>${body}</section>`;

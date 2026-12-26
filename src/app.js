@@ -3,7 +3,7 @@ import { snapshot, mergeVisits, unsaved, recover } from './store.js';
 import { rounds, complete, latestRound, change, surveys, together, united } from './stats.js';
 import { pace, passes, enough } from './plan.js';
 import { planName, paceSays, onDay } from './ahead.js';
-import { t, lang, translate, inMonth } from './i18n.js';
+import { t, lang, LOCALE, translate, inMonth, dated } from './i18n.js';
 import { renderLab, renderGame, showWays } from './ideas.js';
 import { origins } from './ideas-data.js';
 import { openModel, apple, inside } from './model.js';
@@ -39,12 +39,11 @@ translate();
 const json = async url => (await fetch(url)).json();
 const [CLASSES, NOTHING, MEASURED, TEXT] = await Promise.all([json('./ai/classes.json'), json('./ai/nothing.json'), json('./ai/measured.json'), json(api.textEmbeds)]);
 const scorer = Object.assign(new Scorer(TEXT.classes), { stale: true });
-const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB';
 const DAY = 864e5;
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const fmtDate = d => new Date(d).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+const fmtDate = d => dated(d, { dateStyle: 'medium', timeStyle: 'short' }), fmtDay = d => dated(d), dayMonth = d => dated(d, { day: 'numeric', month: 'short' });
 const localIso = ms => new Date(ms - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const num = v => (v === '' || v == null ? null : Number(v));
 const EU_LIMIT = 20; // EU threshold for a clean beach (MSFD, 2020): 20 items per 100 m of coastline
@@ -665,7 +664,7 @@ function renderIntro(dlg) {
         <span class="m-brand"><img src="../build/favicon.png" alt=""><span><b>BlueGuardian AI</b><small>${t('tagline')}</small></span></span>` },
     { c: 'blue', title: t('stepVisit'), text: t('stepVisitText'),
       art: `<div class="mock m-visit"><img src="img/ev-cleanup.jpg" alt="">
-        <div><b>${icon('pin')}${DEMO_SITE}</b><small>${t('stage_monitor')} · ${new Date().toLocaleDateString(LOCALE, { dateStyle: 'medium' })}</small>
+        <div><b>${icon('pin')}${DEMO_SITE}</b><small>${t('stage_monitor')} · ${fmtDay(new Date())}</small>
         <span class="m-metrics"><span>${icon('thermometer')}24 °C</span><span>${icon('droplet')}pH ${show2(8.1)}</span><span>${icon('trash')}54 ${t('items')}</span></span></div></div>` },
     { c: 'purple', title: 'BlueVision AI', text: t('introAiText'),
       art: `<div class="mock m-ai"><img src="img/ev-plastic.jpg" alt="">
@@ -1254,7 +1253,6 @@ function renderDashboard() {
 }
 
 // The charts of one beach, for the dashboard and for the printed report. Each is { points, draw(width) }, or null without data.
-const dayMonth = d => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
 const euLimit = () => ({ value: EU_LIMIT, labels: t('euLimit', { limit: EU_LIMIT }).split(': ') });
 function beachCharts(site) {
   const obs = visitsAt(site), named = o => (o.stage === 'monitor' ? '' : stage(o.stage));
@@ -1357,7 +1355,7 @@ function renderObservations() {
         ${thumbs(o)}
         <div class="grow">
           <h2><button type="button" class="obs-open">${esc(o.site)}</button> <span class="stage ${o.stage}">${stage(o.stage)}</span>${o.demo ? `<span class="example">${t('example')}</span>` : ''}</h2>
-          <p>${fmtDate(o.date)} · ${t('nPhotos', { n: o.photos.length })}</p>
+          <p>${fmtDate(o.date)}${o.photos.length ? ` · ${t('nPhotos', { n: o.photos.length })}` : ''}</p>
           <p class="metrics">
             ${metrics(o)}
             ${CLASSES.filter(c => share.counts[c.id]).map(c => `<span style="--c:${c.color}"><i class="dot"></i>${cname(c)}: ${share.counts[c.id]}</span>`).join('')}
@@ -2126,7 +2124,7 @@ function printReport(site, round) {
     <header>
       <img class="logo" src="${$('.brand img').src}" alt="">
       <div class="grow"><small>BlueGuardian AI · ${t('beachReport')}</small><h1>${esc(site)}</h1>
-        <p>${localStorage.school ? `${esc(localStorage.school)} · ` : ''}${t('reportMade', { date: new Date().toLocaleDateString(LOCALE, { dateStyle: 'long' }) })}</p></div>
+        <p>${localStorage.school ? `${esc(localStorage.school)} · ` : ''}${t('reportMade', { date: dated(new Date(), { dateStyle: 'long' }) })}</p></div>
       <figure class="qr">${qrSvg(visitLink(sites().get(site)))}<figcaption>${t('reportQr')}</figcaption></figure>
     </header>
     ${done ? outcome(round) : ''}
@@ -2384,7 +2382,6 @@ $('#years-play').onclick = () => {
 // Beaches: every record of one place (reference surveys and school visits), newest first.
 const pick = pair => (Array.isArray(pair) ? pair[lang === 'el' ? 0 : 1] : pair);
 const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // search ignores accents and case
-const fmtDay = d => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
 const fmtNum = (x, digits) => x.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const tone = n => (n == null ? '' : LITTER.find(([max]) => n <= max)[1]);
 const timesLimit = n => (n / EU_LIMIT).toLocaleString(LOCALE, { maximumFractionDigits: n / EU_LIMIT < 10 ? 1 : 0 });
