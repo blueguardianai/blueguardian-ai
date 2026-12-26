@@ -1,7 +1,7 @@
 // node test/twin.test.mjs: the Digital Twin: from the counts to what lies on the sand, and what the sea usually has there
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { KINDS, MOST, HALF, BIN, STATION, litter, colors, buoy, satellite, scenery, places, shoreline, ground, lay } from '../src/shapes.js';
+import { KINDS, MOST, HALF, BIN, STATION, litter, colors, buoy, satellite, scenery, places, shoreline, ground, lay, onSand } from '../src/shapes.js';
 import { decades, through, usual, usualOn } from '../src/sea.js';
 
 const file = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
@@ -46,6 +46,10 @@ const beach = lay([{ litter: null }, { litter: 24 }, { litter: 46, items: before
 assert.equal(beach.per, 1);
 assert.deepEqual([0, 1, 2, 3, 4, 5].map(i => seen(beach, i).length), [0, 24, 46, 46, 7, 0], 'a visit without a count shows the one before it');
 for (const [k, n] of Object.entries(before)) assert.equal(many(beach, 2, k), n, k);
+// Cleaned: what was counted before is gone, and what is left only a new count says.
+const visits = [['before', 46], ['action', null], ['monitor', null], ['monitor', null], ['monitor', 9], ['after', null], ['action', 30], ['after', null], ['after', 4], ['monitor', null]].map(([stage, litter]) => ({ stage, litter }));
+assert.deepEqual(onSand(visits).map(v => v?.litter ?? null), [46, 46, null, null, 9, null, 30, null, 4, 4]);
+assert.deepEqual(visits.map((_, i) => seen(lay(visits), i).length), [46, 46, 0, 0, 9, 0, 30, 0, 4, 4]);
 assert.equal(many(beach, 1, 'any'), 24, 'counted without kinds');
 assert.ok(seen(beach, 4).every(p => seen(beach, 2).includes(p)), 'what was left behind did not move');
 assert.ok(beach.spots <= 46);
@@ -64,7 +68,8 @@ const [cold, hot] = [1, 7].map(month => usual(sea, ...alimos, month));
 assert.ok(cold.from > 12 && cold.to < 18 && hot.from > 23 && hot.to < 30, JSON.stringify([cold, hot]));
 for (let m = 0; m < 12; m++) { const { from, to } = usual(sea, ...alimos, m); assert.ok(from < to && to - from < 6, `month ${m + 1}: ${from} to ${to}`); }
 assert.ok(usual(sea, 34.67, 33.04, 7).from > hot.from, 'off Cyprus it is warmer');
-for (const [name, lat, lon] of [['London', 51.5, -.1], ['Rome', 41.9, 12.5], ['Ankara', 39.9, 32.8]]) assert.equal(usual(sea, lat, lon, 7), null, name);
+for (const [name, lat, lon] of [['London', 51.5, -.1], ['Rome', 41.9, 12.5], ['Ankara', 39.9, 32.8], ['Lake Plastira', 39.28, 21.74]]) assert.equal(usual(sea, lat, lon, 7), null, name);
+assert.ok(usual(sea, 38.36, 23.65, 7), 'the coast that is furthest from the open sea, south of Chalkida');
 // From day to day it changes slowly, also at the end of a month and of the year.
 const days = Array.from({ length: 366 }, (_, i) => usualOn(...alimos, new Date(2027, 0, 1 + i, 12), sea));
 days.slice(1).forEach((d, i) => assert.ok(Math.abs(d.from - days[i].from) < .35 && Math.abs(d.to - days[i].to) < .35, `a step on day ${i + 1}: ${JSON.stringify([days[i], d])}`));

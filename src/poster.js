@@ -13,7 +13,8 @@ const short = s => (s.length > 24 ? `${s.slice(0, 23).trimEnd()}…` : s);
 const sea = ({ temp, ph }) => [temp != null && `${num(temp)}\u00a0°C`, ph != null && `pH\u00a0${num(ph)}`].filter(Boolean).join('<br>'); // what was measured in the water on that day
 const part = (name, kicker, title, body) => `<section class="po-${name}"><p class="po-kicker">${kicker}</p><h3>${title}</h3>${body}</section>`;
 
-function sheet({ greece, refs, own, limit, result, measured, plan, kit, ways, school, link, qr }, app) {
+function sheet({ greece, refs, own, limit, result, measured, plan: next, kit, ways, school, link, qr }, app) {
+  const plan = next?.demo && !result.demo ? null : next; // the example's year has no place next to the school's own result
   const { esc, icon, url } = app, { all } = measured, share = n => Math.round(n / all.photos * 100), weeks = plan && PLANS[bestPlan(plan)], says = plan && planSays(plan, weeks);
   const over = refs.filter(b => b.litter > limit).length, median = refs.map(b => b.litter).sort((a, b) => a - b)[refs.length >> 1];
   return `<article class="poster">

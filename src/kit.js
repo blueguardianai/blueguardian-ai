@@ -9,9 +9,9 @@ const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/>
 // says: what a board may call it. Then what can be true of it, how little its number moves once it has settled (live: light and
 // sound never settle), the scale it is shown on, and where on it the sea usually is, or what its two ends mean.
 export const SENSORS = {
-  temp: { says: /t(?:emp(?:erature)?)?|θερμ\p{L}*/u, from: -5, to: 45, calm: 0.2, digits: 1, name: 'waterTemp', unit: ' °C', scale: [0, 40], sea: [15, 27] },
+  temp: { says: /t(?:emp(?:erature)?)?|θερμ\p{L}*/u, from: -5, to: 45, calm: 0.2, digits: 1, name: 'waterTemp', unit: '\u00a0°C', scale: [0, 40], sea: [15, 27] },
   ph: { says: /ph/u, from: 0, to: 14, calm: 0.05, digits: 2, name: 'fPh', unit: '', scale: [4, 10], sea: [7.9, 8.3] },
-  salt: { says: /salt|salinity|αλατ\p{L}*/u, from: 0, to: 60, calm: 0.5, digits: 1, name: 'kitSalt', unit: ' ‰', scale: [0, 50], sea: [31, 39] },
+  salt: { says: /salt|salinity|αλατ\p{L}*/u, from: 0, to: 60, calm: 0.5, digits: 1, name: 'kitSalt', unit: '\u00a0‰', scale: [0, 50], sea: [31, 39] },
   turb: { says: /turb(?:idity)?|θολ\p{L}*/u, from: 0, to: 100, calm: 3, digits: 0, name: 'kitTurb', unit: '%', scale: [0, 100], ends: ['kitClear', 'kitCloudy'] },
   light: { says: /light(?: level)?|φως|φωτ(?:ισμ|ειν)\p{L}*/u, from: 0, to: 100, live: true, digits: 0, name: 'kitLight', unit: '%', scale: [0, 100], ends: ['kitDark', 'kitBright'] },
   sound: { says: /sound(?: level)?|noise|[ήη]χο\p{L}*|θ[όο]ρυβ\p{L}*/u, from: 0, to: 100, live: true, digits: 0, name: 'kitSound', unit: '%', scale: [0, 100], ends: ['kitQuiet', 'kitLoud'] },

@@ -5,7 +5,7 @@
 import { t, lang, inMonth } from './i18n.js';
 import { shore } from './shore.js';
 import { calm } from './gl.js';
-import { KINDS, BUOY, HALF, colors, lay, places, shoreline } from './shapes.js';
+import { KINDS, BUOY, HALF, colors, lay, onSand, places, shoreline } from './shapes.js';
 import { kitTile, SENSED } from './kit.js';
 import { usualAt, seaYears } from './sea.js';
 import { photoAt, files, spot, spaceView, spaceText } from './space.js';
@@ -132,7 +132,7 @@ export function twinIn(box, beach, options = {}) {
   scene.prepend(canvas);
   mine.per = pic.show(visits, beach.name, at);
 
-  const counts = visits.map((o, i) => visits.slice(0, i + 1).findLast(v => v.litter != null)?.litter); // what is on the sand: at a visit without a count what was there before it
+  const counts = onSand(visits).map(v => v?.litter);
   let shown = counts[at]; // the number runs from one count to the next
   function number(n, quick) {
     const out = $('.twin-num b'), a = quick ? n : shown ?? 0, start = performance.now();
@@ -152,15 +152,15 @@ export function twinIn(box, beach, options = {}) {
     b.style.setProperty('--v', Math.min(1, n / top).toFixed(3));
   }
   function words(quick) {
-    const o = visits[at], n = o.litter, before = counts[at], here = !o.soon && usualAt(beach.lat, beach.lon, o.date), eu = $('.twin-eu');
+    const o = visits[at], n = o.litter, picked = n != null && o.stage === 'action', there = counts[at], here = !o.soon && usualAt(beach.lat, beach.lon, o.date), eu = $('.twin-eu');
     $('.twin-day').innerHTML = o.soon ? `<span class="stage soon">${t('planGuess')}</span>${planName(o.weeks)}`
       : `${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}${day(o.date)}`;
-    number(before, quick);
-    $('.twin-num span').textContent = before == null ? '' : t(o.soon ? 'planMost' : 'twinItems');
+    number(there, quick);
+    $('.twin-num span').textContent = there == null ? '' : t(o.soon ? 'planMost' : picked ? 'twinPicked' : 'twinItems', { n: there });
     $('.twin-num').classList.toggle('old', n == null);
-    eu.className = `twin-eu ${n == null ? '' : n <= limit ? 'good' : 'bad'}`;
-    eu.textContent = n == null ? t(!counted ? 'twinNone' : before != null ? 'twinLast' : 'twinNotYet')
-      : n <= limit ? t(o.soon ? 'planUnder' : 'underLimit') : t('timesOver', { x: show(n / limit, n / limit < 10 ? 1 : 0) });
+    eu.className = `twin-eu ${n == null || picked ? '' : n <= limit ? 'good' : 'bad'}`;
+    eu.textContent = n == null ? t(!counted ? 'twinNone' : there != null ? 'twinLast' : visits.slice(0, at).some(v => v.litter != null) ? 'twinCleaned' : 'twinNotYet')
+      : picked ? t('twinPickedUp') : n <= limit ? t(o.soon ? 'planUnder' : 'underLimit') : t('timesOver', { x: show(n / limit, n / limit < 10 ? 1 : 0) });
     sky.hidden = !here;
     if (here) sky.innerHTML = `${icon('sat')}<span><b>${show(here.from)}–${show(here.to)} °C</b><small>${t('twinUsual', { month: inMonth(o.date) })}</small></span>`;
     buoy.hidden = o.temp == null && o.ph == null;
@@ -295,9 +295,10 @@ export function beachPictures({ name }, visits, width, height) {
   if (was) twinIn(was.box, was.beach, { ...was.options, from: undefined }); // where it was
   return { pictures, says };
 }
-// The slide: one of every visit that has a count, with its date and its number. Gives back what to say below.
+// The slide: one of every visit that has a count, with its date and its number (what a clean-up picked up is another number, and
+// only there if there is no count). Gives back what to say below.
 export function twinSheet(box, beach) {
-  const visits = beach.visits.filter(o => o.litter != null), { pictures, says } = beachPictures(beach, visits, 960, 640);
+  const all = beach.visits.filter(o => o.litter != null), found = all.filter(o => o.stage !== 'action'), visits = found.length ? found : all, { pictures, says } = beachPictures(beach, visits, 960, 640);
   box.style.setProperty('--cols', visits.length < 4 ? visits.length : Math.ceil(visits.length / 2));
   box.classList.toggle('two', visits.length > 3);
   box.replaceChildren(...visits.map((o, i) => {
@@ -337,7 +338,7 @@ export function showTwin(box, beach, { wire, source, up, ahead, ways, save, hint
         aria-label="${t('photoOf', { i: n + 1, n: o.photos.length })}${p.name ? `: ${esc(p.name)}` : ''}"><img src="${esc(p.url)}" alt="" loading="lazy">${p.name ? `<span style="--c:${p.color}"><i class="dot"></i>${esc(p.name)}</span>`
         : p.busy ? `<span class="busy">${esc(p.busy)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
       ${o.notes ? `<section class="card"><h2>${t('fNotes')}</h2><p class="notes">${esc(o.notes)}</p></section>` : ''}
-      <p class="hint">${t('twinWhere')}</p>${[source, hint].filter(Boolean).map(s => `<p class="hint">${s}</p>`).join('')}`;
+      ${[onSand(beach.visits)[i] && t('twinWhere'), source, hint].filter(Boolean).map(s => `<p class="hint">${s}</p>`).join('')}`;
     wire(side);
     side.querySelector('.twin-ways')?.addEventListener('click', ways);
     const kinds = [...side.querySelectorAll('[data-kind]')], choose = kind => {

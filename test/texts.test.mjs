@@ -9,6 +9,11 @@ const source = read('src/i18n.js'), table = source.slice(source.indexOf('const T
 const T = new Function(table + 'return T')();
 const pages = ['src/index.html', ...list('site/', '.html')], code = list('src/', '.js').filter(f => f !== 'src/i18n.js');
 
+// No name twice: the second text would silently take the first one's place.
+const names = [...table.matchAll(/^  (\w+): \[/gm)].map(m => m[1]);
+assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], 'src/i18n.js: a name that is there twice');
+assert.ok(names.length > 600, 'src/i18n.js: the names were not found');
+
 // Both languages are there and fill in the same things.
 const holes = s => [...new Set(s.match(/\{\w+\}/g))].sort().join();
 for (const [key, row] of Object.entries(T)) {

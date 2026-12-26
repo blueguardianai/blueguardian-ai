@@ -286,6 +286,30 @@ async function checkSaving() {
     return (waits && visit?.photos.length === 3) || save.textContent + ', ' + visit?.photos.length + ' photos';
   })()`);
 
+  // Other data than the example's: few pieces before and after, so that the EU limit is at the end of the bars (its words stand
+  // before the line), and a last visit without a count and without a place (on the map the beach keeps its place, and the colour of its last count).
+  await one.expect('a beach with few pieces, or with a visit without a count and a place, is not shown right', `(async () => {
+    const pause = ms => new Promise(r => setTimeout(r, ms)), tab = name => document.querySelector('.tab[data-tab=' + name + ']').click(), green = () => document.querySelectorAll('#map .pin.good').length;
+    tab('dashboard');
+    await pause(700);
+    const before = green(), input = document.querySelector('#file-restore'), list = new DataTransfer();
+    const visit = (day, stage, litter) => ({ id: 'few' + day, site: 'Check Few', date: '2026-06-' + day + 'T10:00', stage, litter, ...(litter && { lat: 37.86, lon: 23.75 }), photos: [] });
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [visit('02', 'before', 18), visit('09', 'after', 5), visit('20', 'monitor', null)] } })], 'few.json'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await pause(900);
+    const pins = green() - before, site = document.querySelector('#cmp-site');
+    tab('compare');
+    await pause(500);
+    site.value = 'Check Few';
+    site.dispatchEvent(new Event('change'));
+    await pause(500);
+    const words = document.createRange();
+    words.selectNodeContents(document.querySelector('.o-limit small'));
+    const gap = Math.round(document.querySelector('.o-limit > i > i').getBoundingClientRect().left - words.getBoundingClientRect().right);
+    return (pins === 1 && gap > 2 && gap < 14) || pins + ' green pins more, the words of the limit end ' + gap + ' px before its line';
+  })()`);
+
   // The table for Excel: in Greek with ";" between the cells and a decimal comma, or all of it lands in one column. And a
   // shared visit that is deleted without internet: its public copy goes as soon as there is a connection again.
   await one.js(`(async () => {
@@ -926,7 +950,7 @@ const app = [
     form.querySelector('[type=submit]').click();
     return true;
   })()`, 900],
-  ['the readings of the kit are not in the saved visit', "/18[,.]4\\s°C.*8[,.]05.*38[,.]5 ‰.*10%.*63%.*20%/s.test([...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach'))?.innerText) || document.querySelector('#obs-list').innerText", 0],
+  ['the readings of the kit are not in the saved visit', "/18[,.]4\\s°C.*8[,.]05.*38[,.]5\\s‰.*10%.*63%.*20%/s.test([...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach'))?.innerText) || document.querySelector('#obs-list').innerText", 0],
   [null, "[...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach')).click()", 300],
   [null, "document.querySelector('#obs-delete').click(), document.querySelector('#ask-ok').click()", 600],
   // Every page opens and shows something. On a phone every button of the bar has its name, and the last pages are behind "More".

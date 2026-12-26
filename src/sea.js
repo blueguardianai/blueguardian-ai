@@ -7,12 +7,13 @@ let all = null; // the file, once it is here
 export const loadSea = async () => { all ??= await (await fetch('./preset/sea.json')).json(); };
 export const seaYears = () => `${all.from}–${all.to}`;
 
-// The nearest spot of the sea: a beach lies between land and water, and its own spot may count as land. -1: none is near.
+// The nearest spot of the sea: a beach lies between land and water, and its own spot may count as land. No coast of Greece is
+// further from one than two steps (55 km). -1: none is near, as at a lake in the mountains.
 function spot({ north, west, step, cols, low: [letters] }, lat, lon) {
   const row = (north - lat) / step, col = (lon - west) / step, rows = letters.length / cols, narrow = Math.cos(lat * Math.PI / 180);
-  let best = -1, least = 4;
-  for (let r = Math.max(0, Math.ceil(row - 4)); r < rows && r <= row + 4; r++) {
-    for (let c = Math.max(0, Math.ceil(col - 6)); c < cols && c <= col + 6; c++) {
+  let best = -1, least = 2;
+  for (let r = Math.max(0, Math.ceil(row - 2)); r < rows && r <= row + 2; r++) {
+    for (let c = Math.max(0, Math.ceil(col - 3)); c < cols && c <= col + 3; c++) {
       const far = Math.hypot(r - row, (c - col) * narrow), i = r * cols + c;
       if (far < least && letters[i] !== ' ') [best, least] = [i, far];
     }

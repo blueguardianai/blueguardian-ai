@@ -263,6 +263,8 @@ async function shrunk(blob, size, quality) {
   const bmp = await openPhoto(blob); // throws for files that are not images
   const s = Math.min(1, size / Math.max(bmp.width, bmp.height));
   const canvas = new OffscreenCanvas(Math.round(bmp.width * s), Math.round(bmp.height * s)), draw = canvas.getContext('2d');
+  draw.fillStyle = '#fff';
+  draw.fillRect(0, 0, canvas.width, canvas.height); // under a cut-out picture (PNG): a JPEG would show black there
   draw.imageSmoothingQuality = 'medium'; // else Chrome skips pixels: rough edges, and bigger files
   draw.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close(); // up to 200 MB each, and there may be thirty of them
@@ -333,10 +335,16 @@ function placeKnob(seg, move) {
 
 function sites() {
   const m = new Map();
-  for (const o of [...db.observations].sort((a, b) => b.date.localeCompare(a.date))) if (!m.has(o.site)) m.set(o.site, o);
+  for (const o of [...db.observations].sort((a, b) => b.date.localeCompare(a.date))) {
+    const last = m.get(o.site);
+    if (!last) m.set(o.site, o);
+    else if (last.lat == null && o.lat != null) m.set(o.site, { ...last, lat: o.lat, lon: o.lon }); // the place was left out the last time
+  }
   return m; // site name -> latest observation, the beach visited last first
 }
 const visitsAt = site => db.observations.filter(o => o.site === site).sort((a, b) => a.date.localeCompare(b.date));
+// The visit (oldest first) that says how much litter lies there. What an action picked up says so only if nothing else does.
+const lastCount = v => v.findLast(o => o.litter != null && o.stage !== 'action') ?? v.findLast(o => o.litter != null);
 
 // The beach somebody chose, or recorded last, is the one every page shows, also after a reload.
 const chooseSite = site => { sessionStorage.site = site; sessionStorage.removeItem('twin'); };
@@ -362,7 +370,7 @@ const wastePct = obsList => {
   return s.n ? Math.round(((s.counts.plastic + s.counts.other) / s.n) * 100) : null;
 };
 
-const popDigits = v => (typeof v === 'number' ? [...String(v)].map((ch, i) => `<span class="pop-digit" style="--i:${i}">${ch}</span>`).join('') : v);
+const popDigits = v => (typeof v === 'number' ? [...show2(v)].map((ch, i) => `<span class="pop-digit" style="--i:${i}">${ch}</span>`).join('') : v);
 const tile = (value, label) => `<div class="tile"><span>${label}</span><b>${popDigits(value)}</b></div>`;
 
 // Toast: one line at the bottom, gone after a moment. An error one is red and shakes once.
@@ -432,14 +440,15 @@ const thumbs = (o, cls = '') =>
   `<div class="thumbs ${cls}">${o.photos.slice(0, 4).map(p => `<img src="${api.photoUrl(p.file)}" loading="lazy" alt="">`).join('')}</div>`;
 const MORE = SENSED.filter(k => k !== 'temp' && k !== 'ph'); // what else a kit may measure: a visit has only what was measured
 const inUnit = (k, n) => show2(n) + SENSORS[k].unit;
+const inItems = n => `${show2(n)} ${t(n === 1 ? 'item' : 'items')}`;
 // `o` is a local visit or a shared one; both carry temp, ph and litter.
 const metrics = o => [
   o.temp != null && `<span>${icon('thermometer')}${show2(o.temp)}&nbsp;°C</span>`,
   o.ph != null && `<span>${icon('droplet')}pH ${show2(o.ph)}</span>`,
   MORE.some(k => o[k] != null) && `<span class="types">${MORE.filter(k => o[k] != null).map(k => `${t(SENSORS[k].name)}&nbsp;${inUnit(k, o[k])}`).join('&nbsp;· ')}</span>`,
-  o.litter != null && `<span>${icon('trash')}${show2(o.litter)} ${t(o.litter === 1 ? 'item' : 'items')}</span>`,
+  o.litter != null && `<span>${icon('trash')}${inItems(o.litter)}</span>`,
   o.items && Object.keys(o.items).length && `<span class="types">${Object.entries(o.items).sort((a, b) => b[1] - a[1]).slice(0, 3)
-    .map(([k, n]) => `${t('it_' + k)}&nbsp;${n}`).join('&nbsp;· ')}</span>`,
+    .map(([k, n]) => `${t('it_' + k)}&nbsp;${show2(n)}`).join('&nbsp;· ')}</span>`,
 ].filter(Boolean).join('');
 const cleanItems = items => Object.fromEntries(Object.entries(items)
   .filter(([k, n]) => ITEM_KEYS.includes(k) && Number.isFinite(n) && n > 0).map(([k, n]) => [k, Math.round(n)]));
@@ -857,8 +866,8 @@ function addPin(m, ll, litter, name, html) {
   return pin;
 }
 
-// Popup body: photos (a click opens them full size), when, what was measured, and one action.
-function popupHtml({ name, sub, o, photos, action }) {
+// Popup body: photos (a click opens them full size), when, what was measured, the last count if that was another day, and one action.
+function popupHtml({ name, sub, o, photos, count, action }) {
   const shown = photos.slice(0, 4);
   return `<div class="pop">
     ${photos.length ? `<div class="pop-photos" data-photos="${esc(JSON.stringify(photos))}" data-cap="${esc(name)}">${shown.map((u, i) => `
@@ -867,6 +876,7 @@ function popupHtml({ name, sub, o, photos, action }) {
     <h3>${esc(name)} <span class="stage ${o.stage}">${stage(o.stage)}</span></h3>
     <p class="sub">${sub}</p>
     <p class="metrics">${metrics(o)}</p>
+    ${count ? `<p class="metrics"><span>${icon('trash')}${inItems(count.litter)} · ${dayMonth(count.date)}</span></p>` : ''}
     ${action}
   </div>`;
 }
@@ -954,13 +964,13 @@ const kmBetween = (a, b, c, d) => { // great-circle distance in km
   const r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(x));
 };
-// n items per 100 m against the reference beaches: how many are dirtier, the median, and the nearest one.
+// n items per 100 m against the reference beaches: how many are dirtier, the median, and the nearest one (from Cyprus none is near).
 function compareRef(n, lat, lon, skip) {
   const refs = (refBeaches ?? []).filter(b => b.site !== skip);
   if (!refs.length) return null;
   const vals = refs.map(b => b.latest.litter).sort((a, b) => a - b);
   const mid = vals.length >> 1;
-  const near = lat == null ? null : refs.map(b => ({ b, km: kmBetween(lat, lon, b.lat, b.lon) })).sort((a, b) => a.km - b.km)[0];
+  const near = lat == null ? null : refs.map(b => ({ b, km: kmBetween(lat, lon, b.lat, b.lon) })).filter(x => x.km < 200).sort((a, b) => a.km - b.km)[0];
   return { dirtier: vals.filter(x => x > n).length, of: vals.length, median: vals.length % 2 ? vals[mid] : Math.round((vals[mid - 1] + vals[mid]) / 2), near };
 }
 
@@ -971,29 +981,29 @@ function insights(only) {
   // The dashboard speaks of the three beaches visited last, or a school with many beaches gets a wall of text.
   const names = only ? [only] : [...sites().keys()].slice(0, 3);
   for (const [i, site] of names.entries()) {
-    const v = visitsAt(site), last = v.findLast(o => o.litter != null);
+    const v = visitsAt(site), last = lastCount(v);
     const all = rounds(v), { before, after } = all.findLast(complete) ?? {};
     const c = change(before?.litter, after?.litter);
     if (c) {
-      const vars = { site: esc(site), a: before.litter, b: after.litter, pct: Math.abs(c.pct ?? 0) };
+      const vars = { site: esc(site), a: show2(before.litter), b: show2(after.litter), pct: Math.abs(c.pct ?? 0) };
       out.push({ go: 'compare', site, ...(c.diff < 0 ? { tone: 'good', text: t('insLitterDown', vars) }
         : c.diff > 0 ? { tone: 'bad', text: t(before.litter ? 'insLitterUp' : 'insLitterNew', vars) } : { text: t('insLitterSame', vars) }) });
     }
     // Counted again after the clean-up: how fast litter comes back says when the next one is due.
-    if (after?.litter != null && last.date > after.date && last.litter > after.litter) out.push({
-      tone: 'bad', text: t('insBack', { site: esc(site), a: show2(after.litter), b: show2(last.litter), n: Math.max(1, Math.round((new Date(last.date) - new Date(after.date)) / DAY)) }) });
+    if (after?.litter != null && last.date > after.date && last.litter > after.litter) out.push({ tone: last.litter > EU_LIMIT ? 'bad' : 'warm',
+      text: t('insBack', { site: esc(site), a: show2(after.litter), b: show2(last.litter), n: Math.max(1, Math.round((new Date(last.date) - new Date(after.date)) / DAY)) }) + (last.litter > EU_LIMIT ? ' ' + t('insCleanNow') : '') });
     if (all.at(-1)?.before && !all.at(-1).after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
     const days = Math.floor((Date.now() - new Date(v.at(-1).date)) / DAY);
     if (days >= 30 && !v.at(-1).demo) out.push({ text: t('insStale', { site: esc(site), n: days }) });
-    // When it is over the limit again, if litter comes back as fast as it did between the visits so far, and what prevents it: for one beach.
-    const next = !out.some(f => f.go === 'twin') && pace(v), day = next && passes(next, EU_LIMIT), weeks = day && enough(next, EU_LIMIT);
-    if (day && weeks !== 0) out.push({ tone: 'todo', go: 'twin', site,
-      text: t(day < Date.now() ? 'insNextPast' : weeks ? 'insNext' : 'insNextMore', { site: esc(site), pace: paceSays(next), day: onDay(day), every: planName(weeks) }) });
-    const cmp = last && !i && compareRef(last.litter, last.lat, last.lon);
+    // When it is over the limit (again), if litter comes back as fast as it did between the visits so far, and what prevents it: for one beach.
+    const next = !out.some(f => f.go === 'twin') && pace(v), day = next && passes(next, EU_LIMIT), weeks = next && enough(next, EU_LIMIT);
+    if (next && weeks !== 0) out.push({ tone: 'todo', go: 'twin', site,
+      text: t(!day ? (weeks ? 'insKeep' : 'insKeepMore') : day < Date.now() ? 'insNextPast' : weeks ? 'insNext' : 'insNextMore', { site: esc(site), pace: paceSays(next), day: day && onDay(day), every: planName(weeks) }) });
+    const place = sites().get(site), cmp = last && !i && compareRef(last.litter, place.lat, place.lon);
     if (cmp) out.push({
       tone: tone(last.litter), go: 'community',
-      text: t(last.litter > EU_LIMIT ? 'insRefOver' : 'insRef', { site: esc(site), n: show2(last.litter), x: timesLimit(last.litter), limit: EU_LIMIT, k: cmp.dirtier, of: cmp.of })
-        + (cmp.near ? ' ' + t('insNear', { name: esc(cmp.near.b.name), m: cmp.near.b.latest.litter, km: Math.round(cmp.near.km) }) : ''),
+      text: t(last.litter > EU_LIMIT ? 'insRefOver' : 'insRef', { site: esc(site), a: inItems(last.litter), x: timesLimit(last.litter), limit: EU_LIMIT, k: cmp.dirtier, of: cmp.of })
+        + (cmp.near ? ' ' + t('insNear', { name: esc(cmp.near.b.name), m: show2(cmp.near.b.latest.litter), km: Math.round(cmp.near.km) }) : ''),
     });
     // Which way most of it came, once enough was counted by kind. What stops it there is in the Lab.
     const from = !i && origins([counted(v)]), top = from.n >= 20 && from.ways[0];
@@ -1035,11 +1045,11 @@ function renderDashboard() {
   map ??= newMap('map', true, null); // its first view comes from fitTo below
   map.pins.clearLayers();
   const pts = [];
-  for (const [name, o] of [...sites()].sort((a, b) => b[1].litter - a[1].litter)) { // the small pins last, on top
-    if (o.lat == null) continue;
+  const beaches = [...sites()].filter(([, o]) => o.lat != null).map(([name, o]) => ({ name, o, visits: visitsAt(name) })).map(b => ({ ...b, count: lastCount(b.visits) }));
+  for (const { name, o, visits, count } of beaches.sort((a, b) => (b.count?.litter ?? 0) - (a.count?.litter ?? 0))) { // the small pins last, on top
     pts.push([o.lat, o.lon]);
-    const photos = visitsAt(name).flatMap(v => v.photos.map(p => api.photoUrl(p.file)));
-    addPin(map, [o.lat, o.lon], o.litter, name, popupHtml({ name, o, photos,
+    const photos = visits.flatMap(v => v.photos.map(p => api.photoUrl(p.file)));
+    addPin(map, [o.lat, o.lon], count?.litter, name, popupHtml({ name, o, photos, count: count?.id !== o.id && count,
       sub: `${fmtDate(o.date)} · ${t('nPhotos', { n: photos.length })}`,
       action: `<button class="btn" data-cmp="${esc(name)}">${t('tabCompare')}${icon('arrow')}</button>` }));
   }
@@ -1062,17 +1072,17 @@ function beachCharts(site) {
   const visits = obs.filter(o => o.litter != null || o.stage === 'action').map(o => {
     const y = new Date(o.date).getFullYear(), under = named(o) || (y === year ? '' : `${y}`);
     year = y;
-    return { value: o.litter, mark: o.litter == null, stage: o.stage !== 'monitor', labels: [dayMonth(o.date), under], say: say(o, o.litter != null && `${show2(o.litter)} ${t(o.litter === 1 ? 'item' : 'items')}`) };
+    return { value: o.litter, mark: o.litter == null, stage: o.stage !== 'monitor', labels: [dayMonth(o.date), under], say: say(o, o.litter != null && inItems(o.litter)) };
   });
   const over = (key, format, more) => {
     const points = obs.filter(o => o[key] != null).map(o => ({ value: o[key], at: +new Date(o.date), label: dayMonth(o.date), say: say(o, format(o[key])) }));
     return points.length ? { points, usual: !!more.band, draw: (width, height) => line(points, { width, height, format: show2, ...more }) } : null;
   };
   const place = obs.findLast(o => o.lat != null), here = ms => usualOn(place?.lat, place?.lon, ms);
-  const last = obs.findLast(o => o.litter != null), refs = last ? (refBeaches ?? []).map(b => b.latest.litter) : [];
+  const last = lastCount(obs), refs = last ? (refBeaches ?? []).map(b => b.latest.litter) : [];
   return {
     litter: last ? { points: visits, draw: (width, height) => columns(visits, { width, height, limit: euLimit(), format: show2, name: t('chartLitter') }) } : null,
-    place: refs.length ? { cmp: compareRef(last.litter, last.lat, last.lon), draw: width => strip(refs, { value: last.litter, label: site }, { width, limit: euLimit(), format: show2, name: t('chartPlace', { n: refs.length }) }) } : null,
+    place: refs.length ? { cmp: compareRef(last.litter, place?.lat, place?.lon), draw: width => strip(refs, { value: last.litter, label: site }, { width, limit: euLimit(), format: show2, name: t('chartPlace', { n: refs.length }) }) } : null,
     temp: over('temp', v => `${show2(v)} °C`, { name: t('temp'), band: here(Date.now()) && { at: here, label: t('tempUsual') } }),
     ph: over('ph', v => `pH ${show2(v)}`, { name: 'pH', band: { from: 7.9, to: 8.3, label: t('phUsual') } }),
     sea: seaChart(place?.lat, place?.lon),
@@ -1086,8 +1096,8 @@ function seaChart(lat, lon) {
     draw: (width, height, edge) => stripes(points, { width, height, edge, then: sea.then, now: sea.now, format: degrees, name: t('seaYears') }) };
 }
 const seaText = ({ more, since }) => `<b>+${more}</b> ${t('seaSince', { since })} <small>(Copernicus)</small>`;
-// Whose sea the slide and the answer to a jury are about: that of the school's last visit with a place, or the example's.
-const seaPlace = () => ownVisits().filter(o => o.lat != null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...DEMO_AT, demo: true };
+// Whose sea the slide and the answer to a jury are about: that of the school's last visit by the sea, or the example's.
+const seaPlace = () => ownVisits().filter(o => yearsAt(o.lat, o.lon)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...DEMO_AT, demo: true };
 // The categories of the photos of some visits: one bar and what each part of it is.
 const classBar = obs => sharesHtml(CLASSES.map(c => classShare(obs).counts[c.id]), ai);
 
@@ -1635,12 +1645,12 @@ function delta(label, a, b, { unit = '', pct = false, better = false, points = f
 const deltas = ({ before, after }, litter = true) =>
   (litter ? delta(t('litterItems'), before.litter, after.litter, { pct: true, better: true }) : '') +
   delta(t('wastePhotos'), wastePct([before]), wastePct([after]), { unit: '%', points: true, better: true }) +
-  delta(t('waterTemp'), before.temp, after.temp, { unit: ' °C' }) +
+  delta(t('waterTemp'), before.temp, after.temp, { unit: '\u00a0°C' }) +
   delta('pH', before.ph, after.ph) +
   MORE.map(k => delta(t(SENSORS[k].name), before[k], after[k], { unit: SENSORS[k].unit, points: SENSORS[k].unit === '%' })).join('');
 
 const byHow = c => (c.pct == null ? signed(c.diff, 0) : `${signed(c.pct, 0)}%`); // −85%, or +12 where there was nothing before
-const nowIs = after => t(after.litter <= EU_LIMIT ? 'outUnder' : 'outOver', { n: show2(after.litter), limit: EU_LIMIT });
+const nowIs = (before, after) => t(after.litter <= EU_LIMIT ? 'outUnder' : before.litter > EU_LIMIT ? 'outOver' : 'outOverNow', { n: show2(after.litter), limit: EU_LIMIT });
 // The answer first: how much litter fell, as one big number, two bars on the same scale and the EU limit.
 function outcome(r) {
   const { before, after } = r, c = change(before.litter, after.litter);
@@ -1650,10 +1660,10 @@ function outcome(r) {
   return `<div class="card outcome ${c.diff < 0 ? 'good' : c.diff > 0 ? 'bad' : ''}">
     <div class="o-top">
       <div><b class="o-num">${byHow(c)}</b><p>${t('outSay')}</p>
-        <p class="hint">${nowIs(after)}</p></div>
+        <p class="hint">${nowIs(before, after)}</p></div>
       <div class="o-bars" role="img" aria-label="${t('litterItems')}: ${stage('before')} ${show2(before.litter)}, ${stage('after')} ${show2(after.litter)}">
         ${[['before', before.litter], ['after', after.litter]].map(([s, n]) => `<div class="o-row ${s}" style="${at(n)}"><span>${stage(s)}</span><i><i></i></i><b>${show2(n)}</b></div>`).join('')}
-        <div class="o-limit" style="${at(EU_LIMIT)}"><span></span><i><i></i></i><b></b><small>${t('euLimit', { limit: EU_LIMIT })}</small></div>
+        <div class="o-limit${EU_LIMIT / top > .5 ? ' late' : ''}" style="${at(EU_LIMIT)}"><span></span><i><i></i></i><b></b><small>${t('euLimit', { limit: EU_LIMIT })}</small></div>
       </div>
     </div>
     ${rest ? `<div class="result">${rest}</div>${seasonal ? `<p class="hint">${t('seasonal')}</p>` : ''}` : ''}
@@ -1670,11 +1680,11 @@ const typical = o => cleanFirst(o.photos.filter(p => p.emb)).at(o.stage === 'bef
 async function shareResult(site, { before, after }) {
   const c = change(before.litter, after.litter), seen = o => { const p = typical(o); return p && ai.url(p); };
   const canvas = await resultPicture({
-    name: site, number: byHow(c), tone: c.diff < 0 ? 'good' : c.diff > 0 ? 'bad' : 'warm', says: t('outSay'), means: nowIs(after),
+    name: site, number: byHow(c), tone: c.diff < 0 ? 'good' : c.diff > 0 ? 'bad' : 'warm', says: t('outSay'), means: nowIs(before, after),
     sub: [`${fmtDay(before.date)} – ${fmtDay(after.date)}`, after.demo ? t('example') : localStorage.school].filter(Boolean).join(' · '),
     sides: [before, after].map(o => ({ name: stage(o.stage), value: o.litter, label: show2(o.litter), photo: seen(o) })), limit: { value: EU_LIMIT, label: t('euLimit', { limit: EU_LIMIT }) },
   });
-  await openCard(canvas, site, `${site}: ${byHow(c)} ${t('outSay')} (${show2(before.litter)} → ${show2(after.litter)}). ${nowIs(after)}`);
+  await openCard(canvas, site, `${site}: ${byHow(c)} ${t('outSay')} (${show2(before.litter)} → ${show2(after.litter)}). ${nowIs(before, after)}`);
 }
 
 // ---------- digital twin ----------
@@ -1712,7 +1722,7 @@ async function renderTwin() {
   const { showTwin } = await import('./twin.js');
   if (current !== 'twin' || sel.value !== key) return; // somebody has gone on
   const beach = twinOf(key), last = beach.visits.findLastIndex(o => o.litter != null && o.stage !== 'action'), short = key.startsWith('own:') && !beach.plan && last >= 0; // no estimate yet: one more count is missing
-  showTwin($('#twin-box'), beach, { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), hint: short && t(pace(beach.visits.slice(0, last + 1)) ? 'planClean' : 'planNeed'), up: goUp || undefined, ahead: goAhead, save: api.saveFile,
+  showTwin($('#twin-box'), beach, { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), hint: short && t(pace(beach.visits.slice(0, last + 1)) ? 'planAgain' : 'planNeed'), up: goUp || undefined, ahead: goAhead, save: api.saveFile,
     ways: origins([counted(beach.visits)]).ways.length && (() => openWays(key)) });
   goUp = goAhead = false;
 }
@@ -1734,6 +1744,9 @@ async function slideData() {
   // The Digital Twin plays the visits up to the end of that clean-up: at most six, and the one before it is always among them.
   const beach = twinOf(done.after.date ? `own:${done.site}` : 'demo'), till = beach.visits.filter(o => !done.after.date || o.date <= done.after.date), start = till.findLast(o => o.stage === 'before' && o.litter != null);
   const twin = { ...beach, plan: null, demo: !real(done.after), visits: till.slice(-6).includes(start) ? till.slice(-6) : [start, ...till.slice(-5)] };
+  // How often to clean: on this beach if its counts say so, else on another one of the school's, else on the example.
+  const own = [done.site, ...sites().keys()].find(site => { const v = visitsAt(site), p = v.length && real(v.at(-1)) && pace(v); return p && enough(p, EU_LIMIT) !== 0; });
+  const plan = own ? twinOf(`own:${own}`) : twin.demo && beach.plan ? beach : twinOf('demo');
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = greeceMap();
   await Promise.all([refReady, loadSpace().catch(() => {})]);
   const coast = photoAt(twin), space = coast && await shows(coast) ? coast : null;
@@ -1746,7 +1759,7 @@ async function slideData() {
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, space, warm: water && { ...water, name: shore.site, demo: shore.demo }, plan: beach.plan && enough(beach.plan, EU_LIMIT) !== 0 ? { ...beach, demo: twin.demo } : null, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space, warm: water && { ...water, name: shore.site, demo: shore.demo }, plan: { ...plan, demo: !own }, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, says: show2(done[s].litter), photo: typical(done[s]), visit: done[s].date ? done[s] : twin.visits.findLast(o => o.stage === s && o.litter != null) })) },
   };
@@ -1785,7 +1798,7 @@ function itemsChange({ before, after }) {
 
 // Two pages of A4: the result and its photos first, then what is behind it. The charts are the dashboard's.
 function printReport(site, round) {
-  const obs = visitsAt(site), last = obs.at(-1), done = complete(round), charts = beachCharts(site), W = 686; // 182 mm of paper
+  const obs = visitsAt(site), done = complete(round), charts = beachCharts(site), W = 686; // 182 mm of paper
   const figure = (title, svg, look = '') => `<figure class="chart ${look}"><figcaption>${title}</figcaption>${svg}</figure>`, items = itemsChange(round);
   const photos = [round.before, round.after].filter(o => o?.photos.length), notes = [round.before, round.action, round.after].filter(o => o?.notes), more = MORE.filter(k => obs.some(o => o[k] != null));
   const findings = insights(site).map(f => f.text.replace(`${esc(site)}: `, '')).map(s => s[0].toLocaleUpperCase(LOCALE) + s.slice(1));
@@ -1794,7 +1807,7 @@ function printReport(site, round) {
       <img class="logo" src="${$('.brand img').src}" alt="">
       <div class="grow"><small>BlueGuardian AI · ${t('beachReport')}</small><h1>${esc(site)}</h1>
         <p>${localStorage.school ? `${esc(localStorage.school)} · ` : ''}${t('reportMade', { date: new Date().toLocaleDateString(LOCALE, { dateStyle: 'long' }) })}</p></div>
-      <figure class="qr">${qrSvg(visitLink(last))}<figcaption>${t('reportQr')}</figcaption></figure>
+      <figure class="qr">${qrSvg(visitLink(sites().get(site)))}<figcaption>${t('reportQr')}</figcaption></figure>
     </header>
     ${done ? outcome(round) : ''}
     ${photos.length ? `<div class="pair">${photos.map(o => `<figure><img src="${api.photoUrl(typical(o).file)}" alt=""><figcaption><b>${stage(o.stage)}</b> · ${fmtDay(o.date)}</figcaption></figure>`).join('')}</div>` : ''}
@@ -2060,7 +2073,7 @@ function groupBeaches(visits) {
   }
   for (const b of m.values()) {
     b.visits.sort((x, y) => y.visited_at.localeCompare(x.visited_at));
-    b.latest = b.visits.find(v => v.litter != null);
+    b.latest = lastCount(b.visits.toReversed());
     b.school = b.visits.some(v => !isPreset(v));
     b.text = fold([b.site, ...b.visits.flatMap(v => [v.name, v.area, isPreset(v) ? '' : v.school].flat())].filter(Boolean).join(' '));
   }

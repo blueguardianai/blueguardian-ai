@@ -193,10 +193,21 @@ export function places(many, word) {
 
 export const MOST = 480; // pieces in the picture
 
+// What lies there at each visit (oldest first): what it counted, or else what the last one did. Once the beach was cleaned only
+// a new count says it; until then nobody knows, and the sand stays empty. Gives back the visits that say it, or null.
+export function onSand(visits) {
+  let last = null, clean = false;
+  return visits.map(v => {
+    if (v.litter != null) last = v;
+    else if (clean || v.stage === 'after') last = null;
+    clean = v.stage === 'action';
+    return last;
+  });
+}
+
 // visits: [{ litter, items, soon }], oldest first (soon: not counted, but estimated for the year ahead). Gives back how many
 // counted pieces one in the picture stands for (`per`), the pieces themselves ({ kind, spot }: the same spot for the same piece on
 // every visit) and for each visit which are there.
-// A visit without a count shows what the last count before it found.
 export function lay(visits) {
   const per = steps(Math.max(0, ...visits.map(v => (v.soon ? 0 : v.litter ?? 0)))); // an estimate may be more than there is room for
   const known = KINDS.filter(k => k !== 'any'), shares = visits.map(v => share(v, per, known));
@@ -208,8 +219,7 @@ export function lay(visits) {
     pieces.push({ kind: k, spot: pieces.length, i: next[k]++ });
   }
   for (let i = 0; i < top.any; i++) pieces.push({ kind: 'any', spot: i, i });
-  let last = null;
-  const there = shares.map(s => { last = s ?? last; return pieces.map(p => !!last && p.i < (last[p.kind] ?? 0)); });
+  const there = onSand(visits).map(v => { const s = shares[visits.indexOf(v)]; return pieces.map(p => !!s && p.i < (s[p.kind] ?? 0)); });
   return { per, pieces, there, spots: Math.max(0, ...pieces.map(p => p.spot + 1)) };
 }
 function steps(most) {
