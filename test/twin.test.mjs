@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { KINDS, MOST, HALF, BIN, STATION, litter, colors, buoy, satellite, scenery, places, shoreline, ground, lay } from '../src/shapes.js';
-import { usual, usualOn } from '../src/sea.js';
+import { decades, through, usual, usualOn } from '../src/sea.js';
 
 const file = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
@@ -72,6 +72,14 @@ assert.equal(usualOn(null, null, 0, sea), null);
 // The reference beaches have the satellite's temperature of their day (NOAA): two sources that must agree.
 const measured = JSON.parse(file('src/preset/beaches.json')).filter(b => b.temp != null).map(b => [b, usual(sea, b.lat, b.lon, new Date(b.visited_at).getMonth())]);
 assert.ok(measured.length > 100 && measured.every(([b, u]) => u && b.temp > u.from - 2 && b.temp < u.to + 2), 'the two satellites disagree');
+// Year by year since 1980: a letter for every spot. It got warmer at every beach, and what we say is what people work out from the two numbers.
+const past = through(sea, ...alimos);
+assert.ok(sea.years.length === 46 && sea.years.every(l => l.length === sea.mean.length && l.length === sea.low[0].length));
+assert.deepEqual([past.since, past.years.length, past.then, past.now, past.more], [1980, 46, 18.8, 20.2, 1.4]);
+for (const [b] of measured) { const { years, then, now, more } = through(sea, b.lat, b.lon); assert.ok(years.every(v => v > 14 && v < 26) && more > .5 && more < 2.5 && Math.abs(then + more - now) < 1e-9, `${b.site}: ${then} → ${now}`); }
+const together = [...new Map(measured.map(([b]) => [b.site, through(sea, b.lat, b.lon)])).values()], { more } = decades(together[0].years.map((_, i) => together.reduce((sum, s) => sum + s.years[i], 0) / together.length));
+assert.ok(file('src/quiz.js').includes(`a: [['Περίπου ${`${more}`.replace('.', ',')} °C', 'About ${more} °C']`) && file('src/quiz.js').includes(`για τις ${together.length} παραλίες`), `the quiz says something else than ${more} °C at ${together.length} beaches`);
+assert.equal(through(sea, 51.5, -.1) ?? through(sea, null, null) ?? through(null, ...alimos), null);
 // The year ahead: never more pieces than there is room for, and it does not make the counted ones fewer.
 const counted = [{ litter: 24, items: { butts: 20, caps: 4 } }, { litter: 7, items: { butts: 7 } }], soon = n => ({ litter: n, items: { butts: 27, caps: 4 }, soon: true });
 for (const n of [0, 12, 480, 9000]) {

@@ -1,5 +1,5 @@
 // The app's charts, drawn as SVG: sharp on a projector and on paper, coloured by style.css in light and dark.
-// columns(), line(), ahead(), strip() and dumbbell() return the SVG for a width in pixels, so a report can print them as they are.
+// columns(), line(), stripes(), ahead(), strip() and dumbbell() return the SVG for a width in pixels, so a report can print them as they are.
 // plot() puts one in the page, draws it again when its box changes, and shows the values under the pointer.
 // Pure functions except plot(): tested in test/charts.test.mjs.
 
@@ -87,6 +87,29 @@ export function line(points, { width, height = 132, band, range, format = String
     + points.map((p, i) => `<g class="pt" data-i="${i}"><circle class="mark" cx="${n1(xs[i])}" cy="${n1(y(p.value))}" r="4.5"/></g>`).join('')
     + (points.length ? text(xs[last] + 10, y(points[last].value) + 4, format(points[last].value), 'value', 'start') : '')
     + fitting(xs, 2 * half + 6).map(i => text(xs[i], bottom + 17, points[i].label)).join('')
+    + '</svg>';
+}
+
+// How warm each of these is among them: 0 is the coldest colour, 10 the warmest, and 5 their average.
+export function shades(values) {
+  const mean = values.reduce((a, b) => a + b, 0) / values.length, most = Math.max(...values.map(v => Math.abs(v - mean)));
+  return values.map(v => Math.round((v - mean) / most * 5) + 5);
+}
+
+// How warm every year was: a stripe each, from the coldest (blue) to the warmest (red), and the line over them says how much.
+// points: { value, label, say }. `then` and `now`: the averages of the first ten and of the last ten, as dashes with their number.
+// edge: how far the words stay from the sides, where the stripes go up to the edge of a slide.
+export function stripes(points, { width, height = 96, edge = 0, then, now, format = String, name = '' }) {
+  const values = points.map(p => p.value), looks = shades(values), n = points.length;
+  const bottom = height - 20, w = width / n, lo = Math.min(...values), hi = Math.max(...values), y = v => bottom - 8 - (v - lo) / (hi - lo) * (bottom - 16), x = i => n1(i * w), tens = [[then, 0], [now, n - 10]];
+  const half = widest([points[0].label]) / 2 + edge, named = points.map((_, i) => i).filter(i => i % 10 === 0 || i === n - 1), mid = named.map(i => Math.min(Math.max((i + .5) * w, half), width - half));
+  return open('stripes', width, height, `${name}. ${format(then)} → ${format(now)}`)
+    + points.map((p, i) => `<rect class="pt s${looks[i]}" data-i="${i}" style="--i:${i}" x="${x(i)}" width="${n1(x(i + 1) - x(i) + (i < n - 1 ? .5 : 0))}" height="${bottom}"/>`).join('')
+    + ['under', 'path'].map(kind => `<path class="${kind}" d="M${points.map((p, i) => `${n1((i + .5) * w)} ${n1(y(p.value))}`).join('L')}"/>`).join('')
+    + tens.map(([v, i]) => `<path class="ten" d="M${x(i)} ${n1(y(v))}H${x(i + 10)}"/>`).join('')
+    + text(8 + edge, y(Math.max(...values.slice(0, 13))) - 12, format(then), 'value', 'start') // clear of the line: over all that it does there, and under it
+    + text(width - 8 - edge, Math.min(y(Math.min(...values.slice(-13))) + 24, bottom - 7), format(now), 'value', 'end')
+    + fitting(mid, 2 * (half - edge) + 8).map(k => text(mid[k], height - 4, points[named[k]].label)).join('')
     + '</svg>';
 }
 

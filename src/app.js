@@ -16,8 +16,8 @@ import { canKit, openKit, SENSED, SENSORS } from './kit.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent, slideName } from './present.js';
-import { columns, line, strip, dumbbell, plot } from './charts.js';
-import { loadSea, usualAt, usualOn } from './sea.js';
+import { columns, line, stripes, strip, dumbbell, plot } from './charts.js';
+import { loadSea, usualAt, usualOn, yearsAt } from './sea.js';
 import { loadSpace, photoAt, rings, shows } from './space.js';
 import { listShared, shareVisit, unshareVisit, reportVisit, moderate, sharedPhotoUrl, isPreset } from './cloud.js';
 
@@ -1075,8 +1075,19 @@ function beachCharts(site) {
     place: refs.length ? { cmp: compareRef(last.litter, last.lat, last.lon), draw: width => strip(refs, { value: last.litter, label: site }, { width, limit: euLimit(), format: show2, name: t('chartPlace', { n: refs.length }) }) } : null,
     temp: over('temp', v => `${show2(v)} °C`, { name: t('temp'), band: here(Date.now()) && { at: here, label: t('tempUsual') } }),
     ph: over('ph', v => `pH ${show2(v)}`, { name: 'pH', band: { from: 7.9, to: 8.3, label: t('phUsual') } }),
+    sea: seaChart(place?.lat, place?.lon),
   };
 }
+// How the sea at a place has warmed since 1980 (sea.js): what it was like, and a stripe for every year.
+const degrees = v => `${v.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} °C`;
+function seaChart(lat, lon) {
+  const sea = yearsAt(lat, lon), points = sea?.years.map((value, i) => ({ value, label: `${sea.since + i}`, say: `${sea.since + i} · ${degrees(value)}` }));
+  return sea && { points, facts: { since: sea.since, then: degrees(sea.then), now: degrees(sea.now), more: degrees(sea.more) },
+    draw: (width, height, edge) => stripes(points, { width, height, edge, then: sea.then, now: sea.now, format: degrees, name: t('seaYears') }) };
+}
+const seaText = ({ more, since }) => `<b>+${more}</b> ${t('seaSince', { since })} <small>(Copernicus)</small>`;
+// Whose sea the slide and the answer to a jury are about: that of the school's last visit with a place, or the example's.
+const seaPlace = () => ownVisits().filter(o => o.lat != null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? { site: DEMO_SITE, ...DEMO_AT, demo: true };
 // The categories of the photos of some visits: one bar and what each part of it is.
 const classBar = obs => sharesHtml(CLASSES.map(c => classShare(obs).counts[c.id]), ai);
 
@@ -1088,6 +1099,7 @@ function renderSiteCharts() {
     if (c) plot(figure.lastElementChild, c.draw, c.points);
   }
   if (charts.place) $('#chart-place figcaption').innerHTML = placeText(charts.place.cmp);
+  if (charts.sea) $('#chart-sea figcaption').innerHTML = `${t('seaHere')}: ${seaText(charts.sea.facts)}`;
   $('#chart-temp small').hidden = !charts.temp?.usual;
   $('#chart-classes').hidden = !n;
   $('#classes-count').textContent = `(${n})`;
@@ -1725,6 +1737,7 @@ async function slideData() {
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = greeceMap();
   await Promise.all([refReady, loadSpace().catch(() => {})]);
   const coast = photoAt(twin), space = coast && await shows(coast) ? coast : null;
+  const shore = seaPlace(), water = seaChart(shore.lat, shore.lon);
   // Where the litter comes from: on the school's own beach once enough was counted there by kind, else on the measured ones.
   const all = origins(mapCounts(refBeaches).map(b => b.items)), here = ownCounts().filter(b => !b.demo).map(b => ({ name: b.site, from: origins([b.items]) })).find(b => b.from.n >= 20 && b.from.ways.length > 1);
   return {
@@ -1733,7 +1746,7 @@ async function slideData() {
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, space, plan: beach.plan && enough(beach.plan, EU_LIMIT) !== 0 ? { ...beach, demo: twin.demo } : null, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space, warm: water && { ...water, name: shore.site, demo: shore.demo }, plan: beach.plan && enough(beach.plan, EU_LIMIT) !== 0 ? { ...beach, demo: twin.demo } : null, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, says: show2(done[s].litter), photo: typical(done[s]), visit: done[s].date ? done[s] : twin.visits.findLast(o => o.stage === s && o.litter != null) })) },
   };
@@ -2140,7 +2153,7 @@ function openBeach(site) {
   const bars = cmp && [[t('thisBeach'), n], cmp.near && [`${esc(cmp.near.b.name)} <small>${t('kmAway', { km: Math.round(cmp.near.km) })}</small>`, cmp.near.b.latest.litter],
     [t('refMedian'), cmp.median]].filter(Boolean);
   const barTop = bars && Math.max(...bars.map(x => x[1]), 1);
-  const body = $('#beach-body');
+  const body = $('#beach-body'), sea = seaChart(b.lat, b.lon);
   body.innerHTML = `
     <header class="sheet-head"><div><h2 id="beach-title">${esc(b.name)}</h2><p class="hint">${esc(b.area)}</p></div>
       <button type="button" class="btn icon" data-close aria-label="${t('close')}">${icon('x')}</button></header>
@@ -2162,6 +2175,7 @@ function openBeach(site) {
         <i></i><b>${show2(v.litter)}</b>
         <small class="env">${[v.temp != null && `${fmtNum(v.temp, 1)} °C`, v.ph != null && `pH ${fmtNum(v.ph, 2)}`].filter(Boolean).join(' · ')}</small>
       </li>`).join('')}</ol>` : ''}
+    ${sea ? `<h3>${t('seaHere')}</h3><div class="b-sea"></div><p class="hint">${seaText(sea.facts)}</p>` : ''}
     ${mats.length ? `<h3>${t('materialsTitle')}</h3>
       <div class="b-mats" role="img" aria-label="${mats.map(([k, x]) => `${t('mat_' + k)} ${pct(x)}`).join(', ')}">${mats.map(([k, x]) => `<i class="m-${k}" style="flex:${x.toFixed(2)}"></i>`).join('')}</div>
       <ul class="b-legend">${mats.filter(([, x]) => x / matSum >= 0.01).map(([k, x]) => `<li><i class="m-${k}"></i>${t('mat_' + k)} <b>${pct(x)}</b></li>`).join('')}</ul>` : ''}
@@ -2202,6 +2216,7 @@ function openBeach(site) {
   });
   beachDlg.showModal();
   body.scrollTop = 0;
+  if (sea) plot(body.querySelector('.b-sea'), sea.draw, sea.points);
 }
 
 // The beach as a picture to share (card.js).
@@ -2277,16 +2292,19 @@ const TRIES = [
   ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
 ];
 // What a jury may ask, with short answers from the app's own numbers and the slide that shows it: to rehearse with.
-const ASKED = { limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', cost: 'end', offline: 'end', made: null, next: 'plan' };
+const ASKED = { limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', warm: 'warm', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', cost: 'end', offline: 'end', made: null, next: 'plan' };
 async function renderAsked() {
   await refReady;
-  const { all } = MEASURED, share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;
-  const facts = { limit: { n: refBeaches.length, over }, right: { n: all.photos, right: share(all.right), litter: share(all.litter) }, trained: { of: CLASSES[0].prompts.length } };
-  $('#asked').innerHTML = Object.entries(ASKED).map(([k, slide]) => `<details><summary>${t('q_' + k)}</summary><p>${t('a_' + k, facts[k])}</p>
+  const { all } = MEASURED, { lat, lon } = seaPlace(), share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;
+  const facts = { limit: { n: refBeaches.length, over }, warm: seaChart(lat, lon)?.facts, right: { n: all.photos, right: share(all.right), litter: share(all.litter) }, trained: { of: CLASSES[0].prompts.length } };
+  $('#asked').innerHTML = Object.entries(ASKED).filter(([k]) => k !== 'warm' || facts.warm).map(([k, slide]) => `<details><summary>${t('q_' + k)}</summary><p>${t('a_' + k, facts[k])}</p>
     ${slide ? `<button type="button" class="link" data-slide="${slide}">${t('askedSlide', { name: slideName(slide) })}${icon('arrow')}</button>` : ''}</details>`).join('');
   document.querySelectorAll('#asked [data-slide]').forEach(b => { b.onclick = () => present(b.dataset.slide); });
 }
-addEventListener('beforeprint', () => document.querySelectorAll('#asked details').forEach(d => { d.open = true; })); // on paper with the answers
+addEventListener('beforeprint', () => {
+  document.querySelectorAll('#asked details').forEach(d => { d.open = true; }); // on paper with the answers
+  document.querySelectorAll('.page.active .map').forEach(m => { m.style.setProperty('--w', m.clientWidth); m.style.setProperty('--h', m.clientHeight); });
+});
 $('#check-go').onclick = async () => {
   const list = $('#check-list'), b = $('#check-go');
   if (b.ariaBusy) return; // not disabled: that would take the keyboard's focus away

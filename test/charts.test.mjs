@@ -1,7 +1,7 @@
 // node test/charts.test.mjs: the charts draw what the numbers say
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ahead, columns, dumbbell, fitting, line, strip, ticks } from '../src/charts.js';
+import { ahead, columns, dumbbell, fitting, line, strip, stripes, ticks } from '../src/charts.js';
 
 const nums = (svg, tag, attr) => [...svg.matchAll(new RegExp(`<${tag}[^>]* ${attr}="(-?[\\d.]+)"`, 'g'))].map(m => +m[1]);
 const used = new Set(); // the names of the charts' parts
@@ -49,6 +49,19 @@ fine(season);
 assert.ok(edge.length > 20 && edge.every(([x, y]) => x >= 0 && x <= 400 && y >= 0 && y <= 132));
 assert.ok(edge[0][1] - edge[edge.length / 2 - 1][1] > 60, 'it climbs with the sea');
 fine(line([{ at: 3 * day, value: 15, label: 'x', say: 'x' }], { width: 200, band: { at: warm, label: 'usual' } })); // one visit
+
+// The stripes: a year each from edge to edge, blue to red as it got warmer, and words that lie neither on each other nor on the line.
+const warmer = Array.from({ length: 46 }, (_, i) => ({ value: 18 + i / 20 + (i % 3) / 8, label: `${1980 + i}`, say: `${1980 + i}` })), sea = width => stripes(warmer, { width, then: 18.3, now: 20.2, format: v => `${v} °C`, name: 'The sea' });
+for (const width of [250, 340, 480, 640]) {
+  const s = sea(width), looks = [...s.matchAll(/class="pt s(\d+)"/g)].map(m => +m[1]), names = [...s.matchAll(/x="([\d.]+)"[^>]*>(\d{4})<\/text>/g)].map(m => [+m[1], m[2]]);
+  fine(s);
+  assert.ok(looks.length === 46 && looks[0] < 2 && looks[45] > 8 && Math.max(...looks) === 10, looks.join(' '));
+  assert.ok(Math.abs(nums(s, 'rect', 'x').at(-1) + nums(s, 'rect', 'width').at(-1) - width) < .2, 'up to the edge');
+  assert.ok(names.length > 2 && names[0][1] === '1980' && names.at(-1)[1] === '2025' && names.every(([x], i) => !i || x - names[i - 1][0] > 30), `${width}: ${names.join(' ')}`);
+  const [then, now] = [...s.matchAll(/ y="([\d.]+)"[^>]* class="value"/g)].map(m => +m[1]), line = s.match(/class="path" d="M([^"]+)"/)[1].split('L').map(p => +p.split(' ')[1]);
+  assert.ok(then < Math.min(...line.slice(0, 13)) && now > Math.max(...line.slice(-13)) && now < 76, 'the numbers are clear of the line');
+}
+assert.match(sea(480), /aria-label="The sea\. 18\.3 °C → 20\.2 °C"/);
 
 // The year ahead: the counts, the plan's line in three colours (below the limit, over it, and the clean-ups), and the line without them.
 const plan = [[0, 10], [40, 30], [40, 5], [70, 20], [100, 35]].map(([d, n]) => [d * day, n]), say = v => ({ value: v, say: `${v}` });

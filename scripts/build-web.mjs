@@ -5,6 +5,8 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { shades } from '../src/charts.js';
+import { decades, through } from '../src/sea.js';
 import { readStl, printed } from '../src/stl.js';
 import { mesh, light, glb, usdz } from './ar.mjs';
 
@@ -115,6 +117,22 @@ parts.beaches = beaches.map(b => {
   return `<li style="--c:var(--${colour(b.litter)});--v:${(b.litter / beaches[0].litter).toFixed(3)}">${photo ? `<img src="app/${esc(photo)}" width="56" height="56" loading="lazy" alt="">` : '<span class="ph"><svg class="i"><use href="#i-waves"/></svg></span>'}
           <span><b>${t([el, en])}</b><small>${t([REGION_EL[region] ?? region, region])}</small></span><span class="bar"><i></i><b data-pop>${b.litter}</b></span></li>`;
 }).join('\n          ');
+// How the sea has warmed since 1980 (src/preset/sea.json): a stripe a year, in the colours of the app's chart (stripes() in
+// src/charts.js). Here they are HTML, so that the words keep their size on a phone; only the line over them is a drawing.
+const sea = JSON.parse(fs.readFileSync('src/preset/sea.json', 'utf8')), warmest = [...css.matchAll(/\.ch \.s\d+ \{ fill: (oklch\([^)]+\))/g)].map(m => m[1]);
+const comma = x => String(x).replace('.', ','), degrees = (v, sign = '') => t([`${sign}${comma(v.toFixed(1))} °C`, `${sign}${v.toFixed(1)} °C`]); // decimals in Greek
+const warming = years => {
+  const { then, now } = decades(years), n = years.length, lo = Math.min(...years), up = v => 8 + (v - lo) / (Math.max(...years) - lo) * 84, line = `<path d="M${years.map((v, i) => `${i + .5} ${(100 - up(v)).toFixed(1)}`).join('L')}"/>`;
+  return `<div class="stripes" aria-hidden="true"><div>${shades(years).map(s => `<i style="--c:${warmest[s]}"></i>`).join('')}<svg viewBox="0 0 ${n} 100" preserveAspectRatio="none">${line}${line}</svg>
+          <b style="bottom:${up(Math.max(...years.slice(0, 13))).toFixed(1)}%">${degrees(then)}</b><b style="top:${(100 - up(Math.min(...years.slice(-13)))).toFixed(1)}%">${degrees(now)}</b></div>
+          <p>${years.map((_, i) => (i % 10 && i < n - 1 ? '' : `<span style="left:${((i + .5) / n * 100).toFixed(1)}%">${sea.since + i}</span>`)).join('')}</p></div>`;
+};
+const ours = through(sea, 37.905, 23.715), last = sea.since + ours.years.length - 1; // the coast next to the school
+parts.warming = `<figcaption><div><h3>${t(['Η θάλασσά μας ζεσταίνεται', 'Our sea is getting warmer'])}</h3>
+          <p>${t([`Κάθε λωρίδα είναι ένας χρόνος, από το ${sea.since} ως το ${last}: μπλε όταν η θάλασσα κοντά στην ακτή μας ήταν πιο κρύα από τον μέσο όρο, κόκκινη όταν ήταν πιο ζεστή. Τη δεκαετία του ${sea.since} είχε κατά μέσο όρο ${comma(ours.then.toFixed(1))} °C, τα τελευταία δέκα χρόνια ${comma(ours.now.toFixed(1))} °C. Στην εφαρμογή θα το δείτε για κάθε παραλία.`,
+    `Every stripe is a year, from ${sea.since} to ${last}: blue when the sea near our coast was colder than the average, red when it was warmer. In the ${sea.since}s it was ${ours.then.toFixed(1)} °C on average, in the last ten years ${ours.now.toFixed(1)} °C. In the app you can see this for every beach.`])}</p></div>
+          <p><b>${degrees(ours.more, '+')}</b>${t([`από τη δεκαετία του ${sea.since}`, `since the ${sea.since}s`])}</p></figcaption>
+        ${warming(ours.years)}`;
 // Data story (data.html): what the reference surveys say about Greek beaches. Every number is computed here.
 // Item and material names come from the app's own strings.
 const names = Object.fromEntries([...fs.readFileSync('src/i18n.js', 'utf8').matchAll(/\b((?:it|mat)_\w+): \['([^']*)', '([^']*)'\]/g)].map(m => [m[1], [m[2], m[3]]]));
@@ -134,7 +152,8 @@ const ranked = [...latest].sort((a, b) => b.litter - a.litter);
 const yearsOf = Map.groupBy(presets, r => r.visited_at.slice(0, 4));
 const yearRows = [...yearsOf.entries()].sort().map(([y, rs]) => [y, median(rs.map(r => r.litter)), rs.length]);
 const temps = presets.map(r => r.temp).filter(x => x != null), phs = presets.map(r => r.ph).filter(x => x != null);
-const comma = x => String(x).replace('.', ','); // decimals in Greek
+const seas = latest.map(r => through(sea, r.lat, r.lon)), together = sea.years.map((_, i) => seas.reduce((sum, s) => sum + s.years[i], 0) / seas.length), mores = seas.map(s => s.more), decade = decades(together);
+const hottest = [...new Set(seas.map(s => sea.since + s.years.indexOf(Math.max(...s.years))))]; // the warmest year of each beach: at all of them the same one
 const name = r => r.name ?? [r.site, r.site], area = r => r.area ?? ['', ''];
 const bars = (rows, max, cls = '', unit = '') => `<ul class="bars ${cls}">${rows.map(([label, x, note = '', c]) => `
       <li style="--v:${(x / max).toFixed(3)}${c ? `;--c:var(--${c})` : ''}"><span>${label}</span><i></i><b>${x.toLocaleString('en-US').replace(/,/g, '\u202f')}${unit}</b>${note ? `<small>${note}</small>` : ''}</li>`).join('')}</ul>`;
@@ -186,8 +205,14 @@ parts.story = `
         'The typical (median) record of each year. Different beaches were counted each year, so this is not a trend: it does show that the problem has not gone away.'])}</p>
       <div class="plot">${bars(yearRows.map(([y, m, n]) => [y, m, t([`${n} καταγραφές`, `${n} records`])]), Math.max(...yearRows.map(r => r[1])), 'years')}</div>
     </section>
+    <section>
+      <h2>${t(['Η θάλασσα ζεσταίνεται', 'The sea is getting warmer'])}</h2>
+      <p>${t([`Κάθε λωρίδα είναι ένας χρόνος, από το ${sea.since} ως το ${last}: η μέση θερμοκρασία της θάλασσας στις ${sites.size} παραλίες. Τη δεκαετία του ${sea.since} είχε ${comma(decade.then.toFixed(1))} °C, τα τελευταία δέκα χρόνια ${comma(decade.now.toFixed(1))} °C. Έχει ζεσταθεί σε κάθε παραλία, από ${comma(Math.min(...mores).toFixed(1))} έως ${comma(Math.max(...mores).toFixed(1))} °C${hottest.length === 1 ? `, και σε όλες ο πιο ζεστός χρόνος ήταν το ${hottest[0]}` : ''}.`,
+        `Every stripe is a year, from ${sea.since} to ${last}: the average temperature of the sea at the ${sites.size} beaches. In the ${sea.since}s it was ${decade.then.toFixed(1)} °C, in the last ten years ${decade.now.toFixed(1)} °C. It has warmed at every beach, by ${Math.min(...mores).toFixed(1)} to ${Math.max(...mores).toFixed(1)} °C${hottest.length === 1 ? `, and at all of them ${hottest[0]} was the warmest year` : ''}.`])}</p>
+      <div class="plot">${warming(together)}</div>
+    </section>
     <section class="words">
-      <h2>${t(['Η θάλασσα', 'The sea'])}</h2>
+      <h2>${t(['Θερμοκρασία και pH', 'Temperature and pH'])}</h2>
       <p>${t([`Τις μέρες των καταγραφών η θάλασσα είχε από ${comma(Math.min(...temps).toFixed(1))} έως ${comma(Math.max(...temps).toFixed(1))} °C και pH γύρω στο ${comma(median(phs.map(x => x * 100)) / 100)}. Η θάλασσα απορροφά διοξείδιο του άνθρακα από τον αέρα και το pH της πέφτει σιγά σιγά: η οξίνιση των ωκεανών.`,
         `On the days of the records the sea was ${Math.min(...temps).toFixed(1)} to ${Math.max(...temps).toFixed(1)} °C, with a pH of about ${median(phs.map(x => x * 100)) / 100}. The sea absorbs carbon dioxide from the air and its pH slowly falls: ocean acidification.`])}</p>
     </section>
@@ -201,6 +226,7 @@ parts.story = `
       <ul>
         <li>${t(['Απορρίμματα', 'Litter'])}: <a class="link" href="https://emodnet.ec.europa.eu/geonetwork/srv/api/records/7789d2d1-5076-47ab-bf23-c37661a37468">EMODnet Chemistry, Beach litter Mediterranean 2024</a> ${t(['(παρακολούθηση της ΕΕ και εθελοντικοί καθαρισμοί) και', '(EU monitoring and volunteer clean-ups) and'])} <a class="link" href="https://mio-ecsde.org/wp-content/uploads/2019/03/ML-on-Med-beaches_Report_final-2.pdf">MIO-ECSDE & HELMEPA (2019)</a>.</li>
         <li>${t(['Θερμοκρασία θάλασσας: NOAA OISST v2.1, από δορυφόρους, την ημέρα της καταγραφής.', 'Sea temperature: NOAA OISST v2.1, from satellites, on the day of the record.'])}</li>
+        <li>${t([`Η θάλασσα από το ${sea.since}: Copernicus`, `The sea since ${sea.since}: Copernicus`])} <a class="link" href="https://doi.org/10.24381/cds.adbb2d47">ERA5</a>, ${t(['στο πιο κοντινό σημείο της θάλασσας, κατά μέσο όρο κάθε χρόνου. Οι λωρίδες είναι ιδέα του', 'at the nearest spot of the sea, as an average of each year. The stripes are an idea of the'])} <a class="link" href="https://www.reading.ac.uk/en/planet/climate-resources/climate-stripes">University of Reading</a>.</li>
         <li>${t(['pH: Copernicus Marine, μηνιαία εκτίμηση για την περιοχή.', 'pH: Copernicus Marine, monthly estimate for the area.'])}</li>
         <li>${t(['Όπου μετρήθηκαν πολλά κομμάτια των 100 m την ίδια μέρα, κρατάμε τον μέσο όρο τους.', 'Where several 100 m sections were counted on the same day, we keep their average.'])}</li>
         <li>${t(['Όριο της ΕΕ για καθαρή παραλία, 20 αντικείμενα ανά 100 m', 'EU limit for a clean beach, 20 items per 100 m'])}: <a class="link" href="https://publications.jrc.ec.europa.eu/repository/handle/JRC121707">JRC (2020), A European threshold value and assessment method for macro litter on coastlines</a>.</li>

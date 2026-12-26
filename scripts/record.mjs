@@ -125,6 +125,7 @@ const T = { // what the captions say: [Greek, English]
   table: [['Στο τραπέζι σας', 'σκανάρετε, και το κινητό το βάζει μπροστά σας'], ['On your table', 'scan it, and your phone puts it in front of you']],
   game: [['Save Symphonia Bay', 'παιχνίδι στρατηγικής για την τάξη'], ['Save Symphonia Bay', 'a strategy game for the classroom']],
   map: [['Κοινότητα', '65 ελληνικές παραλίες, οι 63 πάνω από το όριο'], ['Community', '65 Greek beaches, 63 of them over the limit']],
+  poster: [['Αφίσα', 'ένα φύλλο για το σταντ σας, από τα δικά σας αποτελέσματα'], ['Poster', 'one sheet for your stand, from your own results']],
   present: [['Παρουσίαση', 'το έργο σας σε διαφάνειες, για την τάξη ή μια επιτροπή'], ['Presentation', 'your project as slides, for your class or a jury']],
 };
 
@@ -403,13 +404,31 @@ async function film(chrome, lang) {
       await click('#beach [data-close]', 500);
       await wait(250);
     },
+    async poster() { // the sheet that goes to the printer, shown on the screen
+      caption('poster');
+      await app(`app.print = () => { app.printed = true; }`);
+      await tab('data');
+      await wait(700);
+      await click('#poster-go', 700);
+      await until('the poster', `app.printed`);
+      js('stage.hide()');
+      await blink(async () => {
+        await app(`$('#slides').insertAdjacentHTML('beforeend', '<style>#slides { display: block; position: fixed; z-index: 99; inset: 0 180px; overflow: auto; scrollbar-width: none; container-type: inline-size; box-shadow: 0 0 0 200px oklch(0.9 0.02 255); }</style>')`);
+        await sleep(600);
+      });
+      await wait(2000);
+      await scroll('#slides', 9999, 1500);
+      await wait(2300);
+      js('stage.show()');
+      await blink(() => app(`$('#slides').replaceChildren()`));
+    },
     async present() {
       caption('present');
       await tab('dashboard');
       await click('#present-open', 600);
       js('stage.hide()');
       await wait(1500);
-      for (const [n, ms] of [[1, 2400], [4, 3300], [4, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, the result
+      for (const [n, ms] of [[1, 2400], [4, 3300], [2, 3500], [3, 2300]]) { await slides(n); await wait(ms); } // the problem, how good the AI is, how the sea has warmed, the result
     },
     async end() {
       caption();

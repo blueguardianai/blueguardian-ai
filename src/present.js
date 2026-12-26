@@ -3,6 +3,7 @@
 // the list of all of them, for the questions afterwards. For a stand at an exhibition it runs by itself, and as a PDF it can be
 // handed in.
 import { t, lang } from './i18n.js';
+import { plot } from './charts.js';
 import { waysHtml } from './ideas.js';
 import { PROTOTYPES } from './ideas-data.js';
 import { kitTile, showKit, stopKit, kitAsks, kitMoves, SENSED } from './kit.js';
@@ -20,7 +21,7 @@ let auto = false, next, round = 0, held = 0; // does it run by itself, when does
 
 // What the slides are called, in the list of all of them and next to the questions of a jury (app.js): a key of i18n.js, or a
 // name that is the same in both languages.
-const NAMES = { title: 'BlueGuardian AI', problem: 'prProblem', idea: 'prIdea', see: 'BlueVision AI', live: 'liveOpen', good: 'prGood', kit: 'Smart Monitoring Kit', space: 'prSpace', twin: 'tabTwin',
+const NAMES = { title: 'BlueGuardian AI', problem: 'prProblem', idea: 'prIdea', see: 'BlueVision AI', live: 'liveOpen', good: 'prGood', kit: 'Smart Monitoring Kit', warm: 'prWarm', space: 'prSpace', twin: 'tabTwin',
   result: 'prResult', plan: 'planTitle', ways: 'prWays', lab: '3D Innovation Lab', end: 'prNow' };
 export const slideName = id => t(NAMES[id]);
 const head = (kicker, title) => `<p class="ps-kicker">${kicker}</p><h2>${title}</h2>`;
@@ -51,7 +52,7 @@ export function tested({ all, table }, { CLASSES, cname }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, kit, space, twin, plan, ways, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, warm, space, twin, plan, ways, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   first = Math.max(0, PROTOTYPES.findIndex(p => p.id === ways?.from.ways[0].models[0]));
@@ -80,6 +81,11 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
         <div><div class="kit-now">${SENSED.filter(k => kit.read[k] != null).map(k => kitTile(k, kit.read[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
       enter: el => { showKit(el); el.querySelector('[data-way]')?.setAttribute('data-main', ''); return stopKit; } }, // Enter connects
+    warm && { id: 'warm', stay: 15, html: `<section class="ps ps-warm"><div class="ps-head"><div>${head(`Copernicus · ${app.esc(warm.name)}${warm.demo ? ` · ${t('example')}` : ''}`, t('prWarm'))}<p class="ps-lead">${t('prWarmText')}</p></div>
+        <p class="ps-more"><b>+${warm.facts.more}</b><span>${t('seaSince', warm.facts)}</span></p></div><div class="ps-years">${warm.draw(640, 180, 8)}</div>
+        <p class="ps-source">${t('prWarmNote')}</p></section>`,
+      // The stripes fill what the words leave. On paper they are only pulled a little into that shape.
+      enter: el => { const box = el.querySelector('.ps-years'); plot(box, w => warm.draw(Math.min(640, w), Math.min(640, w) * box.clientHeight / w, 8), warm.points); }, print: el => el.querySelector('.ps-years svg').setAttribute('preserveAspectRatio', 'none') },
     space && { id: 'space', stay: 16, html: `<section class="ps ps-space"><div>${head('Copernicus', t('prSpace'))}<p class="ps-lead">${t('prSpaceText')}</p>${space.name === 'alimos' ? `<p>${t('spaceAirport')}</p>` : ''}<p>${t('prSpaceWhy')}</p>
         <p class="ps-source">${t('spaceSource', { years: yearsOf(space).join(', ') })}</p></div><div class="ps-sat"></div></section>`,
       soon: () => shows(space), enter: el => { sweep(fromSpace(el, space, twin)); }, print: el => fromSpace(el, space, twin) },

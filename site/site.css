@@ -81,8 +81,9 @@ img { max-width: 100%; height: auto; display: block; }
 }
 @keyframes nav-edge { to { border-bottom-color: var(--line); } }
 @supports not (animation-timeline: scroll()) { .nav { border-bottom-color: var(--line); } }
-.brand { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; min-width: 0; overflow: hidden; }
-@media (max-width: 380px) { .nav { gap: 6px; } .brand { gap: 6px; font-size: 15px; } .nav [data-tip-el]::after { display: none; } }
+.brand { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 16px; letter-spacing: -.01em; min-width: 0; overflow: hidden; }
+.brand b { height: 1.3em; line-height: 1.3; overflow: hidden; } /* with very wide letters "AI" goes away as a whole */
+@media (max-width: 380px) { .nav { gap: 6px; } .brand { gap: 6px; font-size: 15px; letter-spacing: -.02em; } .nav [data-tip-el]::after { display: none; } }
 @media (max-width: 345px) { #lang .i { display: none; } .brand { gap: 5px; font-size: 13px; } }
 .brand img { width: 34px; height: 34px; }
 .nav nav { display: flex; gap: 0; margin-right: 8px; }
@@ -381,6 +382,31 @@ h3 { color: var(--navy); }
 .space-line .i { --iw: 2.6; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 44px; height: 44px; padding: 10px; border-radius: 50%; color: oklch(0.3 0.15 266); background: #fff; box-shadow: 0 1px 8px oklch(0 0 0 / .45); }
 .space-photos:has(input:focus-visible) .space-line .i { outline: 3px solid var(--accent); outline-offset: 2px; }
 .space-photos input { position: absolute; bottom: 0; left: 0; width: 100%; opacity: 0; pointer-events: none; }
+/* How the sea has warmed: a stripe for every year since 1980, a line over them, and the averages of the first and of the last ten. */
+.stripes > div { position: relative; display: flex; height: clamp(150px, 19vw, 220px); overflow: hidden; border-radius: 18px; color: #fff; }
+.stripes i { flex: 1; background: var(--c); }
+.stripes svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.stripes path { vector-effect: non-scaling-stroke; }
+.stripes path:first-child { stroke: oklch(0.2 0.03 255 / .5); stroke-width: 5.5; }
+.stripes b { position: absolute; left: 14px; margin-bottom: 4px; font: 800 20px/1.2 var(--round); color: #fff; text-shadow: 0 0 3px oklch(0.2 0.03 255 / .9), 0 0 3px oklch(0.2 0.03 255 / .9), 0 1px 8px oklch(0.2 0.03 255 / .6); }
+.stripes b:last-child { left: auto; right: 14px; margin: 4px 0 0; }
+.stripes p { position: relative; height: 1.5em; max-width: none; margin: 6px 0 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.stripes p span { position: absolute; translate: -50%; }
+.stripes p span:first-child { left: 0 !important; translate: 0; }
+.stripes p span:last-child { left: auto !important; right: 0; translate: 0; }
+@media (max-width: 620px) { /* the numbers stay clear of the line, and the year 2020 would lie on 2025 */
+  .stripes b { left: 10px; font-size: 16px; }
+  .stripes b:last-child { right: 10px; }
+  .stripes p { font-size: 13px; }
+  .stripes p span:nth-last-child(2) { display: none; }
+}
+@media (max-width: 400px) { .stripes p span:nth-child(2n):not(:last-child) { display: none; } }
+.warming { margin: 44px 0 0; padding: 22px; border-radius: 26px; background: var(--surface); border: 2px solid color-mix(in oklch, var(--blue) 24%, transparent); box-shadow: var(--elev); }
+.warming figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 48px; margin-bottom: 18px; }
+.warming h3 { margin: 0 0 8px; font-size: clamp(21px, 2.4vw, 27px); }
+.warming figcaption > div { flex: 1 1 420px; max-width: 74ch; }
+.warming figcaption > p { flex: none; font-weight: 650; }
+.warming figcaption > p b { display: block; font: 800 clamp(44px, 6vw, 68px)/1.05 var(--round); letter-spacing: -.03em; color: var(--red); }
 .equation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px 32px; padding: 16px 28px; border-radius: 40px 70px 50px 80px;
   background: linear-gradient(100deg in oklch, oklch(0.93 0.11 95), oklch(0.87 0.15 85)); }
 .equation b { font-family: var(--round); font-size: clamp(22px, 3.2vw, 36px); line-height: 1.15; color: oklch(0.3 0.15 266); }
@@ -791,7 +817,8 @@ html[lang="en"] [data-tip-el]::after { content: attr(data-tip-en); }
   .prose { max-width: none; padding: 0; }
   .prose section { padding-block: 0; }
   .prose h2 { margin-top: 22px; }
-  .story { zoom: .92; } /* three sheets, and no chart is cut in two */
+  .story { zoom: .86; } /* three sheets, and no chart is cut in two */
+  .stripes > div { height: 130px; }
   .story section { break-inside: avoid; }
   .story section > * + * { margin-top: 10px; }
   .story .bars { margin-top: 8px; gap: 5px; }

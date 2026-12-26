@@ -497,6 +497,10 @@ await check('/', 1440, [
     await wait(500);
     return Math.abs(pressed - .25) < .01 && Math.abs(x() - .8) < .01 || 'the line is at ' + pressed + ', then at ' + x();
   })()`, 0],
+  ['the sea since 1980 is not there', `(() => {
+    const box = document.querySelector('.warming .stripes > div'), all = [...box.querySelectorAll('i')].map(i => i.getBoundingClientRect().width), out = [...document.querySelectorAll('.warming :is(b, p span)')].filter(e => { const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); return r.width && (r.left < b.left - 1 || r.right > b.right + 1); });
+    return all.length > 40 && Math.min(...all) > 5 && !out.length || all.length + ' stripes; outside: ' + out.map(e => e.textContent).join(', ');
+  })()`, 0],
   ['the circles of the share button lie on each other', `(async () => {
     const plus = document.querySelector('#share-toggle');
     plus.click();
@@ -513,7 +517,7 @@ const charts = (box, n) => `(() => {
   if (all.length !== ${n}) return all.length + ' charts, not ${n}';
   for (const svg of all) {
     const name = svg.getAttribute('class').split('-')[1], frame = svg.getBoundingClientRect(), texts = [...svg.querySelectorAll('text')].map(t => [t.textContent, t.getBoundingClientRect()]);
-    if (!svg.querySelector('.mark, .gap')) wrong.push(name + ': empty');
+    if (!svg.querySelector('.mark, .gap, .pt')) wrong.push(name + ': empty');
     texts.forEach(([s, a], i) => {
       if (a.left < frame.left - 1 || a.right > frame.right + 1) wrong.push(name + ': "' + s + '" runs out');
       for (const [z, b] of texts.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 4 && b.top < a.bottom - 4) wrong.push(name + ': "' + s + '" on "' + z + '"');
@@ -597,7 +601,7 @@ const app = [
       if (slide.matches('.ps-twin') && !slide.querySelector('.twin-view canvas')) wrong.push(i + ': no digital twin');
       if (i < n) document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     }
-    for (const what of ['ps-space', 'ps-plan', 'ps-ways']) if (!seen.some(c => c.includes(what))) wrong.push('no ' + what);
+    for (const what of ['ps-warm', 'ps-space', 'ps-plan', 'ps-ways']) if (!seen.some(c => c.includes(what))) wrong.push('no ' + what);
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
   // The number of the slide opens the list of all of them: its rows lead there, the keys move in it, and Esc closes only the list.
@@ -679,7 +683,7 @@ const app = [
   ['what a jury may ask is not all there, or not open on paper', `(() => {
     dispatchEvent(new Event('beforeprint'));
     const all = [...document.querySelectorAll('#asked details')], says = d => d.querySelector('p').textContent, fine = d => d.open && says(d).length > 60 && !/[{}]|NaN|undefined/.test(d.textContent);
-    return all.length === 15 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
+    return all.length === 16 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
   })()`, 0],
   [null, async ({ send, expect }) => {
     await send('Emulation.setEmulatedMedia', { media: 'print' });
@@ -755,7 +759,8 @@ const app = [
   ['no QR code brings the 3D model to a phone', "document.querySelectorAll('#model .on-table svg path').length === 1", 0],
   [null, "document.querySelector('#model [data-close]').click()", 500],
   // The charts on the dashboard and next to the result, and the printed report made of them.
-  ['a chart on the dashboard is wrong', charts('#charts', 4), 0],
+  ['a chart on the dashboard is wrong', charts('#charts', 5), 0],
+  ['the dashboard does not show how the sea has warmed', "document.querySelectorAll('#chart-sea rect').length > 40 && /\\+1,\\d °C/.test(document.querySelector('#chart-sea figcaption').textContent)", 0],
   ['the temperature chart does not say what is usual there', "!!document.querySelector('#chart-temp .band') && !document.querySelector('#chart-temp small').hidden", 0],
   [null, "document.querySelector('.tab[data-tab=compare]').click()", 800],
   ['a chart of the comparison is wrong', charts('#cmp', 1), 0],
@@ -855,7 +860,7 @@ const app = [
     if (!/^20 good good .*7/.test(says())) wrong.push('enough: ' + says());
     await wait(4);
     const clean = sand();
-    if (!/^106 bad bad /.test(move(26))) wrong.push('never: ' + says());
+    if (!/^10[4-7] bad bad /.test(move(26))) wrong.push('never: ' + says()); // it depends on the hour, and on summer time between two counts
     if ($('.plan-chart').querySelectorAll('.none').length || !$('.plan-chart .over')) wrong.push('the chart does not follow');
     await wait(4);
     const full = sand(), other = clean.reduce((n, v, i) => n + (Math.abs(v - full[i]) > 60), 0);
@@ -936,7 +941,7 @@ const app = [
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
   ['the community list is empty', "document.querySelectorAll('#com-list .beach-card').length > 0", 0],
   [null, "document.querySelector('#com-list .beach-card').click()", 800],
-  ['the beach sheet did not open', "document.querySelector('#beach').open && !!document.querySelector('#beach-body .b-hero')", 0],
+  ['the beach sheet did not open', "document.querySelector('#beach').open && !!document.querySelector('#beach-body .b-hero') && document.querySelectorAll('#beach-body .b-sea rect').length > 40", 0],
   [null, "document.querySelector('#beach [data-card]').click()", 0],
   ['the picture of a beach did not come', until("document.querySelector('#card[open] img')?.naturalHeight === 1350"), 0],
   [null, "document.querySelector('#card').close(); document.querySelector('#beach').close()", 300],
