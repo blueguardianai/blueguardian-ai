@@ -68,6 +68,8 @@ async function check(page, width, steps) {
 const sticksOut = `(() => {
   const main = document.querySelector('.page.active') ?? document.body, right = Math.min(innerWidth, (document.querySelector('main') ?? main).getBoundingClientRect().right), wrong = [];
   if (document.documentElement.scrollWidth > innerWidth) wrong.push('the page scrolls sideways');
+  const lost = [...document.querySelectorAll('.side button')].filter(b => b.checkVisibility() && (b.getBoundingClientRect().top < -1 || b.getBoundingClientRect().bottom > innerHeight + 1));
+  if (lost.length) wrong.push('cut off the menu: ' + lost.map(b => b.id || b.dataset.tab).join(' '));
   if (document.querySelector('.page.active')) for (const e of main.querySelectorAll('*')) {
     const box = e.getBoundingClientRect();
     if (!box.width || e.closest('.map, svg, details:not([open])') || getComputedStyle(e).position === 'fixed') continue;
@@ -75,6 +77,10 @@ const sticksOut = `(() => {
     while (p !== main && (p.matches('.card') || !/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX))) p = p.parentElement;
     if ((p === main && box.right > right + 1) || (e.matches('button, h1, h2, h3, th, td') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'))
       wrong.push(e.tagName.toLowerCase() + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
+  }
+  for (const map of main.querySelectorAll('.map')) { // its buttons and its legend stand clear of each other
+    const parts = [...map.querySelectorAll('.leaflet-control-zoom, .map-tools, .map-switch, .map-legend, .leaflet-control-attribution')].filter(e => e.checkVisibility()).map(e => [e.className.split(' ')[0], e.getBoundingClientRect()]);
+    parts.forEach(([a, x], i) => parts.slice(i + 1).forEach(([b, y]) => { if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) wrong.push('on the map: ' + a + ' over ' + b); }));
   }
   // The website: words that leave the card they stand on, which is the nearest box with a border or a colour.
   const texts = document.querySelector('.page.active') ? null : document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
@@ -99,9 +105,20 @@ const inTheWay = `(() => {
     return box.width > 12 && box.height > 12 && at && e.contains(at);
   }).map(e => e.tagName.toLowerCase() + '#' + e.id + '.' + e.className).slice(0, 3).join(', ');
 })()`;
-async function screen(send, width, height = 800) { // a phone's screen is touched: buttons are bigger there
+// What a screen reader is given: every button, field and picture has a name, in the language of the page.
+async function nameless(send, lang) {
+  const wrong = [];
+  for (const { ignored, role, name, backendDOMNodeId } of (await send('Accessibility.getFullAXTree')).result.nodes) {
+    const said = name?.value.trim() ?? '';
+    if (ignored || !/^(button|link|textbox|combobox\w*|slider|spinbutton|checkbox|radio|image|dialog|region|heading|DisclosureTriangle)$/i.test(role?.value) || (said && !(lang === 'el' && /^(zoom|close|play)\b/i.test(said)))) continue;
+    const { nodeName, attributes = [] } = (await send('DOM.describeNode', { backendNodeId: backendDOMNodeId })).result?.node ?? {};
+    wrong.push(`${role.value} "${said}" <${nodeName} ${attributes.slice(0, 6).join(' ').slice(0, 80)}>`);
+  }
+  return wrong.slice(0, 3).join(', ');
+}
+async function screen(send, width, height = 800) { // a phone's screen is touched, held sideways too: buttons are bigger there
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-  await send('Emulation.setTouchEmulationEnabled', { enabled: width < 600 });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: Math.min(width, height) < 450 });
   await sleep(100);
 }
 async function checkWidths() {
@@ -116,11 +133,14 @@ async function checkWidths() {
     if (page === '/app/') await js("document.head.append(Object.assign(document.createElement('style'), { textContent: ':is(.photo .x, .why-btn, .clear, .link)::after { display: none }' }))");
     for (const tab of page === '/app/' ? await js("[...document.querySelectorAll('.tab[data-tab]')].map(b => b.dataset.tab)") : ['']) {
       if (tab) await js(`document.querySelector('.tab[data-tab=${tab}]').click(); new Promise(r => setTimeout(r, 500)).then(() => document.querySelectorAll('.page.active details').forEach(d => d.open = true))`);
-      for (const width of [320, 360, 414, 600, 768, 820, 900, 1024, 1180, 1366, 1600, 1920]) {
-        await screen(send, width);
+      const dumb = await nameless(send, lang);
+      if (dumb) failures.push(`${page}${tab} (${lang}): a screen reader has no name for something (${dumb})`);
+      // The last three are low: a phone held sideways, a laptop with everything enlarged, an old projector.
+      for (const [width, height = 800] of [[320], [360], [414], [600], [768], [820], [900], [1024], [1180], [1366], [1600], [1920], [844, 390], [1093, 500], [800, 600]]) {
+        await screen(send, width, height);
         const wrong = await js(sticksOut), over = await js(inTheWay);
-        if (wrong) failures.push(`${page}${tab} (${lang}) @${width}px: something does not fit (${wrong})`);
-        if (over) failures.push(`${page}${tab} (${lang}) @${width}px: something invisible is in the way (${over})`);
+        if (wrong) failures.push(`${page}${tab} (${lang}) @${width}x${height}: something does not fit (${wrong})`);
+        if (over) failures.push(`${page}${tab} (${lang}) @${width}x${height}: something invisible is in the way (${over})`);
       }
     }
     if (page === '/app/') await checkWindows({ send, js }, lang);
@@ -140,7 +160,8 @@ const windowSticksOut = id => `(() => {
     const words = e.matches('button, .btn, h2, h3, li > b') && s.display !== 'inline';
     let up = e.parentElement;
     while (up !== dlg && !/auto|scroll/.test(getComputedStyle(up).overflowY)) up = up.parentElement;
-    if (up === dlg && e.matches('button, a, input, p, li, h2, h3, small') && (box.top < frame.top - 1 || box.bottom > frame.bottom + 1)) wrong.push('out of reach: "' + (e.textContent.trim() || e.id).slice(0, 30) + '"');
+    const beyond = up === dlg ? box.top < frame.top - 1 || box.bottom > frame.bottom + 1 : !up.scrollTop && box.top < up.getBoundingClientRect().top - 1; // above the top of a box that scrolls
+    if (beyond && e.matches('button, a, input, p, li, h2, h3, small')) wrong.push('out of reach: "' + (e.textContent.trim() || e.id).slice(0, 30) + '"');
     if (box.right > Math.min(frame.right, fold.right) + 1 || box.left < Math.max(frame.left, fold.left) - 1 || (e.scrollWidth > e.clientWidth + 1 && (words || /auto|scroll/.test(s.overflowX))))
       wrong.push(e.tagName.toLowerCase() + '#' + e.id + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
   }
@@ -149,13 +170,15 @@ const windowSticksOut = id => `(() => {
 async function checkWindows({ send, js }, lang) {
   const tab = name => `document.querySelector('.tab[data-tab=${name}]').click(); await pause(500);`, hit = what => `document.querySelector('${what}').click(); await pause(500);`;
   const visit = `${tab('observations')} ${hit('#obs-list .obs:has(.example)')} document.querySelectorAll('#obs-dialog details').forEach(d => d.open = true);`;
-  const windows = [['obs-dialog', visit], ['ask', visit + hit('#obs-delete')], ['kit', visit + hit('#obs-kit')], ['live', visit + hit('#obs-live')], ['why', visit + hit('#obs-photos .why-btn')],
+  const windows = [['obs-dialog', visit], ['ask', visit + hit('#obs-delete')], ['kit', visit + hit('#obs-kit')], ['live', visit + hit('#obs-live') + "for (let i = 0; i < 150 && document.querySelector('#live').matches('.waiting'); i++) await pause(200);"], ['why', visit + hit('#obs-photos .why-btn')],
     ['share-dialog', `if (!document.querySelector('[data-share]')) { ${hit('#new-obs')} document.querySelector('#obs-form').elements.site.value = 'Check Zero'; ${hit('#obs-form [type=submit]')} } ${tab('observations')} ${hit('[data-share]')}`],
     ['beach', tab('community') + hit('.beach-card')], ['card', hit('.beach-card') + hit('#beach [data-card]')], ['model', tab('ideas') + hit('[data-model]')], ['card', `${tab('compare')} const beach = document.querySelector('#cmp-site'); beach.value = 'Symphonia Bay'; beach.dispatchEvent(new Event('change', { bubbles: true })); await pause(300); ${hit('#cmp-card')}`], ['tour', hit('#guide-open')]];
   for (const [id, open] of windows) {
     await screen(send, 390);
     await js(`(async () => { const pause = ms => new Promise(r => setTimeout(r, ms)); ${open} })()`);
     await js(until(`document.querySelector('#${id}').open`)); // a picture takes a moment
+    const dumb = await nameless(send, lang);
+    if (dumb) failures.push(`/app/ window ${id} (${lang}): a screen reader has no name for something (${dumb})`);
     for (const [width, height] of [[320, 480], [390, 800], [600, 800], [844, 390], [1180, 800]]) {
       await screen(send, width, height);
       const wrong = await js(windowSticksOut(id));
@@ -871,6 +894,20 @@ const app = [
     for (const what of ['ps-warm', 'ps-space', 'ps-plan', 'ps-ways']) if (!seen.some(c => c.includes(what))) wrong.push('no ' + what);
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
+  // In a window that is wider than a slide (without the full screen, or a phone held sideways) it stands in the middle, whole.
+  ...[[1280, 593], [932, 430], [1440, 900]].map(([width, height]) => [null, async ({ send, expect }) => {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    if (height < 600) await expect(`a slide does not fit in a low window (${width}x${height})`, `(async () => {
+      const go = key => document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })), wrong = [];
+      go('Home');
+      for (let was = '', now; (now = document.querySelector('#present-at').textContent) !== was; was = now, go('ArrowRight')) {
+        const slide = document.querySelector('#present .ps');
+        slide.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
+        if (slide.scrollHeight > slide.clientHeight + 1 || slide.scrollWidth > slide.clientWidth + 1) wrong.push(now);
+      }
+      return wrong.join(', ') || true;
+    })()`, 0);
+  }, 0]),
   // The number of the slide opens the list of all of them: its rows lead there, the keys move in it, and Esc closes only the list.
   ['the list of all slides does not lead to them', `(async () => {
     const $ = s => document.querySelector(s), wrong = [], n = +$('#present-at').textContent.split(' / ')[1];
@@ -883,6 +920,7 @@ const app = [
     if (document.activeElement !== rows[0]) wrong.push('the keys do not move in it');
     rows[5].click();
     if (!$('#present-list').hidden || !$('#present-at').textContent.startsWith('6 ')) wrong.push('it does not lead to slide 6');
+    if (!document.activeElement.matches('#present .ps[aria-label]')) wrong.push('a screen reader is not told which slide has come');
     $('#present-at').click();
     key('Escape');
     if (!$('#present-list').hidden || !$('#present').open) wrong.push('Esc does more than close it');
@@ -1249,19 +1287,28 @@ const app = [
   // The game and the quiz: a reload in the middle, then on to the end.
   [null, "document.querySelector('.tab[data-tab=ideas]').click(), document.querySelector('[data-sub=game]').click(), document.querySelector('.game-start').click()", 300],
   ['the marker of a switch does not come to its button', until("parseFloat(getComputedStyle(document.querySelector('#ideas-seg'), '::before').translate) === document.querySelector('[data-sub=game].active').offsetLeft"), 0],
-  ['the next round of the game is not in view', `(() => {
+  ['the next round of the game is not in view, or the keyboard does not go on there', `(() => {
     document.querySelector('.choice:enabled').click();
     document.querySelector('#game-next').click();
     sessionStorage.check = document.querySelector('#game-view').innerText;
     const { top, bottom } = document.querySelector('.round').getBoundingClientRect();
-    return top >= 0 && bottom <= innerHeight;
+    return top >= 0 && bottom <= innerHeight && document.activeElement.matches('#game-view h2');
   })()`, 0],
   [null, 'window.before = true, location.reload()', 2500],
   ['a reload ends the running game', "!window.before && document.querySelector('#game-view').innerText === sessionStorage.check", 0],
   ['the game does not come to its end', "(() => { for (let i = 0; i < 40 && !document.querySelector('.end'); i++) document.querySelector('#game-next, .choice:enabled').click(); return !!document.querySelector('.end #game-again'); })()", 300],
   ['a chart of the game is wrong', charts('#game-view', 4), 0],
   [null, "document.querySelector('[data-sub=quiz]').click()", 300],
-  ['the quiz does not come to its end, or not with what was missed', "(async () => { for (let i = 0; i < 40 && !document.querySelector('.quiz-end'); i++) { document.querySelector('#quiz-start, #quiz-again, #quiz-next, .quiz-opt:enabled').click(); await new Promise(r => setTimeout(r, 40)); } return +document.querySelector('.quiz-score b').textContent + document.querySelectorAll('.quiz-missed li').length === 10; })()", 0],
+  ['the quiz does not come to its end, or not with what was missed, or it does not say in words what was right', `(async () => {
+    const $ = s => document.querySelector(s);
+    let silent = 0;
+    for (let i = 0; i < 40 && !$('.quiz-end'); i++) {
+      $('#quiz-start, #quiz-again, #quiz-next, .quiz-opt:enabled').click();
+      await new Promise(r => setTimeout(r, 40));
+      if ($('.quiz-why.wrong') && !$('.quiz-why').textContent.includes($('.quiz-opt.right').textContent.trim())) silent++;
+    }
+    return +$('.quiz-score b').textContent + document.querySelectorAll('.quiz-missed li').length === 10 && !silent;
+  })()`, 0],
   // The other language, and back: the same page each time.
   ...[1, 2].flatMap(() => [
     [null, "document.querySelector('.tab[data-tab=compare]').click()", 500],

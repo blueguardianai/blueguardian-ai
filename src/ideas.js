@@ -71,8 +71,8 @@ export function renderLab() {
     <div class="protos">${PROTOTYPES.map(p => {
       const s = lab[p.id] ?? { done: 0, version: 1 };
       return `<article class="card proto" style="--c:var(--c-${p.c})">
-        <header>${both(p.name)}${s.version > 1 ? `<small>v${s.version}</small>` : ''}</header>
-        <button type="button" class="shot" data-model="${p.id}"><img src="img/lab-${p.id}.jpg" alt="" loading="lazy"><span class="why-btn">${icon('cube')}${t('modelOpen')}</span></button>
+        <header>${both(p.name).replace('<b>', '<b role="heading" aria-level="3">')}${s.version > 1 ? `<small>v${s.version}</small>` : ''}</header>
+        <button type="button" class="shot" data-model="${p.id}" aria-label="${t('modelOpen')}: ${p.name[1]}"><img src="img/lab-${p.id}.jpg" alt="" loading="lazy"><span class="why-btn">${icon('cube')}${t('modelOpen')}</span></button>
         <p class="does">${L(p.does)}</p>
         <details data-id="${p.id}"${roomy || opened.has(p.id) ? ' open' : ''}><summary>${L(['Πώς το φτιάχνουμε και το δοκιμάζουμε', 'How we build and test it'])}</summary>
         <p class="hint">${L(p.make)}</p>
@@ -162,13 +162,17 @@ function choose(i) {
   renderGame();
   $('#game-next').focus(); // below the choices: comes into view
 }
-// Draws the game from its top: on a phone the button that was pressed is far below it.
+// Draws the game from its top: on a phone the button that was pressed is far below it. That button is gone: the keyboard, and
+// who listens to a screen reader, goes on from the new title.
 function show() {
   renderGame();
+  const title = $('#game-view h2');
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
   $('#game-view').firstElementChild.scrollIntoView({ block: 'nearest' });
 }
 
-const meters = () => `<div class="meters">${METERS.map(([k, name, c]) =>
+const meters = () => `<div class="meters" id="game-meters">${METERS.map(([k, name, c]) =>
   `<div class="meter${game.m[k] <= 2 ? ' low' : ''}" style="--c:var(--c-${c})"><span><img src="img/ind-${k}.svg" alt="">${L(name)}</span><b>${game.m[k]}<small>/10</small></b><i style="--w:${game.m[k] * 10}%"></i></div>`).join('')}
   <div class="meter coins"><span><b class="euro">€</b>${L(['Πόροι', 'Resources'])}</span><b>${game.coins}<small> ${L(game.coins === 1 ? ['νόμισμα', 'coin'] : ['νομίσματα', 'coins'])}</small></b></div></div>`;
 
@@ -252,7 +256,7 @@ export function renderGame() {
         <span class="fxs">${fxChips(o.fx, o.cost)}</span>
         ${o.cost > game.coins && !done ? `<small>${L(['Δεν φτάνουν οι πόροι', 'Not enough resources'])}</small>` : ''}
       </button>`).join('')}</div>
-    ${done ? `<div class="row"><button class="btn primary" id="game-next">${L(['Επόμενος γύρος', 'Next round'])}${icon('arrow')}</button></div>` : ''}`;
+    ${done ? `<div class="row"><button class="btn primary" id="game-next" aria-describedby="game-meters">${L(['Επόμενος γύρος', 'Next round'])}${icon('arrow')}</button></div>` : ''}`;
   $('#game-pause').onclick = () => { game.paused = true; show(); };
   box.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => choose(+b.dataset.choice));
   if (done) $('#game-next').onclick = () => { game.round++; drawCard(); };

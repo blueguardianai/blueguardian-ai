@@ -286,6 +286,7 @@ function show(tab) {
     document.querySelectorAll('.tab, .page').forEach(x => x.classList.remove('active', 'entering'));
     const button = $(`.tab[data-tab="${tab}"]`);
     button.classList.add('active');
+    for (const b of TABS) b.setAttribute('aria-current', b === button ? 'page' : false); // for a screen reader
     $('#more-open').classList.toggle('active', $('#more').contains(button));
     $('#more').hidePopover();
     $('#' + tab).classList.add('active', 'entering'); // rows stagger in only while the page is opening, not on every re-render
@@ -296,8 +297,8 @@ function show(tab) {
     render();
     if (waiting && waiting.on !== tab) { setTimeout(waiting.then, 400); waiting = null; }
   };
-  // The open page once more goes to its top without a transition: from a long page to itself, Safari would show nothing afterwards.
-  if (!again && document.startViewTransition && !document.hidden) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
+  // Not in Safari: after such a soft change its engine may show an empty page for good.
+  if (!again && document.startViewTransition && !document.hidden && !navigator.vendor.startsWith('Apple')) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
   else swap();
 }
 TABS.forEach(b => b.onclick = () => show(b.dataset.tab));
@@ -595,7 +596,7 @@ function renderIntro(dlg) {
   const mark = () => {
     const i = at(), last = i === all.length - 1;
     all.forEach((s, k) => { s.classList.toggle('on', k === i); s.inert = k !== i; });
-    dots.forEach((d, k) => d.toggleAttribute('aria-current', k === i));
+    dots.forEach((d, k) => d.setAttribute('aria-current', k === i));
     dlg.classList.toggle('first', i === 0);
     dlg.classList.toggle('last', last);
   };
@@ -799,15 +800,19 @@ const GREECE_VIEW = [[37.2, 23.9], 7]; // the community map waits for its data h
 const PIN = { radius: 8, className: 'pin' }; // colors come from CSS
 
 // Smooth maps: quarter-step zoom on the wheel and trackpad, a long soft glide after a drag.
-const MAP_OPTS = { zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, wheelDebounceTime: 20, inertiaDeceleration: 2400, easeLinearity: 0.15 };
+const MAP_OPTS = { zoomControl: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, wheelDebounceTime: 20, inertiaDeceleration: 2400, easeLinearity: 0.15 };
 // view null: no view until the first fitTo, so no tiles load for a place the map is about to leave.
 function newMap(id, tools = true, view = DEFAULT_VIEW) {
-  const m = L.map(id, MAP_OPTS);
-  m.getContainer().dataset.rough = t('offMap'); // shown by style.css while the map has only its outline
-  const scaled = () => m.getContainer().classList.toggle('scaled', devicePixelRatio !== 1 || m.getZoom() % 1 !== 0); // its tiles, by the browser: see style.css
+  const m = L.map(id, MAP_OPTS), box = m.getContainer();
+  // For a screen reader: a map with a name. The pins are for the eye, what they show is in the lists too.
+  for (const [el, name, value] of [[box, 'role', 'region'], [box, 'aria-label', t('map')], [m.getPane('mapPane'), 'aria-hidden', true]]) el.setAttribute(name, value);
+  L.control.zoom({ zoomInTitle: t('zoomIn'), zoomOutTitle: t('zoomOut') }).addTo(m);
+  box.dataset.rough = t('offMap'); // shown by style.css while the map has only its outline
+  const scaled = () => box.classList.toggle('scaled', devicePixelRatio !== 1 || m.getZoom() % 1 !== 0); // its tiles, by the browser: see style.css
+  const room = () => { box.classList.toggle('low', box.clientHeight <= 360); box.classList.toggle('slim', box.clientWidth <= 356); }; // where its legend stands
   m.on('zoomend', scaled);
   if (view) m.setView(...view);
-  new ResizeObserver(() => { m.invalidateSize(); scaled(); }).observe(m.getContainer()); // full screen, a turned phone, a card that grew
+  new ResizeObserver(() => { m.invalidateSize(); scaled(); room(); }).observe(box); // full screen, a turned phone, a card that grew
   baseMap(m);
   if (!tools) return m;
   m.pins = L.layerGroup().addTo(m);
@@ -930,7 +935,7 @@ function showPhoto(i) {
 }
 // Any element with data-photos (a JSON list of URLs): its buttons or images open the viewer at their index.
 function wirePhotos(root) {
-  root?.querySelectorAll('[data-photos] :is(button, img)').forEach((el, _, all) => el.onclick = e => {
+  root?.querySelectorAll('[data-photos] :is(button, img:not(button *))').forEach((el, _, all) => el.onclick = e => {
     e.stopPropagation();
     const box = el.closest('[data-photos]');
     gallery = JSON.parse(box.dataset.photos);

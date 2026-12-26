@@ -34,7 +34,7 @@
   --ease-move: cubic-bezier(.65, 0, .35, 1);
   interpolate-size: allow-keywords; /* lets details and other boxes animate to height: auto */
   --iw: 2;
-  --gutter: clamp(16px, 5vw, 48px);
+  --gutter: max(clamp(16px, 5vw, 48px), env(safe-area-inset-left), env(safe-area-inset-right)); /* a phone held sideways has its notch there */
   font: 450 16.5px/1.55 "Inter Variable", Inter, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", system-ui, sans-serif;
   color: var(--text);
   scroll-behavior: smooth;

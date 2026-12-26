@@ -22,7 +22,7 @@ const cut = (s, px) => {
   while (n > 1 && wide(`${s.slice(0, n)}…`, true) > px) n--;
   return `${s.slice(0, n).trimEnd()}…`;
 };
-const open = (kind, w, h, say) => `<svg class="ch ch-${kind}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(say)}">`;
+const open = (kind, w, h, say) => `<svg class="ch ch-${kind}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(say.replace(/([?;])\./, '$1'))}">`; // a Greek question ends with a semicolon
 const sayAll = (name, points) => `${name}. ${points.filter(p => p.value != null).map(p => p.say).join(', ')}`;
 
 // Round numbers for an axis from a to b, about n of them: steps of 1, 2 or 5 times a power of ten.
@@ -181,7 +181,7 @@ export function ahead(points, { soon, plan, none, limit, words, month, width, he
   for (let m = 1; ; m++) { const at = +new Date(first.getFullYear(), first.getMonth() + m, 1); if (at > end[0]) break; all.push([at, new Date(at).getMonth()]); }
   const wideM = widest(all.map(([at]) => month(at))) + 12, step = [1, 2, 3, 6].find(k => all.length < 2 || (x(all[1][0]) - x(all[0][0])) * k >= wideM) ?? 12;
   const months = all.filter(([at, m]) => m % step === 0 && x(at) + wideM / 2 - 6 < width);
-  return open('ahead', width, height, `${sayAll(name, points)}. ${words.guess}, ${words.plan}: ${soon.map(p => p.say).join(', ')}. ${limit.labels.join(' ')}`)
+  return open('ahead', width, height, `${sayAll(name, points)}. ${words.guess}, ${words.plan.split(':')[0]}: ${soon.map(p => p.say).join(', ')}. ${limit.labels.join(' ')}`)
     + `<rect class="soon" x="${n1(x(plan[0][0]))}" y="${top - 18}" width="${n1(right - x(plan[0][0]))}" height="${bottom - top + 18}"/>${text(right, top - 24, words.guess, '', 'end')}`
     + axis.map(v => `<path class="grid" d="M${left} ${n1(y(v))}H${n1(right)}"/>${text(left - 8, y(v) + 4, format(v), '', 'end')}`).join('')
     + `<path class="base" d="M${left} ${bottom}H${n1(right)}"/><path class="limit" d="M${left} ${n1(y(limit.value))}H${n1(right)}"/>`

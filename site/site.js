@@ -16,7 +16,7 @@ const popObserver = new IntersectionObserver(entries => entries.forEach(e => {
   popObserver.unobserve(e.target);
 }), { threshold: .6 });
 function popNumber(el, text = el.textContent) {
-  el.innerHTML = [...text].map((ch, i) => `<span class="pop-digit" style="--i:${i}">${ch}</span>`).join('');
+  el.innerHTML = `<span class="vh">${text}</span><span aria-hidden="true">${[...text].map((ch, i) => `<span class="pop-digit" style="--i:${i}">${ch}</span>`).join('')}</span>`; // a screen reader says the number, not its digits
   el.classList.remove('popped');
   popObserver.observe(el);
 }
@@ -45,7 +45,7 @@ addEventListener('DOMContentLoaded', () => {
   document.querySelector('#lang').onclick = () => {
     localStorage.lang = document.documentElement.lang === 'el' ? 'en' : 'el';
     const speak = () => { setLang(); describe(); };
-    document.startViewTransition && !reduced.matches ? document.startViewTransition(speak) : speak();
+    document.startViewTransition && !reduced.matches && !navigator.vendor.startsWith('Apple') ? document.startViewTransition(speak) : speak(); // Safari: see show() in the app
   };
   const swap = document.querySelector('#theme .swap');
   const syncTheme = () => swap.classList.toggle('on', document.documentElement.dataset.theme === 'dark');

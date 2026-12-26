@@ -307,6 +307,8 @@ const T = {
   mapStreet: ['Χάρτης', 'Map'],
   mapSat: ['Δορυφόρος', 'Satellite'],
   mapFit: ['Όλες οι παραλίες', 'All beaches'],
+  zoomIn: ['Μεγέθυνση', 'Zoom in'],
+  zoomOut: ['Σμίκρυνση', 'Zoom out'],
   mapFull: ['Πλήρης οθόνη', 'Full screen'],
   mapMe: ['Η θέση μου', 'My location'],
   mapNoCount: ['χωρίς μέτρηση', 'not counted'],

@@ -191,13 +191,16 @@ function go(i) {
   stage.classList.toggle('back', i < at);
   at = i;
   stage.innerHTML = slides[i].html;
-  leave = slides[i].enter?.(stage.firstElementChild);
+  const slide = stage.firstElementChild;
+  leave = slides[i].enter?.(slide);
   place();
   try { history.replaceState(null, '', `#present-${slides[i].id}`); } catch {} // Safari: not more than 100 times in 30 seconds
   dlg.style.setProperty('--done', (i + 1) / slides.length);
   Object.assign(document.createElement('div'), { innerHTML: slides[i + 1]?.html ?? '' }); // its pictures load now, not when it comes
   slides[i + 1]?.soon?.();
-  stage.focus({ preventScroll: true });
+  slide.tabIndex = -1;
+  slide.setAttribute('aria-label', slideName(slides[i].id)); // a screen reader says which one has come
+  slide.focus({ preventScroll: true });
   later(slides[i].stay ?? 15);
 }
 

@@ -47,6 +47,7 @@ A school project against beach litter. Website only: no desktop apps.
   - Use OKLab for mixes with white, black or the neutral `--bg` / `--surface` / `--text`: an OKLCH mix there turns pink.
   - Every neutral has hue 255.
   - Windows' contrast themes (`forced-colors`) replace all colours. An empty mark that says something only with its colour is an `<i>`: those keep it. Anything else needs a rule at the end of `src/style.css`.
+- Safari: no test here runs it. Its engine may leave a page empty after `document.startViewTransition()`, and draw a layer with `mix-blend-mode` as if it had none, so that it covers what lies under it. `test/events.test.mjs` watches both.
 - Do not add a like button, avatar hover effects or confetti. The team turned them down.
 
 ## Check, then deploy

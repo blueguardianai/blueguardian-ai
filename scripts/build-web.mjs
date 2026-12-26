@@ -44,8 +44,8 @@ const model = Array.from({ length: Math.ceil(onnx.length / PART) }, (_, i) => {
 });
 
 // src/index.html points at node_modules for local dev; the website loads the copies above.
-const page = path.join(out, 'app/index.html');
-fs.writeFileSync(page, fs.readFileSync(page, 'utf8')
+const page = path.join(out, 'app/index.html'), silent = html => html.replaceAll('<svg class="i', '<svg aria-hidden="true" class="i'); // a screen reader passes over the icons
+fs.writeFileSync(page, silent(fs.readFileSync(page, 'utf8'))
   .replaceAll('../node_modules/leaflet/dist/', 'vendor/leaflet/')
   .replaceAll('../node_modules/qrcode-generator/', 'vendor/'));
 
@@ -79,8 +79,8 @@ const KINDS = [['all', ['Όλα', 'All']], ['litter', ['Απορρίμματα',
 const rounds = Object.values(MODES).map(m => m.rounds);
 const parts = {
   'lab-filter': KINDS.map(([k, name]) => `<label><input type="radio" name="lab-kind" value="${k}"${k === 'all' ? ' checked' : ''}>${t(name)}<small>${PROTOTYPES.filter(p => k === 'all' || p.kind === k).length}</small></label>`).join(''),
-  lab: PROTOTYPES.map(p => `<li class="${p.kind}" style="--c:var(--${p.c})"><b>${esc(p.name[1])}<small lang="el">${esc(p.name[0])}</small></b>
-          <a class="see-3d" href="app/#model-${p.id}"><img src="app/img/lab-${p.id}.jpg" width="1120" height="700" loading="lazy" alt=""><span><svg class="i"><use href="#i-cube"/></svg>${t(['Δείτε το σε 3D', 'See it in 3D'])}</span></a>
+  lab: PROTOTYPES.map(p => `<li class="${p.kind}" style="--c:var(--${p.c})"><b role="heading" aria-level="4">${esc(p.name[1])}<small lang="el">${esc(p.name[0])}</small></b>
+          <a class="see-3d" href="app/#model-${p.id}"><img src="app/img/lab-${p.id}.jpg" width="1120" height="700" loading="lazy" alt=""><span><svg class="i"><use href="#i-cube"/></svg>${t(['Δείτε το σε 3D', 'See it in 3D'])}<span class="vh">: ${esc(p.name[1])}</span></span></a>
           <p>${t(p.does)}</p>
           <details><summary>${t(['Πώς το φτιάχνουμε και το δοκιμάζουμε', 'How we make and test it'])}</summary><p>${t(p.make)}</p><p>${t(p.test)}</p>
           <p><a href="app/lab/${p.id}.stl" download="blueguardian-${p.id}.stl">${t(['Κατεβάστε το μοντέλο 3D (STL) και ανοίξτε το στο Tinkercad', 'Download the 3D model (STL) and open it in Tinkercad'])}</a></p></details></li>`).join('\n        '),
@@ -186,7 +186,7 @@ parts.story = `
     </section>
     <section>
       <h2>${t(['Από τι είναι φτιαγμένα', 'What they are made of'])}</h2>
-      <div class="plot"><div class="mats" role="img" aria-label="${mats.map(([k, x]) => `${(names['mat_' + k] ?? [k, k])[1]} ${pct(x, matAll)}`).join(', ')}">${mats.map(([k, x]) => `<i class="m-${k}" style="flex:${(x / matAll).toFixed(4)}"></i>`).join('')}</div>
+      <div class="plot"><div class="mats" aria-hidden="true">${mats.map(([k, x]) => `<i class="m-${k}" style="flex:${(x / matAll).toFixed(4)}"></i>`).join('')}</div>
       <ul class="legend">${mats.filter(([, x]) => x / matAll >= 0.005).map(([k, x]) => `<li><i class="m-${k}"></i>${t(names['mat_' + k] ?? [k, k])} <b>${pct(x, matAll)}</b></li>`).join('')}</ul></div>
       <p>${t(['Το πλαστικό δεν εξαφανίζεται: σπάει σε όλο και μικρότερα κομμάτια, τα μικροπλαστικά, που τα τρώνε τα ψάρια.', 'Plastic does not go away: it breaks into ever smaller pieces, microplastics, which fish eat.'])}</p>
     </section>
@@ -302,7 +302,7 @@ fs.writeFileSync(path.join(out, 'en/index.html'), en.replace(/(href|src|poster)=
 const version = Date.now().toString(36);
 for (const f of ['index.html', 'en/index.html', 'privacy.html', '404.html', 'poster.html', 'data.html', 'teachers.html']) {
   const file = path.join(out, f);
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/(site\.css|site\.js|app\/theme\.js)"/g, `$1?v=${version}"`)
+  fs.writeFileSync(file, silent(fs.readFileSync(file, 'utf8')).replace(/(site\.css|site\.js|app\/theme\.js)"/g, `$1?v=${version}"`)
     .replace(/(video\/demo-\w+\.\w+)"/g, (_, film) => `${film}?v=${fingerprint(fs.readFileSync(path.join(out, film)))}"`)); // big: a new address only for a new film
 }
 // The app's files too: Cloudflare tells browsers to keep scripts and styles for 4 hours. In the page every local script

@@ -1,5 +1,5 @@
 // node test/events.test.mjs
-// Two traps that look right in the code and go wrong only sometimes.
+// Traps that look right in the code and go wrong only sometimes, or only in Safari.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
@@ -14,11 +14,20 @@ assert.equal('dlg.onclick = e => { if (e.target === dlg && open) dlg.close(); };
 const first = /new \w+Observer\((?:async )?\(\[[^\n]*/g;
 assert.equal('new IntersectionObserver(([e]) => { seen = e.isIntersecting; })'.match(first)?.length, 1);
 assert.equal('new IntersectionObserver(news => { seen = news.at(-1).isIntersecting; })'.match(first), null);
+// Safari's engine may leave a page empty for good after document.startViewTransition(): it has to do without the soft change.
+const soft = /^(?!.*navigator\.vendor).*document\.startViewTransition\(.*$/gm;
+assert.equal('if (!again) document.startViewTransition(swap);'.match(soft)?.length, 1);
+// And it may draw a layer with mix-blend-mode as if it had none: a tint over a map then covers all of it. Over the card's plain
+// colour, as under the game's banner, nothing is lost.
+const blend = /^(?!.*\.banner-art).*mix-blend-mode: (?!normal).*$/gm;
+assert.equal('.map::after { mix-blend-mode: multiply; }'.match(blend)?.length, 1);
+assert.deepEqual(fs.readFileSync(new URL('src/style.css', root), 'utf8').match(blend), null, 'src/style.css: a layer that may cover what lies under it in Safari');
 
 for (const file of [...list('src/', '.js'), ...list('site/', '.html'), 'site/site.js', 'scripts/build-web.mjs']) {
   const code = fs.readFileSync(new URL(file, root), 'utf8');
   assert.deepEqual(code.match(risky), null, `${file}: a handler that can give back false`);
   assert.deepEqual(code.match(first), null, `${file}: an observer that reads only the first piece of news`);
+  assert.deepEqual(code.match(soft), null, `${file}: a soft page change in Safari too`);
 }
 
 console.log('events: ok');

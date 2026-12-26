@@ -4,5 +4,5 @@ export function qrSvg(text, level = 'M') {
   const q = qrcode(0, level);
   q.addData(text, 'Byte'); // UTF-8 for Greek beach names
   q.make();
-  return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }).replace('<svg', '<svg role="img" aria-label="QR"');
 }

@@ -151,8 +151,8 @@ export async function renderQuiz() {
       <h2 tabindex="-1">${L(val(q.q, facts))}</h2>
       <div class="quiz-opts">${order.map(k => `<button type="button" class="quiz-opt${done && k === 0 ? ' right' : ''}${done && k === picked && k ? ' wrong' : ''}" data-k="${k}"${done ? ' disabled' : ''}>
         ${done && k === 0 ? icon('check') : done && k === picked ? icon('x') : ''}<span>${L(opts[k])}</span></button>`).join('')}</div>
-      ${done ? `<p class="quiz-why ${picked === 0 ? 'right' : 'wrong'}" role="status"><b>${L(picked === 0 ? ['Σωστά!', 'Right!'] : ['Όχι ακριβώς.', 'Not quite.'])}</b> ${L(q.why(facts))}</p>
-        <div class="row"><button class="btn primary" id="quiz-next">${L(quiz.i + 1 < quiz.qs.length ? ['Επόμενη', 'Next'] : ['Το σκορ μου', 'My score'])}${icon('arrow')}</button></div>` : ''}
+      ${done ? `<p class="quiz-why ${picked === 0 ? 'right' : 'wrong'}" id="quiz-why"><b>${L(picked === 0 ? ['Σωστά!', 'Right!'] : ['Όχι ακριβώς.', 'Not quite.'])}</b>${picked ? `<span class="vh"> ${L(['Σωστό', 'The right answer'])}: ${L(opts[0])}.</span>` : ''} ${L(q.why(facts))}</p>
+        <div class="row"><button class="btn primary" id="quiz-next" aria-describedby="quiz-why">${L(quiz.i + 1 < quiz.qs.length ? ['Επόμενη', 'Next'] : ['Το σκορ μου', 'My score'])}${icon('arrow')}</button></div>` : ''}
     </div>`;
   box.querySelectorAll('.quiz-opt:not([disabled])').forEach(b => b.onclick = () => {
     now.picked = +b.dataset.k;
