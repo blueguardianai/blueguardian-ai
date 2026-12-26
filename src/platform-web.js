@@ -156,10 +156,17 @@ if (!window.api) {
       const cache = sw && await photos();
       await Promise.all(names.map(n => (sw ? cache.delete(photoUrl(n)) : kv('readwrite', s => s.delete('photo:' + n)))));
     },
+    // The photos that somebody has sent to the app from the phone's gallery (sw.js): each comes once.
+    sent: async () => {
+      if (!sw || !await caches.has('sent')) return [];
+      const cache = await caches.open('sent'), photos = await Promise.all((await cache.keys()).map(async req => (await cache.match(req)).blob()));
+      await caches.delete('sent');
+      return photos;
+    },
     // Everything people put into the app, gone from this device. The app itself, the AI and the pictures stay.
     forget: async () => {
       await kv('readwrite', s => s.clear());
-      await window.caches?.delete('photos');
+      for (const name of ['photos', 'sent']) await window.caches?.delete(name);
     },
     canAi,
     // A photo (Blob) or a camera frame (ImageBitmap, handed over) in, its embedding out.

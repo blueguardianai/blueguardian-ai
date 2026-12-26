@@ -782,6 +782,7 @@ $('#install').onclick = async () => {
   installPrompt = null;
   $('#install-banner').hidden = true;
 };
+if (/Android/.test(navigator.userAgent)) $('#install-banner span').textContent = t('installPhone');
 $('#install-later').onclick = () => { localStorage.installLater = 1; installPrompt = null; $('#install-banner').hidden = true; };
 $('#demo-toggle').onclick = () => (hasDemo() ? clearDemo() : loadDemo());
 
@@ -1469,9 +1470,12 @@ function comes(n) {
 }
 async function addFiles(files) {
   if (!draft) return; // the form was closed while the computer's file window was open
-  const mine = draft, photos = []; // the dialog may be closed or reopened while photos are still being stored
+  const mine = draft, photos = [], body = dlg.querySelector('.dlg-body'); // the dialog may be closed or reopened while photos are still being stored
   let bad = 0, full = false, away = false;
   comes(files.length);
+  // Photos that were dropped, pasted or sent here from the gallery come to the end of the form: that is what it shows now.
+  $('#obs-drop').scrollIntoView({ block: 'nearest' });
+  const at = body.scrollTop;
   for (const f of files) {
     try {
       const [file, shot] = await Promise.all([storePhoto(f), taken(f)]), photo = { file, emb: null, label: null };
@@ -1488,6 +1492,8 @@ async function addFiles(files) {
   }
   const found = fillFromPhotos();
   $('#photo-note').textContent = [full ? t('saveFull') : away ? t('heicNoNet') : bad && t('badFiles', { n: bad }), found.length && t('photoFilled', { what: found.join(' · ') })].filter(Boolean).join(' ');
+  // And all of them once they are in, if nobody has gone on writing meanwhile.
+  if (photos.length && Math.abs(body.scrollTop - at) < 2) $('#obs-add-photos').parentElement.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' });
   keepDraft();
   await analyzeAll(photos, renderDraftPhotos);
 }
@@ -1581,8 +1587,19 @@ $('#obs-form').onsubmit = () => {
   endDraft();
   refresh();
   if (visit.shared?.old) toast(t('shareOld'));
+  if (original && original.site !== visit.site) setTimeout(renameBeach, 300, original.site, visit.site); // once the form is gone
   navigator.storage?.persist?.(); // now there is something to keep. Firefox asks the visitor about it, so not before
 };
+// Two groups have spelled the same beach in two ways, or the first visit had a slip: its other visits may get the new name too.
+async function renameBeach(old, site) {
+  const others = () => db.observations.filter(o => !o.demo && o.site === old), n = others().length;
+  if (!n || !(await ask(t('renameAll', { n, old }), { ok: t('renameYes'), no: t('renameNo') }))) return;
+  const shared = others().filter(o => o.shared);
+  for (const o of others()) o.site = site;
+  for (const o of shared) o.shared.old = true;
+  refresh();
+  if (shared.length) toast(t('shareOld'));
+}
 
 $('#obs-delete').onclick = async () => {
   if (!(await ask(t('confirmDelete', { site: draft.site }), { ok: t('delete'), danger: true }))) return;
@@ -1638,9 +1655,12 @@ function taker() {
 const lightUp = box => [dlg, $('#quick')].forEach(b => b.classList.toggle('dragging', b === box));
 function takePhotos(files) {
   if (dlg.open) return addFiles([...files]);
-  if (waiting) waiting.on = 'ai'; // the welcome comes after the answer
-  show('ai');
-  quickCheck(files[0]);
+  const backups = [...files].filter(f => /\.(json|txt)$/i.test(f.name)), page = backups.length ? 'data' : 'ai';
+  if (waiting) waiting.on = page; // the welcome comes after the answer
+  show(page);
+  if (!backups.length) return quickCheck(files[0]);
+  addBackups(backups);
+  setTimeout(() => $('#restore').scrollIntoView({ block: 'center' }), 400); // once the page is there
 }
 addEventListener('dragover', e => {
   const { types } = e.dataTransfer;
@@ -2627,16 +2647,30 @@ $('#send').onclick = async () => {
 };
 $('#copy-now').onclick = () => $($('#send').hidden ? '#backup' : '#send').click();
 
-// Restore adds the visits that aren't here yet, and the example only once. It never overwrites or deletes anything.
+// Restore adds the visits that aren't here yet. It never overwrites or deletes anything. The example comes along only once, and only
+// when a single copy moves to a device that has no visits of its own yet: not with every phone of a class.
 const fileRestore = $('#file-restore');
 $('#restore').onclick = () => fileRestore.click();
-fileRestore.onchange = async () => {
+fileRestore.onchange = () => { addBackups([...fileRestore.files]); fileRestore.value = ''; };
+let adding = Promise.resolve();
+const addBackups = all => adding = adding.catch(() => {}).then(async () => { // a class brings one from each phone: one after the other
+  const alone = all.length === 1 && !ownVisits().length;
+  let added = 0, bad = 0, full = false;
+  for (const file of all) {
+    try { added += await addBackup(file, alone); }
+    catch (e) { if (e.name === 'QuotaExceededError') { full = true; break; } bad++; }
+  }
+  if (added) refresh();
+  $('#restore-note').textContent = [added ? t('restored', { n: added }) : !full && bad < all.length && t('restoredNone'), full && t('saveFull'), bad && t('restoreBad', { n: bad })].filter(Boolean).join(' ');
+});
+async function addBackup(backupFile, alone) {
   const note = $('#restore-note'), visits = [], files = [];
   try {
-    const backup = JSON.parse(await fileRestore.files[0].text());
+    const backup = JSON.parse(await backupFile.text());
     if (backup.app !== 'blueguardian' || !Array.isArray(backup.db?.observations)) throw new Error('not a backup');
     const sameModel = backup.db.model === TEXT.model;
-    const have = new Set(db.observations.map(o => o.id)), example = hasDemo(), missing = backup.db.observations.filter(o => !have.has(o.id) && !(o.demo && example));
+    const have = new Set(db.observations.map(o => o.id)), example = !hasDemo() && (alone || backup.db.observations.every(o => o.demo));
+    const missing = backup.db.observations.filter(o => !have.has(o.id) && (!o.demo || example));
     let left = missing.reduce((n, o) => n + (o.photos?.length ?? 0), 0);
     for (const o of missing) {
       const photos = [];
@@ -2659,15 +2693,13 @@ fileRestore.onchange = async () => {
         ...(typeof o.shared?.id === 'string' && typeof o.shared?.key === 'string' && { shared: { id: o.shared.id, key: o.shared.key, ...(o.shared.old && { old: true }) } }),
       });
     }
-    db.observations.push(...visits);
-    note.textContent = t(visits.length ? 'restored' : 'restoredNone', { n: visits.length });
-    refresh();
   } catch (e) {
     api.removePhotos(files);
-    note.textContent = t(e.name === 'QuotaExceededError' ? 'saveFull' : 'restoreBad');
+    throw e;
   }
-  fileRestore.value = '';
-};
+  db.observations.push(...visits);
+  return visits.length;
+}
 
 // For a computer that others use too. The language, the colours and how fast the AI may run say nothing about anybody: they stay.
 $('#wipe').onclick = async () => {
@@ -2707,6 +2739,8 @@ $('#lang').onclick = () => {
 // A visit form that was open when the page closed. Not when another tab has it open right now.
 if (!(await navigator.locks?.query())?.held.some(l => l.name === 'draft')) keptDraft = await api.loadDraft().catch(() => null);
 
+const sent = await api.sent().catch(() => []); // from the phone's gallery
+
 const hash = location.hash.slice(1);
 history.replaceState({ n: Date.now(), page: 'dashboard', first: true, ...history.state }, '');
 here = history.state.n;
@@ -2733,9 +2767,10 @@ if (keptDraft && !link && sessionStorage.drafting) { // this very tab was reload
   reopenDraft();
   toast(t('draftBack'));
 }
+if (sent.length) ai.keep(sent);
 
-// First launch: offer the example beach (not when a QR code already opened a visit).
-if (late || (link && !stored)) save();
+// First launch: offer the example beach (not when a QR code or a photo from the gallery already opened a visit).
+if (late || ((link || sent.length) && !stored)) save();
 else if (!stored) {
   const welcome = $('#welcome');
   renderIntro(welcome);

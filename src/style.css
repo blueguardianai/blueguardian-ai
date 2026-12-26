@@ -459,7 +459,7 @@ dialog[open]::backdrop { transition-duration: .2s; @starting-style { opacity: 0;
 dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); }
 dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .dlg-body { flex: 1; min-height: 0; padding: 12px var(--p) 24px; }
-.dlg-body h3 { flex-wrap: wrap; margin: 18px 0 12px; }
+.dlg-body h3 { flex-wrap: wrap; margin: 18px 0 12px; scroll-margin-top: 16px; }
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .form label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .form label > *, .form .clear-wrap input { font-size: 14.5px; font-weight: 450; color: var(--text); }

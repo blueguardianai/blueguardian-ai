@@ -21,6 +21,10 @@
     { "src": "../img/app/dash-el.jpg", "sizes": "1920x1200", "type": "image/jpeg", "form_factor": "wide", "label": "Οι παραλίες σας στον χάρτη · Your beaches on the map" },
     { "src": "../img/app/compare-el.jpg", "sizes": "1920x1200", "type": "image/jpeg", "form_factor": "wide", "label": "Πριν και μετά τον καθαρισμό · Before and after the clean-up" }
   ],
+  "share_target": {
+    "action": "./sent", "method": "POST", "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "photos", "accept": ["image/*"] }] }
+  },
   "shortcuts": [
     { "name": "Νέα καταγραφή · New visit", "short_name": "Καταγραφή", "url": "./#visit?" },
     { "name": "Ζωντανή κάμερα · Live camera", "short_name": "Κάμερα", "url": "./#live" },

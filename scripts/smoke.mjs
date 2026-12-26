@@ -211,14 +211,18 @@ const colours = `(() => {
     return e ? ['color', 'backgroundColor', 'borderTopColor'].map(part => [what + ' ' + part, seen(getComputedStyle(e)[part])]) : [];
   });
 })()`;
-// A weak connection: a file of the app does not arrive. The page fetches itself again; if that does not help either, it says so.
-async function checkWeakLine() {
-  const { send, expect, close } = await openTab('/app/ on a weak connection', 1280), lost = urls => send('Network.setBlockedURLs', { urls });
+// For a page that loads itself again: `now` does something in it, `comes` asks from out here until it is true.
+function loading({ send, expect }) {
   const now = async expression => (await send('Runtime.evaluate', { expression, userGesture: true })).result?.result?.value;
-  const comes = async (what, condition) => { // asked from out here: the page may be loading again
+  const comes = async (what, condition) => {
     for (let i = 0; i < 100 && await now(`!!(${condition})`) !== true; i++) await sleep(200);
     await expect(what, condition);
   };
+  return { now, comes };
+}
+// A weak connection: a file of the app does not arrive. The page fetches itself again; if that does not help either, it says so.
+async function checkWeakLine() {
+  const tab = await openTab('/app/ on a weak connection', 1280), { send, close } = tab, { now, comes } = loading(tab), lost = urls => send('Network.setBlockedURLs', { urls });
   await send('Network.enable');
   await send('Network.setBypassServiceWorker', { bypass: true });
   await lost(['*/app/charts.js*']);
@@ -238,6 +242,29 @@ async function checkWeakLine() {
   await now("document.querySelector('#twin-again').click()");
   await comes('the twin does not come when it is asked for again', "!!document.querySelector('#twin-box canvas')");
   close();
+}
+// "Share" in the gallery of an Android phone sends photos to the installed app as a form (manifest.webmanifest, sw.js). Here a page sends it.
+async function checkSent() {
+  const tab = await openTab('photos from the gallery', 390), { now, comes } = loading(tab);
+  await tab.send('Page.navigate', { url: ORIGIN + '/app/' });
+  await comes('the app does not open', "document.documentElement.matches('.started') && navigator.serviceWorker.controller");
+  await now(`(async () => {
+    const { share_target: { action, method, enctype, params: { files: [{ name }] } } } = await (await fetch('manifest.webmanifest')).json();
+    const form = document.createElement('form'), field = document.createElement('input'), photos = new DataTransfer();
+    for (const n of ['plastic_1', 'clean_1']) photos.items.add(new File([await (await fetch('demo/' + n + '.jpg')).blob()], n + '.jpg', { type: 'image/jpeg' }));
+    Object.assign(field, { type: 'file', name, multiple: true }).files = photos.files;
+    Object.assign(form, { action, method, enctype }).append(field);
+    document.body.append(form);
+    window.old = true;
+    form.submit();
+  })()`);
+  await comes('photos from the gallery do not open in a visit, where they can be seen', `!window.old && document.querySelector('#obs-dialog').open && document.querySelectorAll('#obs-photos img').length === 2 &&
+    document.querySelector('#obs-photos').getBoundingClientRect().top < innerHeight - 100`);
+  await now("document.querySelector('#obs-cancel').click()");
+  await comes('nobody asks before photos from the gallery are thrown away', "document.querySelector('#ask').open");
+  await now("document.querySelector('#ask-ok').click(); setTimeout(() => { window.old = true; location.reload(); }, 800)");
+  await comes('photos from the gallery come twice', "!window.old && document.documentElement.matches('.started') && !document.querySelector('#obs-dialog').open");
+  tab.close();
 }
 async function checkOlder() {
   for (const page of ['/', '/data.html', '/app/']) for (const theme of ['light', 'dark']) {
@@ -708,6 +735,36 @@ async function checkSaving() {
     await new Promise(r => setTimeout(r, 500));
     const after = (await ${saved}).length;
     return (photos > 8 && after === before) || photos + ' photos, ' + before + ' and ' + after + ' visits, ' + note.textContent;
+  })()`);
+  // A class brings one from each phone: all of them at once, dropped anywhere. A file that is something else stops none of them.
+  await one.expect('of three files dropped at once, the two backups are not added', `(async () => {
+    const note = document.querySelector('#restore-note'), list = new DataTransfer();
+    for (const id of ['phone-a', 'phone-b']) list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id, site: 'Check Spelt', date: new Date().toISOString().slice(0, 16), litter: 9 }] } })], id + '.txt'));
+    list.items.add(new File(['{}'], 'other.json'));
+    note.textContent = '';
+    document.querySelector('.tab[data-tab=observations]').click();
+    await new Promise(r => setTimeout(r, 900));
+    document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: list }));
+    for (let i = 0; i < 100 && !note.textContent; i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 900));
+    const there = (await ${saved}).filter(s => s === 'Check Spelt').length, { top, bottom } = note.getBoundingClientRect();
+    return (there === 2 && /2.*(1|Ένα|One)/.test(note.textContent) && top > 0 && bottom < innerHeight) || there + ' visits, "' + note.textContent + '" at ' + Math.round(top);
+  })()`);
+  // One name for a beach that two groups have spelled in two ways: the new one goes to its other visits too, if somebody wants that.
+  await one.expect('a new name of a beach does not reach its other visits', `(async () => {
+    const $ = s => document.querySelector(s), pause = ms => new Promise(r => setTimeout(r, ms));
+    $('.tab[data-tab=observations]').click();
+    await pause(900);
+    [...document.querySelectorAll('#obs-list .obs-open')].find(b => b.textContent.includes('Check Spelt')).click();
+    await pause(700);
+    $('#obs-form').elements.site.value = 'Check Spelled';
+    ${submit};
+    await pause(900);
+    if (!$('#ask').open) return 'nobody asks';
+    $('#ask-ok').click();
+    await pause(900);
+    const names = await ${saved};
+    return (names.filter(s => s === 'Check Spelled').length === 2 && !names.includes('Check Spelt')) || names.join(', ');
   })()`);
   // A menu that was closed is no problem, but one that refuses the file is: then it is saved, to be sent by hand.
   await one.expect('a backup that cannot be sent is not saved as a file either', `(async () => {
@@ -1612,6 +1669,7 @@ await check('/app/#live', 390, [
 await checkWidths();
 await checkOlder();
 await checkWeakLine();
+await checkSent();
 await checkSaving();
 await checkOffline();
 

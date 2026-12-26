@@ -25,7 +25,7 @@ A school project against beach litter. Website only: no desktop apps.
 - `src/exif.js` reads when and where a photo was taken, and `fillFromPhotos()` in `src/app.js` puts it into the visit's form. The stored photo no longer has it.
 - `src/heic.js` opens the photos. An iPhone's HEIC opens only in Safari: elsewhere libheif does it, in `src/heic-worker.js`.
 - `src/card.js` draws the pictures to share: a beach of the community map, or the result of an action.
-- `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists.
+- `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists. It also receives the photos that somebody sends to the installed app from an Android phone's gallery ("Share", `share_target` in `src/manifest.webmanifest`): they open in a visit. The smoke test sends them with a form; no test here has a real phone.
 - `src/theme.js` runs before everything else, on every page: the theme, `src/older.js` for older browsers, and a new try when a file of the page did not arrive (after three, the app says so: `.no-start`). It must stay in the language of 2018.
 - `src/older.js` helps browsers from before the summer of 2024 (an iPhone 8, Windows 7): it puts simpler styles in the place of what they do not know, and brings the functions they lack. Only they get it (`src/theme.js`). Use new CSS as before, but `test/older.test.mjs` says when it has to learn something. From Chrome 104, Firefox 104 and Safari 15.4 on; the AI from Firefox 114 and Safari 16.4 on.
 - `supabase/` holds the shared community map: the `share` edge function and the `shared_visits` table.
