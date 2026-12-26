@@ -10,7 +10,7 @@ import { kitTile, SENSED } from './kit.js';
 import { usualAt, seaYears } from './sea.js';
 import { photoAt, files, spot, spaceView, spaceText } from './space.js';
 import { year } from './plan.js';
-import { PLANS, planName, bestPlan, planCard } from './ahead.js';
+import { PLANS, planName, planSays, bestPlan, planCard } from './ahead.js';
 
 const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', STEP = 3000, FLY = 1500; // milliseconds from one visit to the next when it plays, and from the beach up to the satellite
 const PAPER = [656, 400]; // how large the picture is on a sheet of A4: the shape is in style.css
@@ -153,7 +153,7 @@ export function twinIn(box, beach, options = {}) {
   }
   function words(quick) {
     const o = visits[at], n = o.litter, picked = n != null && o.stage === 'action', there = counts[at], here = !o.soon && usualAt(beach.lat, beach.lon, o.date), eu = $('.twin-eu');
-    $('.twin-day').innerHTML = o.soon ? `<span class="stage soon">${t('planGuess')}</span>${planName(o.weeks)}`
+    $('.twin-day').innerHTML = o.soon ? `<span class="stage soon">${t('planGuess')}</span>`
       : `${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}${day(o.date)}`;
     number(there, quick);
     $('.twin-num span').textContent = there == null ? '' : t(o.soon ? 'planMost' : picked ? 'twinPicked' : 'twinItems', { n: there });
@@ -161,6 +161,7 @@ export function twinIn(box, beach, options = {}) {
     eu.className = `twin-eu ${n == null || picked ? '' : n <= limit ? 'good' : 'bad'}`;
     eu.textContent = n == null ? t(!counted ? 'twinNone' : there != null ? 'twinLast' : visits.slice(0, at).some(v => v.litter != null) ? 'twinCleaned' : 'twinNotYet')
       : picked ? t('twinPickedUp') : n <= limit ? t(o.soon ? 'planUnder' : 'underLimit') : t('timesOver', { x: show(n / limit, n / limit < 10 ? 1 : 0) });
+    if (o.soon) eu.insertAdjacentHTML('afterbegin', `<b aria-hidden="true">${planSays(beach, o.weeks).title}</b>`); // read aloud it is the slider, or the button, that says so
     sky.hidden = !here;
     if (here) sky.innerHTML = `${icon('sat')}<span><b>${show(here.from)}–${show(here.to)} °C</b><small>${t('twinUsual', { month: inMonth(o.date) })}</small></span>`;
     buoy.hidden = o.temp == null && o.ph == null;
