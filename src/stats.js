@@ -21,6 +21,13 @@ export function rounds(visits) {
   return out;
 }
 
+// The visits that say how much litter lies on a beach, in the order in which they come. What an action picked up says so only if
+// nothing else does.
+export function surveys(visits) {
+  const all = visits.filter(o => o.litter != null), lying = all.filter(o => o.stage !== 'action');
+  return lying.length ? lying : all;
+}
+
 export const complete = r => !!(r?.before && r?.after);
 // The round worth showing first: the latest one with a result, otherwise the latest one.
 export const latestRound = rs => rs.findLast(complete) ?? rs.at(-1);

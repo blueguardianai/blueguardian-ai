@@ -47,7 +47,8 @@ export function lens({ back, side, up }, eye, tall, wide, near, far) {
   return cam;
 }
 
-// One finger or the mouse turns a picture, two fingers or the wheel bring it closer, and so do the arrow keys, + and -.
+// One finger or the mouse turns a picture, and so do two fingers sideways on a trackpad. Two fingers or the wheel bring it closer.
+// The arrow keys, + and - do both.
 // Gives back where it is seen from now: { turn, tilt, zoom }. spin: how fast it turns when nobody touches it, in radians a
 // second. wheel(): may the wheel bring it closer now, or does it scroll the page?
 export function orbit(canvas, { rest, tilts = [.04, 1.5], zooms = [.3, 1.5], wake, wheel = () => true }) {
@@ -101,7 +102,16 @@ export function orbit(canvas, { rest, tilts = [.04, 1.5], zooms = [.3, 1.5], wak
     wake();
   };
   canvas.onclick = e => e.stopPropagation();
-  canvas.addEventListener('wheel', e => { if (!e.ctrlKey && !wheel()) return; e.preventDefault(); closer(Math.exp(e.deltaY * .0012)); }, { passive: false });
+  canvas.addEventListener('wheel', e => {
+    const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (sideways ? canvas.closest('#present') : !e.ctrlKey && !wheel()) return; // there it turns the pages
+    e.preventDefault();
+    if (!sideways) return closer(Math.exp(e.deltaY * .0012));
+    o.go(0);
+    o.turn += e.deltaX * .005;
+    o.touched = true;
+    wake();
+  }, { passive: false });
   canvas.ondblclick = () => o.back();
   canvas.onkeydown = e => {
     if (canvas.closest('#present')) return; // there the arrows move the slides

@@ -10,6 +10,7 @@ import { kitTile, SENSED } from './kit.js';
 import { usualAt, seaYears } from './sea.js';
 import { photoAt, files, spot, spaceView, spaceText } from './space.js';
 import { year } from './plan.js';
+import { surveys } from './stats.js';
 import { PLANS, planName, planSays, bestPlan, planCard } from './ahead.js';
 
 const LOCALE = lang === 'el' ? 'el-GR' : 'en-GB', STEP = 3000, FLY = 1500; // milliseconds from one visit to the next when it plays, and from the beach up to the satellite
@@ -299,7 +300,7 @@ export function beachPictures({ name }, visits, width, height) {
 // The slide: one of every visit that has a count, with its date and its number (what a clean-up picked up is another number, and
 // only there if there is no count). Gives back what to say below.
 export function twinSheet(box, beach) {
-  const all = beach.visits.filter(o => o.litter != null), found = all.filter(o => o.stage !== 'action'), visits = found.length ? found : all, { pictures, says } = beachPictures(beach, visits, 960, 640);
+  const visits = surveys(beach.visits), { pictures, says } = beachPictures(beach, visits, 960, 640);
   box.style.setProperty('--cols', visits.length < 4 ? visits.length : Math.ceil(visits.length / 2));
   box.classList.toggle('two', visits.length > 3);
   box.replaceChildren(...visits.map((o, i) => {

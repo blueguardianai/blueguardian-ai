@@ -86,6 +86,7 @@ const inTheWay = `(() => {
   return [...document.querySelectorAll('body *')].filter(e => {
     if (getComputedStyle(e).opacity !== '0' || e.matches('input')) return false;
     const box = e.getBoundingClientRect(), at = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    if (e.popover && box.width && e.querySelector('a, button')) return true; // closed, and the Tab key still finds what is in it
     return box.width > 12 && box.height > 12 && at && e.contains(at);
   }).map(e => e.tagName.toLowerCase() + '#' + e.id + '.' + e.className).slice(0, 3).join(', ');
 })()`;
@@ -294,7 +295,7 @@ async function checkSaving() {
     await pause(700);
     const before = green(), input = document.querySelector('#file-restore'), list = new DataTransfer();
     const visit = (day, stage, litter) => ({ id: 'few' + day, site: 'Check Few', date: '2026-06-' + day + 'T10:00', stage, litter, ...(litter && { lat: 37.86, lon: 23.75 }), photos: [] });
-    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [visit('02', 'before', 18), visit('09', 'after', 5), visit('20', 'monitor', null)] } })], 'few.json'));
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [visit('02', 'before', 18), visit('05', 'action', 13), visit('09', 'after', 5), visit('20', 'monitor', null)] } })], 'few.json'));
     input.files = list.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
     await pause(900);
@@ -308,6 +309,31 @@ async function checkSaving() {
     words.selectNodeContents(document.querySelector('.o-limit small'));
     const gap = Math.round(document.querySelector('.o-limit > i > i').getBoundingClientRect().left - words.getBoundingClientRect().right);
     return (pins === 1 && gap > 2 && gap < 14) || pins + ' green pins more, the words of the limit end ' + gap + ' px before its line';
+  })()`);
+  // What the school has done so far: a finding, an answer to rehearse, and the last slide, all without the example. Picked up is
+  // what a clean-up has a number for, and the form asks for it.
+  await one.expect('what was done so far is not told right', `(async () => {
+    const $ = s => document.querySelector(s), pause = ms => new Promise(r => setTimeout(r, ms)), own = (await api.loadDb()).observations.filter(o => !o.demo), form = $('#obs-form');
+    const all = [own.length, new Set(own.map(o => o.site)).size, own.flatMap(o => o.photos).length, 13].join();
+    $('.tab[data-tab=dashboard]').click();
+    await pause(500);
+    const found = [...document.querySelectorAll('#insights li')].some(li => /\\b13\\b/.test(li.textContent)), beach = $('#dash-site');
+    beach.value = 'Check Few';
+    beach.dispatchEvent(new Event('change'));
+    await pause(300);
+    const drawn = [...document.querySelectorAll('#chart-litter .pt')].map(p => (p.querySelector('.event') ? 'line' : p.textContent.match(/\\d+/)[0])).join(); // no column for what was picked up
+    $('#new-obs').click();
+    const words = ['before', 'action'].map(stage => { form.stage.value = stage; form.stage.onchange(); return $('#litter-help').textContent; });
+    $('#obs-cancel').click();
+    $('.tab[data-tab=data]').click();
+    await pause(500);
+    const answer = $('#asked p').textContent.match(/\\d+/g)?.join();
+    $('#asked [data-slide=end]').click();
+    for (let i = 0; i < 60 && !$('#present .ps-end'); i++) await pause(250);
+    const slide = [...document.querySelectorAll('#present .ps-sums b')].map(b => b.textContent).join();
+    $('#present').close();
+    await pause(500);
+    return found && drawn === '18,line,5' && answer === all && slide === all && words[0].length > 40 && words[1].length > 40 && words[0] !== words[1] || [found, drawn, all, answer, slide, ...words].join(' | ');
   })()`);
 
   // The table for Excel: in Greek with ";" between the cells and a decimal comma, or all of it lands in one column. And a
@@ -591,6 +617,18 @@ const app = [
   // The live camera: it answers, learns what it is told, and a photo taken there ends up in a visit.
   [null, "document.querySelector('#live-open').click()", 0],
   ['the live camera does not answer', until("!document.querySelector('#live').classList.contains('waiting') && document.querySelector('#live-name').textContent"), 0],
+  ['the camera does not go on after its cable came out', `(async () => {
+    const devices = navigator.mediaDevices, video = document.querySelector('#live-video'), was = video.srcObject, note = document.querySelector('#live-note');
+    devices.getUserMedia = async () => { throw new DOMException('', 'NotFoundError'); };
+    was.getVideoTracks()[0].dispatchEvent(new Event('ended'));
+    await new Promise(r => setTimeout(r, 300));
+    const said = note.textContent;
+    delete devices.getUserMedia; // the real one is there again
+    devices.dispatchEvent(new Event('devicechange'));
+    for (let i = 0; i < 100 && !(video.srcObject !== was && video.srcObject.active); i++) await new Promise(r => setTimeout(r, 100));
+    return said.length > 10 && !note.textContent && video.srcObject !== was && !was.active || [said, note.textContent, video.srcObject === was, was.active].join(' | ');
+  })()`, 0],
+  ['the camera does not answer after its cable came out', until("!document.querySelector('#live').classList.contains('waiting') && document.querySelector('#live-name').textContent"), 0],
   // It says what it was told at once, and still says so a second later. A few tries: a camera needs a moment for a steady picture.
   ['the AI does not learn from the live camera', `(async () => {
     const bars = [...document.querySelectorAll('#live-bars button')], other = bars.find(b => !b.classList.contains('active')), knows = () => other.classList.contains('active');
@@ -644,6 +682,22 @@ const app = [
     key('Escape');
     if (!$('#present-list').hidden || !$('#present').open) wrong.push('Esc does more than close it');
     return wrong.join(', ') || true;
+  })()`, 0],
+  // The camera of slide 5: "next" on a clicker closes it and goes on.
+  [null, "document.querySelector('#present-at').click(), document.querySelectorAll('#present-list button')[4].click(), document.querySelector('#present .ps-live [data-main]').click()", 0],
+  ['the camera does not open in the presentation', until("document.querySelector('#live[open] #live-video').srcObject"), 0],
+  ['a clicker does not go on from the open camera', `(() => {
+    document.querySelector('#live-close').dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }));
+    return !document.querySelector('#live').open && document.querySelector('#present').open && document.querySelector('#present-at').textContent.startsWith('6 ');
+  })()`, 0],
+  // Two fingers sideways on a trackpad: one slide, however long it rolls on, and never the browser's "back".
+  ['a swipe on a trackpad does not turn one page', `(async () => {
+    const at = () => parseInt(document.querySelector('#present-at').textContent), was = at(), said = [];
+    const swipe = by => { for (let i = 0; i < 9; i++) said.push(document.querySelector('#present-stage').firstElementChild.dispatchEvent(new WheelEvent('wheel', { deltaX: by, deltaY: 3, bubbles: true, cancelable: true }))); return at(); };
+    const there = swipe(25);
+    await new Promise(r => setTimeout(r, 400));
+    const back = swipe(-25), kept = getComputedStyle(document.documentElement).overscrollBehaviorX;
+    return there === was + 1 && back === was && !said.includes(true) && kept === 'none' || [was, there, back, said, kept].join(', ');
   })()`, 0],
   // In Windows' contrast themes: the slides stay as they are, what is chosen is marked, and what speaks with its colour keeps it.
   [null, async ({ send, expect }) => {
@@ -1020,8 +1074,16 @@ const welcome = [
 ];
 await check('/app/#present', 1440, [ // from the website, on a first visit
   ['the link to the presentation does not open it', until("document.querySelector('#present').open && !document.querySelector('#welcome').open"), 0],
+  // The start button of a clicker is F5: it must not load the page anew. And when that happens, the same slide is there again.
+  ['F5 interrupts the presentation', "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true })) === false", 0],
+  [null, ({ send }) => send('Page.bringToFront'), 0], // only a tab in front may fill the screen
+  [null, "for (const key of ['ArrowRight', 'ArrowRight']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))", 0],
+  ['the address does not say which slide is on', "location.hash === '#present-idea'", 0],
+  ['the first press does not fill the screen', until('document.fullscreenElement'), 0],
+  [null, 'location.reload()', 3000],
+  ['a reload ends the presentation', until("document.querySelector('#present').open && document.querySelector('#present-at').textContent.startsWith('3 ') && !document.querySelector('#welcome').open"), 0],
   [null, "document.querySelector('#present').close()", 600],
-  ['no welcome after the presentation', "document.querySelector('#welcome').open", 0],
+  ['no welcome after the presentation', "document.querySelector('#welcome').open && !location.hash", 0],
   ...welcome,
 ]);
 await check('/app/#twin', 390, [ // a page: the welcome waits until they go to another one

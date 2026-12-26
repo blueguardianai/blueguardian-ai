@@ -61,9 +61,10 @@ async function load() {
   ort = await import(new URL(runtime + 'ort.wasm.bundle.min.mjs', APP));
   // The program that runs the model comes along with it, so 100% is all of it.
   const program = ai.find(([url]) => url.endsWith('.wasm')), all = await download([...model, program]), end = all.length - program[1];
-  ort.env.wasm.wasmBinary = all.subarray(end);
+  ort.env.wasm.wasmBinary = all.slice(end); // a copy: the runtime never lets go of it, and a part of `all` would hold all 100 MB
   ort.env.wasm.numThreads = +self.name || (self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency) : 1); // see sw.js, isolated()
   const session = await ort.InferenceSession.create(all.subarray(0, end));
+  all.buffer.transfer?.(0); // the runtime has its own copy: free these 100 MB now, not when the browser next tidies up
   postMessage({ progress: null });
   return session;
 }

@@ -1,7 +1,7 @@
 // Presentation: the project on a big screen, in slides made from the app's own data. The arrow keys, a clicker
 // (Page Up / Page Down), a click or a swipe move it, B or . makes the screen black, Esc ends it. The number of the slide opens
 // the list of all of them, for the questions afterwards. For a stand at an exhibition it runs by itself, and as a PDF it can be
-// handed in.
+// handed in. The address says which slide is on (#present-twin): loaded anew, it goes on from there.
 import { t, lang } from './i18n.js';
 import { plot } from './charts.js';
 import { waysHtml } from './ideas.js';
@@ -52,7 +52,7 @@ export function tested({ all, table }, { CLASSES, cname }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, kit, warm, space, coast, twin, plan, ways, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, warm, space, coast, twin, plan, ways, sums, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   first = Math.max(0, PROTOTYPES.findIndex(p => p.id === ways?.from.ways[0].models[0]));
@@ -104,7 +104,8 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <div>${head('3D Innovation Lab', t('prLab', { n: PROTOTYPES.length }))}<div class="ps-models">${PROTOTYPES.map((p, i) => `<button type="button" data-model="${i}" style="--i:${i}" aria-label="${L(p.name)}"><img src="img/lab-${p.id}.jpg" alt=""></button>`).join('')}</div>
         <p>${t('prGame')}</p></div></section>`,
       enter: printModels },
-    { id: 'end', stay: 12, html: `<section class="ps ps-two ps-end">${waves}<div>${head(t('prEvery'), t('prNow'))}<p class="ps-lead">${t('prFree')}</p><p class="ps-url">${link}</p><p class="ps-thanks">${t('prThanks')}</p></div><figure class="ps-qr">${qr}</figure></section>` },
+    { id: 'end', stay: 12, html: `<section class="ps ps-two ps-end${sums.length ? ' own' : ''}">${waves}<div>${head(t('prEvery'), t('prNow'))}<p class="ps-lead">${t('prFree')}</p><p class="ps-url">${link}</p>
+        ${sums.length ? `<div class="ps-sums"><p>${t('prSoFar')}</p><ul>${sums.map(({ n, says }) => `<li><b>${n}</b>${says}</li>`).join('')}</ul></div>` : ''}<p class="ps-thanks">${t('prThanks')}</p></div><figure class="ps-qr">${qr}</figure></section>` },
   ].filter(Boolean);
 }
 
@@ -192,6 +193,7 @@ function go(i) {
   stage.innerHTML = slides[i].html;
   leave = slides[i].enter?.(stage.firstElementChild);
   place();
+  try { history.replaceState(null, '', `#present-${slides[i].id}`); } catch {} // Safari: not more than 100 times in 30 seconds
   dlg.style.setProperty('--done', (i + 1) / slides.length);
   Object.assign(document.createElement('div'), { innerHTML: slides[i + 1]?.html ?? '' }); // its pictures load now, not when it comes
   slides[i + 1]?.soon?.();
@@ -254,8 +256,9 @@ async function fill() {
     await navigator.keyboard?.lock?.(['Escape']);
   } catch {} // not on an iPhone, or not asked by a press: it fills the window instead
 }
-let filled = false; // was it on the full screen? After a question of the browser, or its print window, the next press brings it back
-const refill = () => { if (filled && dlg.open && !document.fullscreenElement && !making && !asked()) fill(); };
+// Whoever comes by a link, or loads the page again, has pressed nothing yet, and a question of the browser or its print window
+// takes the full screen away: the next press brings it.
+const refill = () => { if (dlg.open && !document.fullscreenElement && !making && !asked()) fill(); };
 const asked = () => kitAsks() || document.querySelector('#live[open].waiting'); // may we use the camera, or which board?
 
 // data: see present() in app.js; it may take a moment, but full screen has to be asked for while the press is fresh.
@@ -263,7 +266,6 @@ const asked = () => kitAsks() || document.querySelector('#live[open].waiting'); 
 export async function openPresent(a, data, start) {
   app = a;
   await fill();
-  filled = !!document.fullscreenElement;
   slides = build(await data);
   if (dlg.open) return;
   dlg.showModal();
@@ -276,7 +278,7 @@ export async function openPresent(a, data, start) {
 dlg.onclose = () => {
   leave?.();
   leave = null;
-  auto = filled = false;
+  auto = false;
   clearTimeout(next);
   setTimeout(() => dlg.open || (stage.innerHTML = paper.innerHTML = ''), 300); // it fades out first
   stayAwake(false);
@@ -295,9 +297,16 @@ document.addEventListener('fullscreenchange', () => { // left full screen: with 
 
 // The keys, wherever the focus is: a button that goes away (the kit's, once it is connected) leaves it on the page itself.
 document.addEventListener('keydown', e => {
+  if (dlg.open && e.key === 'F5' && !e.ctrlKey) e.preventDefault(); // the start button of a clicker, as PowerPoint wants it
+  if (dlg.open && $('#live[open]') && ['PageDown', 'PageUp'].includes(e.key)) { // with the object in one hand and the clicker in the other
+    for (const over of ['#why', '#live']) $(over).close();
+    if (e.key === 'PageDown') go(at + 1);
+    return e.preventDefault();
+  }
   if (!dlg.open || !(dlg.contains(e.target) || e.target === document.body) || $('#live[open], #why[open]')) return;
   press(e);
-  awake();
+  if (e.defaultPrevented) awake(); // a key it knows: not Alt+Tab
+  else later(60);
 });
 function press(e) {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyP') { e.preventDefault(); return void print16x9(); }
@@ -331,9 +340,20 @@ stage.onclick = e => {
   if (!list.hidden) showList(false);
   else if (!swiped && !e.target.closest('button, a, input, .see')) go(at + 1);
 };
+// Two fingers sideways on a trackpad: one slide for every swipe, however long it rolls on. To the browser they would mean "back",
+// away from here.
+let swept = 0, rolled = 0; // how far, and when it last moved
+stage.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.ctrlKey) return;
+  e.preventDefault();
+  const before = e.timeStamp - rolled > 150 ? 0 : swept;
+  rolled = e.timeStamp;
+  swept = before + e.deltaX;
+  if (Math.abs(before) < 60 && Math.abs(swept) >= 60) { go(at + Math.sign(swept)); later(60); }
+}, { passive: false });
 $('#present-next').onclick = () => go(at + 1);
 $('#present-back').onclick = () => go(at - 1);
-$('#present-auto').onclick = e => { e.stopPropagation(); runs(!auto); stage.focus({ preventScroll: true }); };
+$('#present-auto').onclick = e => { e.stopPropagation(); runs(!auto); refill(); stage.focus({ preventScroll: true }); };
 $('#present-pdf').onclick = print16x9;
 $('#present-close').onclick = () => dlg.close();
 const awake = () => { later(60); refill(); }; // somebody is looking around: it waits a minute

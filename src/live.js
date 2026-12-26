@@ -53,6 +53,7 @@ async function start() {
     const media = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...(chosen ? { deviceId: { ideal: chosen } } : { facingMode: 'environment' }) } });
     if (mine !== turn) return media.getTracks().forEach(track => track.stop()); // closed while the browser was asking
     stream = media;
+    media.getVideoTracks()[0].onended = start; // its cable came out, or another program took it: another camera goes on, or it is said
     // A camera that faces the person shows a mirror image, as everywhere. Only on screen: the AI reads the real one.
     video.classList.toggle('mirror', media.getVideoTracks()[0].getSettings().facingMode !== 'environment');
     video.srcObject = media;
@@ -196,5 +197,7 @@ dlg.onclose = () => { // pictures that were taken always go to a visit: closing 
   shots = [];
   if (photos.length) app.keep(photos);
 };
+// The cable is in again.
+navigator.mediaDevices?.addEventListener('devicechange', () => dlg.open && !stream && document.visibilityState === 'visible' && start());
 // Out of sight the camera is off, so its light goes out too.
 document.addEventListener('visibilitychange', () => { if (dlg.open) { if (document.visibilityState === 'visible') start(); else stop(); } });

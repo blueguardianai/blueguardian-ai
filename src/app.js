@@ -1,6 +1,6 @@
 import { Scorer, predict, softmax, dot } from './ai/predict.js';
 import { snapshot, mergeVisits, unsaved, recover } from './store.js';
-import { rounds, complete, latestRound, change } from './stats.js';
+import { rounds, complete, latestRound, change, surveys } from './stats.js';
 import { pace, passes, enough } from './plan.js';
 import { planName, paceSays, onDay } from './ahead.js';
 import { t, lang, translate, inMonth } from './i18n.js';
@@ -343,8 +343,10 @@ function sites() {
   return m; // site name -> latest observation, the beach visited last first
 }
 const visitsAt = site => db.observations.filter(o => o.site === site).sort((a, b) => a.date.localeCompare(b.date));
-// The visit (oldest first) that says how much litter lies there. What an action picked up says so only if nothing else does.
-const lastCount = v => v.findLast(o => o.litter != null && o.stage !== 'action') ?? v.findLast(o => o.litter != null);
+const lastCount = visits => surveys(visits).at(-1); // oldest first: the visit that says how much litter lies there now
+// The school's own clean-ups that say how many pieces they picked up, and how many that is.
+const cleanUps = visits => visits.filter(o => !o.demo && o.stage === 'action' && o.litter);
+const pickedUp = visits => cleanUps(visits).reduce((n, o) => n + o.litter, 0);
 
 // The beach somebody chose, or recorded last, is the one every page shows, also after a reload.
 const chooseSite = site => { sessionStorage.site = site; sessionStorage.removeItem('twin'); };
@@ -441,12 +443,13 @@ const thumbs = (o, cls = '') =>
 const MORE = SENSED.filter(k => k !== 'temp' && k !== 'ph'); // what else a kit may measure: a visit has only what was measured
 const inUnit = (k, n) => show2(n) + SENSORS[k].unit;
 const inItems = n => `${show2(n)} ${t(n === 1 ? 'item' : 'items')}`;
+const itemsOf = o => (o.stage === 'action' ? `${show2(o.litter)} ${t('twinPicked', { n: o.litter })}` : inItems(o.litter)); // of a visit
 // `o` is a local visit or a shared one; both carry temp, ph and litter.
 const metrics = o => [
   o.temp != null && `<span>${icon('thermometer')}${show2(o.temp)}&nbsp;°C</span>`,
   o.ph != null && `<span>${icon('droplet')}pH ${show2(o.ph)}</span>`,
   MORE.some(k => o[k] != null) && `<span class="types">${MORE.filter(k => o[k] != null).map(k => `${t(SENSORS[k].name)}&nbsp;${inUnit(k, o[k])}`).join('&nbsp;· ')}</span>`,
-  o.litter != null && `<span>${icon('trash')}${inItems(o.litter)}</span>`,
+  o.litter != null && `<span>${icon('trash')}${itemsOf(o)}</span>`,
   o.items && Object.keys(o.items).length && `<span class="types">${Object.entries(o.items).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([k, n]) => `${t('it_' + k)}&nbsp;${show2(n)}`).join('&nbsp;· ')}</span>`,
 ].filter(Boolean).join('');
@@ -1009,6 +1012,8 @@ function insights(only) {
     const from = !i && origins([counted(v)]), top = from.n >= 20 && from.ways[0];
     if (top) out.push({ go: 'ideas', site, text: t('insWay', { site: esc(site), from: top.from[lang === 'el' ? 0 : 1], pct: Math.round(top.share * 100) }) });
   }
+  const all = only ? visitsAt(only) : db.observations, picked = pickedUp(all);
+  if (picked > 1) out.push({ tone: 'good', text: t('insDone', { n: cleanUps(all).length, m: inItems(picked) }) });
   if (only) return out;
   const todo = allPhotos().filter(p => !p.label && p.emb).length;
   if (todo) out.push({ tone: 'todo', text: t('insTodo', { n: todo }), go: 'ai' });
@@ -1068,11 +1073,12 @@ const euLimit = () => ({ value: EU_LIMIT, labels: t('euLimit', { limit: EU_LIMIT
 function beachCharts(site) {
   const obs = visitsAt(site), named = o => (o.stage === 'monitor' ? '' : stage(o.stage));
   const say = (o, value) => [fmtDay(o.date), named(o), value].filter(Boolean).join(' · ');
+  const lying = surveys(obs); // what a clean-up picked up is no litter there: a line instead of a column, if other visits have a count
   let year; // written under the first visit of each year
   const visits = obs.filter(o => o.litter != null || o.stage === 'action').map(o => {
     const y = new Date(o.date).getFullYear(), under = named(o) || (y === year ? '' : `${y}`);
     year = y;
-    return { value: o.litter, mark: o.litter == null, stage: o.stage !== 'monitor', labels: [dayMonth(o.date), under], say: say(o, o.litter != null && inItems(o.litter)) };
+    return { value: lying.includes(o) ? o.litter : null, mark: !lying.includes(o), stage: o.stage !== 'monitor', labels: [dayMonth(o.date), under], say: say(o, o.litter != null && itemsOf(o)) };
   });
   const over = (key, format, more) => {
     const points = obs.filter(o => o[key] != null).map(o => ({ value: o[key], at: +new Date(o.date), label: dayMonth(o.date), say: say(o, format(o[key])) }));
@@ -1241,7 +1247,10 @@ $('#obs-form').addEventListener('invalid', e => {
   fold.open = true;
   setTimeout(() => $('#obs-form').reportValidity(), 350); // once the fold is all open (style.css), the browser can
 }, true);
-form.stage.onchange = () => { $('#stage-help').textContent = t('stageHelp_' + form.stage.value); };
+form.stage.onchange = () => {
+  $('#stage-help').textContent = t('stageHelp_' + form.stage.value);
+  $('#litter-help').textContent = t(form.stage.value === 'action' ? 'litterPicked' : 'litterHelp');
+};
 form.site.onchange = () => {
   if (!draft) return; // also sent when the form closes
   const prev = sites().get(form.site.value.trim());
@@ -1639,7 +1648,7 @@ function delta(label, a, b, { unit = '', pct = false, better = false, points = f
   const c = change(a, b);
   if (!c) return '';
   const tone = !better || !c.diff ? '' : c.diff < 0 ? 'good' : 'bad';
-  const by = !c.diff ? t('noChange') : pct && c.pct != null ? `${signed(c.pct, 0)}%` : points ? t('points', { n: signed(c.diff, 0) }) : signed(c.diff, 2) + unit;
+  const by = !c.diff ? t('noChange') : pct && c.pct != null ? `${signed(c.pct, 0)}%` : points ? t(Math.round(Math.abs(c.diff)) === 1 ? 'points1' : 'points', { n: signed(c.diff, 0) }) : signed(c.diff, 2) + unit;
   return `<div class="delta ${tone}"><span>${label}</span><b>${show2(a)}${unit} → ${show2(b)}${unit}</b><small>${by}</small></div>`;
 }
 const deltas = ({ before, after }, litter = true) =>
@@ -1729,6 +1738,13 @@ async function renderTwin() {
 
 // ---------- presentation ----------
 
+// What the school itself has done so far, in numbers: for the last slide, the poster and the jury's first question.
+function soFar() {
+  const own = ownVisits();
+  return [['visits', own.length], ['beaches', new Set(own.map(o => o.site)).size], ['photos', own.flatMap(o => o.photos).length], ['picked', pickedUp(own)]]
+    .filter(([, n]) => n).map(([what, n]) => ({ n: show2(n), says: t('so_' + what, { n }) }));
+}
+
 // The slides (present.js) show the school's own photos and results; the example's where there are none yet.
 async function slideData() {
   const real = o => !o.demo, photos = allPhotos().filter(p => p.emb), mine = photos.some(p => !p.obs.demo) ? photos.filter(p => !p.obs.demo) : photos;
@@ -1762,6 +1778,7 @@ async function slideData() {
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
     twin, space, coast, warm: water && { ...water, name: shore.site, demo: shore.demo }, plan: { ...plan, demo: !own }, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    sums: soFar(),
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, says: show2(done[s].litter), photo: typical(done[s]), visit: done[s].date ? done[s] : twin.visits.findLast(o => o.stage === s && o.litter != null) })) },
   };
@@ -1990,7 +2007,7 @@ function showCommunity(visits, firstLoad) {
     (schoolVisits.length ? tile(new Set(schoolVisits.map(v => v.school)).size, t('schools')) : '') +
     (measured.length ? tile(`${measured.filter(b => b.latest.litter > EU_LIMIT).length}/${measured.length}`, t('overLimit')) : '') +
     (counted ? tile(counted, t('litterCounted')) : '');
-  comYears = [...new Set(visits.filter(v => v.litter != null).map(v => +v.visited_at.slice(0, 4)))].sort((a, b) => a - b);
+  comYears = [...new Set(comBeaches.flatMap(b => b.surveys).map(v => +v.visited_at.slice(0, 4)))].sort((a, b) => a - b);
   const slider = $('#years');
   stopYears();
   slider.max = comYears.length;
@@ -2024,7 +2041,7 @@ function drawPins() {
   comPins.clear();
   let shown = 0;
   for (const b of comFound().filter(b => b.lat != null).sort((x, y) => (y.latest?.litter ?? 0) - (x.latest?.litter ?? 0))) { // the small pins last, on top
-    const of = year ? b.visits.filter(v => v.litter != null && +v.visited_at.slice(0, 4) === year) : null;
+    const of = year ? b.surveys.filter(v => +v.visited_at.slice(0, 4) === year) : null;
     if (of && !of.length) continue;
     const litter = of ? Math.round(of.reduce((s, v) => s + v.litter, 0) / of.length) : b.latest?.litter;
     const pin = pinAt(comMap, [b.lat, b.lon], litter)
@@ -2075,7 +2092,8 @@ function groupBeaches(visits) {
   }
   for (const b of m.values()) {
     b.visits.sort((x, y) => y.visited_at.localeCompare(x.visited_at));
-    b.latest = lastCount(b.visits.toReversed());
+    b.surveys = surveys(b.visits);
+    b.latest = b.surveys[0];
     b.school = b.visits.some(v => !isPreset(v));
     b.text = fold([b.site, ...b.visits.flatMap(v => [v.name, v.area, isPreset(v) ? '' : v.school].flat())].filter(Boolean).join(' '));
   }
@@ -2084,7 +2102,7 @@ function groupBeaches(visits) {
 
 function beachCard(b) {
   const n = b.latest?.litter;
-  const hist = b.visits.filter(v => v.litter != null).slice(0, 12).reverse(); // oldest first, like a chart
+  const hist = b.surveys.slice(0, 12).reverse(); // oldest first, like a chart
   const top = Math.max(...hist.map(v => v.litter), 1);
   const photo = b.visits.flatMap(v => v.shared_photos ?? [])[0];
   return `<button type="button" class="beach-card ${tone(n)}" data-site="${esc(b.site)}">
@@ -2147,10 +2165,9 @@ beachDlg.onclick = e => { if (e.target === beachDlg) beachDlg.close(); }; // bac
 function openBeach(site) {
   const b = comBeaches.find(x => x.site === site);
   if (!b) return;
-  const surveys = b.visits.filter(v => v.litter != null);
-  const n = b.latest?.litter;
-  const mean = key => { const xs = b.visits.map(v => v[key]).filter(x => x != null); return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null; };
-  const avgLitter = mean('litter'), temp = mean('temp'), ph = mean('ph');
+  const history = b.surveys, n = b.latest?.litter;
+  const mean = (key, of = b.visits) => { const xs = of.map(v => v[key]).filter(x => x != null); return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null; };
+  const avgLitter = mean('litter', history), temp = mean('temp'), ph = mean('ph');
   const avgOf = key => { // item groups or materials per 100 m, averaged over the records that list them
     const rs = b.visits.filter(v => v[key]), sum = {};
     for (const v of rs) for (const [k, x] of Object.entries(v[key])) sum[k] = (sum[k] ?? 0) + x;
@@ -2159,7 +2176,7 @@ function openBeach(site) {
   const items = avgOf('items').filter(([k]) => k !== 'other').slice(0, 6);
   const mats = avgOf('materials'), matSum = mats.reduce((s, [, x]) => s + x, 0);
   const pct = x => `${Math.round((x / matSum) * 100)}%`;
-  const top = Math.max(...surveys.map(v => v.litter), 1);
+  const top = Math.max(...history.map(v => v.litter), 1);
   const photos = b.visits.flatMap(v => (v.shared_photos ?? []).map(p => sharedPhotoUrl(p.path)));
   const schools = b.visits.filter(v => !isPreset(v));
   const mine = new Set(db.observations.map(o => o.shared?.id));
@@ -2184,9 +2201,9 @@ function openBeach(site) {
     ${cmp ? `<h3>${t('compareTitle')}</h3><ul class="b-items b-cmp">${bars.map(([label, x], i) => `
       <li class="${tone(x)}${i ? '' : ' me'}" style="--v:${(x / barTop).toFixed(3)}"><span>${label}</span><i></i><b>${show2(x)}</b></li>`).join('')}</ul>
       <p class="hint">${t('cmpRank', { k: cmp.dirtier, of: cmp.of })}</p>` : ''}
-    ${surveys.length > 1 || surveys[0]?.temp != null ? `<h3>${t('historyTitle')}</h3><ol class="b-history">${surveys.map(v => `
+    ${history.length > 1 || history[0]?.temp != null ? `<h3>${t('historyTitle')}</h3><ol class="b-history">${history.map(v => `
       <li class="${tone(v.litter)}" style="--v:${(v.litter / top).toFixed(3)}">
-        <span>${fmtDay(v.visited_at)}<small>${isPreset(v) ? t('kind_' + (v.kind ?? 'study')) + (v.sections ? ` · ${t('nSections', { n: v.sections })}` : '') : esc(v.school)}</small></span>
+        <span>${fmtDay(v.visited_at)}<small>${isPreset(v) ? t('kind_' + (v.kind ?? 'study')) + (v.sections ? ` · ${t('nSections', { n: v.sections })}` : '') : esc(v.school) + (v.stage === 'monitor' ? '' : ` · ${stage(v.stage)}`)}</small></span>
         <i></i><b>${show2(v.litter)}</b>
         <small class="env">${[v.temp != null && `${fmtNum(v.temp, 1)}&nbsp;°C`, v.ph != null && `pH&nbsp;${fmtNum(v.ph, 2)}`].filter(Boolean).join(' · ')}</small>
       </li>`).join('')}</ol>` : ''}
@@ -2240,7 +2257,7 @@ async function shareBeach(b) {
   const canvas = await beachPicture({
     name: b.name, area: b.area, number: show2(n), tone: tone(n), when: t('cardItems', { date: fmtDay(b.latest.visited_at) }),
     means: n > EU_LIMIT ? t('timesOver', { x: timesLimit(n) }) : t('underLimit'),
-    bars: b.visits.filter(v => v.litter != null).slice(0, 10).reverse()
+    bars: b.surveys.slice(0, 10).reverse()
       .map(v => ({ value: v.litter, tone: tone(v.litter), label: new Date(v.visited_at).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }) })),
     from: b.school ? b.visits.find(v => !isPreset(v)).school : t('cardSource'),
   });
@@ -2251,7 +2268,7 @@ async function shareBeach(b) {
 
 function renderData() {
   checkOffline();
-  if (!$('#asked').firstChild) renderAsked();
+  renderAsked();
   $('#storage-text').textContent = t('storage_' + api.platform) + (forgets ? ' ' + t('storageForgets') : '');
   $('#demo-toggle').textContent = t(hasDemo() ? 'demoRemove' : 'demoLoad');
 }
@@ -2307,13 +2324,16 @@ const TRIES = [
   ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
 ];
 // What a jury may ask, with short answers from the app's own numbers and the slide that shows it: to rehearse with.
-const ASKED = { limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', energy: null, warm: 'warm', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', new: 'idea', cost: 'end', all: null, offline: 'end', made: null, next: 'plan' };
+const ASKED = { done: 'end', limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', energy: null, warm: 'warm', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', new: 'idea', cost: 'end', all: null, offline: 'end', made: null, next: 'plan' };
+let asked; // as they stand there. What somebody has opened stays open, as long as nothing in them has changed
 async function renderAsked() {
   await refReady;
-  const { all } = MEASURED, { lat, lon } = seaPlace(), share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;
-  const facts = { limit: { n: refBeaches.length, over }, warm: seaChart(lat, lon)?.facts, right: { n: all.photos, right: share(all.right), litter: share(all.litter) }, trained: { of: CLASSES[0].prompts.length } };
-  $('#asked').innerHTML = Object.entries(ASKED).filter(([k]) => k !== 'warm' || facts.warm).map(([k, slide]) => `<details><summary>${t('q_' + k)}</summary><p>${t('a_' + k, facts[k])}</p>
+  const done = soFar(), { all } = MEASURED, { lat, lon } = seaPlace(), share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;
+  const facts = { done: done.length && { list: done.map(d => `${d.n} ${d.says}`).join(', ') }, limit: { n: refBeaches.length, over }, warm: seaChart(lat, lon)?.facts, right: { n: all.photos, right: share(all.right), litter: share(all.litter) }, trained: { of: CLASSES[0].prompts.length } };
+  const html = Object.entries(ASKED).filter(([k]) => !['done', 'warm'].includes(k) || facts[k]).map(([k, slide]) => `<details><summary>${t('q_' + k)}</summary><p>${t('a_' + k, facts[k])}</p>
     ${slide ? `<button type="button" class="link" data-slide="${slide}">${t('askedSlide', { name: slideName(slide) })}${icon('arrow')}</button>` : ''}</details>`).join('');
+  if (html === asked) return;
+  $('#asked').innerHTML = asked = html;
   document.querySelectorAll('#asked [data-slide]').forEach(b => { b.onclick = () => present(b.dataset.slide); });
 }
 addEventListener('beforeprint', () => {
@@ -2367,7 +2387,8 @@ $('#export').onclick = async () => {
   const head = [t('fBeach'), t('fDate'), t('fStage'), t('lat'), t('lon'), t('fTemp'), 'pH', ...more.map(k => `${t(SENSORS[k].name)} (${SENSORS[k].unit.trim()})`), t('fLitter'), ...kinds.map(k => t('it_' + k)), t('photos'), ...CLASSES.map(cname), t('fNotes')];
   // Excel reads such a file the way the country writes numbers: with a decimal comma, as in Greece, ";" stands between the cells.
   const comma = lang === 'el' || (0.5).toLocaleString().includes(','), sep = comma ? ';' : ',';
-  const q = v => (v == null ? '' : typeof v === 'number' ? (comma ? `${v}`.replace('.', ',') : v) : /[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const words = v => (/^[-+=@]/.test(v) ? ` ${v}` : v); // a note that begins with a dash: Excel would work it out like a formula
+  const q = v => (v == null ? '' : typeof v === 'number' ? (comma ? `${v}`.replace('.', ',') : v) : /[",;\n]/.test(v) ? `"${words(v).replace(/"/g, '""')}"` : words(v));
   const rows = visits.toSorted((a, b) => a.date.localeCompare(b.date)).map(o => {
     const s = classShare([o]);
     return [o.site, o.date.replace('T', ' '), stage(o.stage), o.lat, o.lon, o.temp, o.ph, ...more.map(k => o[k]), o.litter, ...kinds.map(k => (o.items ? o.items[k] ?? 0 : null)), s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
@@ -2505,7 +2526,7 @@ else if (hash.startsWith('model-')) { show('ideas'); openModel(hash.slice(6)); }
 else if (Object.hasOwn(pages, hash)) show(hash); // e.g. app/#community from the website
 else if (hash === 'space') { goUp = true; show('twin'); }
 else if (hash === 'plan') { goAhead = true; show('twin'); }
-else if (hash === 'present') { render(); present(); }
+else if (hash.split('-')[0] === 'present') { render(); present(hash.slice(8)); } // its slide: present-twin
 else if (hash === 'live') show('ai');
 else render();
 document.documentElement.classList.add('started'); // the page is up: see .no-start

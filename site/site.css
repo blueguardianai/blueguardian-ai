@@ -126,7 +126,7 @@ footer b { color: var(--text); }
   }
   /* Dropdown morph: the sheet grows out of the menu button's corner and folds back into it. */
   .nav nav:popover-open { display: flex; transition-duration: .3s; @starting-style { opacity: 0; scale: .97; clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round 12px); } }
-  .nav nav:not(:popover-open) { opacity: 0; scale: .97; clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round 12px); transition-duration: .2s; }
+  .nav nav:not(:popover-open) { display: none; opacity: 0; scale: .97; clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round 12px); transition-duration: .2s; }
   .nav nav a { padding: 12px 14px; font-size: 16.5px; color: var(--text); border-radius: 12px; }
   .nav nav .menu-app { display: flex; margin-top: 6px; color: var(--on-accent); }
 }

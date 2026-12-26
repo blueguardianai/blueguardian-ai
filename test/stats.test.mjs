@@ -1,6 +1,6 @@
 // node test/stats.test.mjs
 import assert from 'node:assert/strict';
-import { rounds, complete, latestRound, change } from '../src/stats.js';
+import { rounds, complete, latestRound, change, surveys } from '../src/stats.js';
 
 const visits = (...list) => list.map(([stage, litter], i) => ({ stage, litter, date: `2026-0${i + 1}-01T10:00` }));
 const shape = rs => rs.map(r => ['before', 'action', 'after'].map(s => r[s]?.litter ?? '-').join(' ')).join(' | ');
@@ -29,6 +29,12 @@ assert.equal(latestRound(rs).before.litter, 100);
 assert.equal(shape(rounds(visits(['before', 9], ['after', 1], ['action', 0]))), '9 - 1 | - 0 -');
 assert.deepEqual(rounds(visits(['monitor', 5])), []);
 assert.equal(latestRound([]), undefined);
+
+// What an action picked up does not lie there any more. It counts only where there is nothing else.
+const litter = vs => surveys(vs).map(o => o.litter);
+assert.deepEqual(litter(visits(['before', 46], ['action', 39], ['after', 7], ['monitor', null])), [46, 7]);
+assert.deepEqual(litter(visits(['action', 39], ['action', null])), [39]);
+assert.deepEqual(litter([]), []);
 
 assert.deepEqual(change(46, 7), { diff: -39, pct: -85 });
 assert.deepEqual(change(8.05, 8.1), { diff: 0.05, pct: 1 });

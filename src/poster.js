@@ -13,7 +13,7 @@ const short = s => (s.length > 24 ? `${s.slice(0, 23).trimEnd()}…` : s);
 const sea = ({ temp, ph }) => [temp != null && `${num(temp)}\u00a0°C`, ph != null && `pH\u00a0${num(ph)}`].filter(Boolean).join('<br>'); // what was measured in the water on that day
 const part = (name, kicker, title, body) => `<section class="po-${name}"><p class="po-kicker">${kicker}</p><h3>${title}</h3>${body}</section>`;
 
-function sheet({ greece, refs, own, limit, result, measured, plan: next, kit, ways, school, link, qr }, app) {
+function sheet({ greece, refs, own, limit, result, measured, plan: next, kit, ways, sums, school, link, qr }, app) {
   const plan = next?.demo && !result.demo ? null : next; // the example's year has no place next to the school's own result
   const { esc, icon, url } = app, { all } = measured, share = n => Math.round(n / all.photos * 100), weeks = plan && PLANS[bestPlan(plan)], says = plan && planSays(plan, weeks);
   const over = refs.filter(b => b.litter > limit).length, median = refs.map(b => b.litter).sort((a, b) => a - b)[refs.length >> 1];
@@ -21,7 +21,7 @@ function sheet({ greece, refs, own, limit, result, measured, plan: next, kit, wa
     <header>${waves}<div><p class="po-kicker">${esc(school)}</p><h1>BlueGuardian AI</h1><p>${t('tagline')}</p></div>
       <figure>${qr}<figcaption><b>${t('prNow')}</b>${link}</figcaption></figure></header>
     <section class="po-result ${result.pct < 0 ? 'good' : 'bad'}">
-      <h2><b>${result.pct < 0 ? '−' : '+'}${Math.abs(result.pct)}%</b><span>${t('prLess')}<small>${esc(result.site)}${result.demo ? ` · ${t('example')}` : ''}</small></span></h2>
+      <h2><b>${result.pct < 0 ? '−' : '+'}${Math.abs(result.pct)}%</b><span>${t('prLess')}<small>${esc(result.site)}${result.demo ? ` · ${t('example')}` : `</small><small class="po-sums">${t('prSoFar')}: ${sums.map(({ n, says }) => `${n}\u00a0${says}`).join(', ')}`}</small></span></h2>
       <div style="--digits:${`${result.top}`.length}">${result.sides.map(s => `<figure class="${s.stage}">${s.photo ? `<img src="${url(s.photo)}" alt="">` : ''}
         <figcaption><b>${s.says}</b><span>${s.name}<small>${day(s.visit.date)}</small></span></figcaption></figure>`).join('')}</div>
       <p class="po-note">${t('prPer100', { limit })} <span></span></p></section>
