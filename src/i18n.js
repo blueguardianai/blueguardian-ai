@@ -310,6 +310,7 @@ const T = {
   zoomIn: ['Μεγέθυνση', 'Zoom in'],
   zoomOut: ['Σμίκρυνση', 'Zoom out'],
   mapFull: ['Πλήρης οθόνη', 'Full screen'],
+  mapTwo: ['Μετακινήστε τον χάρτη με δύο δάχτυλα', 'Move the map with two fingers'],
   mapMe: ['Η θέση μου', 'My location'],
   mapNoCount: ['χωρίς μέτρηση', 'not counted'],
   photoOf: ['Φωτογραφία {i} από {n}', 'Photo {i} of {n}'],

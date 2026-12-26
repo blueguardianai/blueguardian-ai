@@ -22,6 +22,7 @@ async function openTab(label, width) {
     if (!url || url.startsWith(ORIGIN)) failures.push(`${label}: ${d.exception?.description ?? d.text}`); // not third-party scripts
   } });
   await tab.send('Log.enable');
+  if (width < 600) await tab.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); // a phone
   const ask = expression => {
     let late;
     return Promise.race([tab.js(expression), new Promise((_, no) => { late = setTimeout(() => no(new Error(`no answer in ${LIMIT} seconds`)), LIMIT * 1000); })]).finally(() => clearTimeout(late));
@@ -161,6 +162,7 @@ const windowSticksOut = id => `(() => {
     let up = e.parentElement;
     while (up !== dlg && !/auto|scroll/.test(getComputedStyle(up).overflowY)) up = up.parentElement;
     const beyond = up === dlg ? box.top < frame.top - 1 || box.bottom > frame.bottom + 1 : !up.scrollTop && box.top < up.getBoundingClientRect().top - 1; // above the top of a box that scrolls
+    if (matchMedia('(pointer: coarse)').matches && e.matches('input:not([type=range]), select, textarea') && parseFloat(s.fontSize) < 16) wrong.push('an iPhone zooms in on the field ' + (e.name || e.id));
     if (beyond && e.matches('button, a, input, p, li, h2, h3, small')) wrong.push('out of reach: "' + (e.textContent.trim() || e.id).slice(0, 30) + '"');
     if (box.right > Math.min(frame.right, fold.right) + 1 || box.left < Math.max(frame.left, fold.left) - 1 || (e.scrollWidth > e.clientWidth + 1 && (words || /auto|scroll/.test(s.overflowX))))
       wrong.push(e.tagName.toLowerCase() + '#' + e.id + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
@@ -1268,7 +1270,16 @@ const app = [
     }
     return wrong.join(', ') || true;
   })()`, 0],
-  ['the button of the open page does not go to its top at once', `(() => { // with a transition Safari would show an empty page afterwards
+  ['a finger beside the open menu does not close it', `(async () => { // iPhones before iOS 18.3 do not do so by themselves
+    const menu = document.querySelector('#more'), button = document.querySelector('#more-open'), finger = at => at.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    if (!button.getClientRects().length) return true; // no such menu on a wide screen
+    button.click();
+    finger(menu.querySelector('.tab')), finger(button);
+    const stays = menu.matches(':popover-open');
+    finger(document.querySelector('.page.active h1'));
+    return stays && !menu.matches(':popover-open');
+  })()`, 300],
+  ['the button of the open page does not go to its top at once', `(() => {
     const main = document.querySelector('main'); let changes = 0;
     document.startViewTransition = change => { changes++; change(); return { ready: Promise.resolve() }; };
     main.scrollTop = 200;
@@ -1278,6 +1289,45 @@ const app = [
   })()`, 0],
   [null, "document.querySelector('[data-tab=community]').click()", 6000],
   ['the community list is empty', "document.querySelectorAll('#com-list .beach-card').length > 0", 0],
+  // A map does not hold up whoever wants to go on: one finger scrolls the page, two move the map, and the wheel zooms only a map that the
+  // mouse has moved over, not one that came under it.
+  [null, async ({ send, js, expect }) => {
+    const map = "document.querySelector('#com-map')";
+    const look = () => js(`(() => { const box = ${map}.getBoundingClientRect(), pin = ${map}.querySelector('.pin').getBoundingClientRect();
+      return { page: Math.round(document.querySelector('main').scrollTop), pin: Math.round(pin.x - box.x) + ',' + Math.round(pin.y - box.y), x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }; })()`);
+    const says = (what, right, ...seen) => expect(what, JSON.stringify(right || seen.map(s => `page ${s.page}, pin ${s.pin}`).join(' -> ')));
+    if (await js("matchMedia('(pointer: coarse)').matches")) {
+      await js(`${map}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
+      await sleep(1500);
+      const { x, y } = await look(), fingers = (type, ...at) => send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+      const move = async (by, ...from) => {
+        for (let i = 0; i <= 10; i++) await fingers(i ? 'touchMove' : 'touchStart', ...from.map(([x, y]) => [x, y + by * i / 10])), await sleep(16);
+        await fingers('touchEnd');
+        await sleep(1200);
+        return look();
+      };
+      const a = await look(), b = await move(-90, [x, y]), c = await move(60, [x - 40, b.y], [x + 40, b.y]);
+      await says('one finger on a map does not scroll the page, or moves the map', b.page > a.page && b.pin === a.pin, a, b);
+      await says('two fingers on a map do not move it, or scroll the page', c.page === b.page && c.pin !== b.pin, b, c);
+    } else {
+      const wheel = deltaY => send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 800, y: 450, deltaX: 0, deltaY }), mouse = x => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 450 });
+      await js("document.querySelector('main').scrollTop = 700");
+      await sleep(300);
+      await mouse(790), await mouse(800);
+      for (let i = 0; i < 20 && !await js("!!document.elementFromPoint(800, 450)?.closest('#com-map')"); i++) await wheel(-60), await sleep(150);
+      await sleep(900);
+      const a = await look();
+      await wheel(-30);
+      await sleep(900);
+      const b = await look();
+      await mouse(806), await wheel(-120);
+      await sleep(1200);
+      const c = await look();
+      await says('the wheel does not scroll on when a map comes under the mouse', b.page < a.page && b.pin === a.pin, a, b);
+      await says('the wheel does not zoom a map that the mouse has moved over', c.page === b.page && c.pin !== b.pin, b, c);
+    }
+    await js("document.querySelector('main').scrollTop = 0");
+  }, 300],
   [null, "document.querySelector('#com-list .beach-card').click()", 800],
   ['the beach sheet did not open', "document.querySelector('#beach').open && !!document.querySelector('#beach-body .b-hero') && document.querySelectorAll('#beach-body .b-sea rect').length > 40", 0],
   [null, "document.querySelector('#beach [data-card]').click()", 0],

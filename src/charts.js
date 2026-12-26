@@ -259,7 +259,10 @@ export function plot(box, draw, points = []) {
     tip.style.top = `${Math.max(0, near.getBoundingClientRect().top - from.top - tip.offsetHeight - 6)}px`;
   };
   if (points.length) {
-    box.onpointermove = box.onpointerdown = point;
-    box.onpointerleave = () => { box.querySelector('.ch-tip').hidden = true; box.querySelectorAll('.pt.on').forEach(g => g.classList.remove('on')); };
+    let gone;
+    const hide = () => { for (const tip of box.querySelectorAll('.ch-tip')) tip.hidden = true; box.querySelectorAll('.pt.on').forEach(g => g.classList.remove('on')); };
+    box.classList.add('tells');
+    box.onpointermove = box.onpointerdown = e => { clearTimeout(gone); point(e); };
+    box.onpointerleave = e => { clearTimeout(gone); gone = setTimeout(hide, e.pointerType === 'mouse' ? 0 : 3000); }; // a finger is lifted to read what it covered
   }
 }

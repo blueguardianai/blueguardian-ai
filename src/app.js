@@ -801,6 +801,34 @@ const PIN = { radius: 8, className: 'pin' }; // colors come from CSS
 
 // Smooth maps: quarter-step zoom on the wheel and trackpad, a long soft glide after a drag.
 const MAP_OPTS = { zoomControl: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, wheelDebounceTime: 20, inertiaDeceleration: 2400, easeLinearity: 0.15 };
+// Did the mouse move, or only the page under it? The browser tells both alike, but the second from the same place on the screen.
+const mouse = {};
+addEventListener('mousemove', e => { mouse.moved = e.screenX !== mouse.x || e.screenY !== mouse.y; mouse.x = e.screenX; mouse.y = e.screenY; }, true);
+// A map in a page that scrolls. On a touch screen a map as wide as the page would catch every finger that only wants to go on: so one
+// finger scrolls the page, two move the map, and it says so. In full screen one finger moves it. And the wheel zooms only a map that the
+// mouse has moved over: one that came under a resting mouse lets the page scroll on.
+function inPage(m, box) {
+  const hint = L.DomUtil.create('div', 'map-hint', box);
+  hint.textContent = t('mapTwo');
+  hint.setAttribute('aria-hidden', true);
+  let from, later, meant = false;
+  const on = (kind, does) => box.addEventListener(kind, does, { capture: true, passive: true }), one = shown => box.classList.toggle('one-finger', shown);
+  on('touchstart', e => { from = e.touches[0]; if (e.touches[1]) one(false); });
+  on('touchmove', ({ touches: [a, b] }) => {
+    if (b || m.dragging.enabled() || Math.hypot(a.clientX - from.clientX, a.clientY - from.clientY) < 10) return;
+    one(true);
+    clearTimeout(later);
+    later = setTimeout(one, 1400, false);
+  });
+  on('mousemove', () => { if (mouse.moved) meant = true; });
+  on('mousedown', () => { meant = true; });
+  on('mouseleave', e => { if (e.target === box) meant = false; });
+  on('wheel', e => { if (!meant && !e.ctrlKey) e.stopPropagation(); }); // with the key: two fingers that spread on a trackpad
+  const touch = matchMedia('(pointer: coarse)');
+  const hands = () => m.dragging[touch.matches && document.fullscreenElement !== box && box.clientWidth > innerWidth * .6 ? 'disable' : 'enable']();
+  touch.addEventListener('change', hands); // a laptop whose keyboard was taken off
+  return hands;
+}
 // view null: no view until the first fitTo, so no tiles load for a place the map is about to leave.
 function newMap(id, tools = true, view = DEFAULT_VIEW) {
   const m = L.map(id, MAP_OPTS), box = m.getContainer();
@@ -810,9 +838,10 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
   box.dataset.rough = t('offMap'); // shown by style.css while the map has only its outline
   const scaled = () => box.classList.toggle('scaled', devicePixelRatio !== 1 || m.getZoom() % 1 !== 0); // its tiles, by the browser: see style.css
   const room = () => { box.classList.toggle('low', box.clientHeight <= 360); box.classList.toggle('slim', box.clientWidth <= 356); }; // where its legend stands
+  const hands = inPage(m, box);
   m.on('zoomend', scaled);
   if (view) m.setView(...view);
-  new ResizeObserver(() => { m.invalidateSize(); scaled(); room(); }).observe(box); // full screen, a turned phone, a card that grew
+  new ResizeObserver(() => { m.invalidateSize(); scaled(); room(); hands(); }).observe(box); // full screen, a turned phone, a card that grew
   baseMap(m);
   if (!tools) return m;
   m.pins = L.layerGroup().addTo(m);

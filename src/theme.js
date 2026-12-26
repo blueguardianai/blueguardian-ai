@@ -12,6 +12,14 @@ if (!(window.CSS && CSS.supports('color', 'light-dark(red, red)') && CSS.support
   document.write(`<script src="${document.currentScript.src.replace('theme.js', 'older.js')}"></script>`);
 }
 
+// On an iPhone a button shows that it is pressed (:active) only on a page that listens for fingers. And there, before iOS 18.3,
+// a finger beside an open menu does not close it.
+document.addEventListener('touchstart', e => {
+  for (const menu of document.querySelectorAll('[popover]:not([popover=manual])')) {
+    if (menu.matches(':popover-open') && !menu.contains(e.target) && !e.target.closest(`[popovertarget="${menu.id}"]`)) menu.hidePopover();
+  }
+}, { passive: true });
+
 // Instant theme switch: the colours flip in one frame. Transitions are off for that frame (.theme-now),
 // so nothing fades over at its own speed.
 const switchTheme = change => {

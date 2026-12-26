@@ -32,7 +32,9 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
-html { overscroll-behavior-x: none; } /* two fingers sideways on a trackpad would mean "back" to the browser, and here that is always out of the app */
+/* Two fingers sideways on a trackpad would mean "back" to the browser, and here that is always out of the app; a finger that pulls down on a
+   phone would load it anew. An iPhone would enlarge the texts when it is turned, and flash grey over what is touched, a whole slide too. */
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0; display: flex; height: 100svh; overflow: hidden;
   /* Eased gradient: the tint fades along a curve, so there is no visible edge where it ends. */
@@ -84,24 +86,24 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
   background: var(--raised); border: 1px solid var(--line-strong); box-shadow: 0 1px 1px var(--shade), inset 0 1px 0 var(--highlight);
   transition: scale .15s var(--ease), background .15s, border-color .15s;
 }
-.btn:hover { background: color-mix(in oklab, var(--raised) 94%, var(--text)); }
+@media (hover: hover) { .btn:hover { background: color-mix(in oklab, var(--raised) 94%, var(--text)); } }
 .btn:active { scale: .97; }
 .btn.primary {
   color: var(--on-accent); border-color: oklch(0 0 0 / .12);
   background: linear-gradient(to bottom in oklab, color-mix(in oklab, var(--accent) 86%, white), var(--accent));
   box-shadow: 0 1px 2px color-mix(in oklch, var(--accent) 35%, transparent), 0 6px 14px -6px color-mix(in oklch, var(--accent) 50%, transparent), inset 0 1px 0 oklch(1 0 0 / .22); /* tinted shadow */
 }
-.btn.primary:hover { filter: brightness(1.06); }
+@media (hover: hover) { .btn.primary:hover { filter: brightness(1.06); } }
 .btn.danger { color: var(--bad); }
 .btn.danger.solid { color: light-dark(oklch(1 0 0), oklch(0.17 0.03 22)); background: var(--bad); border-color: oklch(0 0 0 / .12); }
-.btn.danger.solid:hover { filter: brightness(1.06); }
+@media (hover: hover) { .btn.danger.solid:hover { filter: brightness(1.06); } }
 .btn.icon { padding: 8px; }
 input, select, textarea {
   width: 100%; padding: 8px 11px; border-radius: 10px;
   background: light-dark(oklch(1 0 0), var(--sunken)); border: 1px solid var(--line-strong);
   transition: border-color .15s;
 }
-input:hover, select:hover, textarea:hover { border-color: color-mix(in oklch, var(--accent) 50%, var(--line-strong)); }
+@media (hover: hover) { input:hover, select:hover, textarea:hover { border-color: color-mix(in oklch, var(--accent) 50%, var(--line-strong)); } }
 h2 select, .head select { width: auto; max-width: 100%; font-weight: 500; }
 h2:has(select) { flex-wrap: wrap; row-gap: 6px; }
 textarea { resize: vertical; }
@@ -118,7 +120,7 @@ textarea { resize: vertical; }
   transition: background .15s, color .15s, scale .15s var(--ease);
 }
 .tab:active, .seg button:active { scale: .97; }
-.tab:hover { background: color-mix(in oklab, var(--text) 6%, transparent); color: var(--text); }
+@media (hover: hover) { .tab:hover { background: color-mix(in oklab, var(--text) 6%, transparent); color: var(--text); } }
 .tab.active { background: var(--raised); color: var(--text); font-weight: 650; --iw: 2.4; border-color: var(--line); box-shadow: var(--elev); }
 .tab.active .i { color: var(--accent); }
 .side-foot { display: flex; gap: 6px; }
@@ -167,6 +169,8 @@ main { view-transition-name: main; overflow-x: hidden; }
 .chart figcaption b { color: var(--text); }
 .chart figcaption small { display: inline-block; font-weight: 500; } /* on the next line as one piece */
 .chart > div { position: relative; }
+.tells { touch-action: pan-y pinch-zoom; } /* a finger that runs along a chart reads its values */
+@media (pointer: coarse) { .tells { user-select: none; -webkit-user-select: none; } }
 .ch { display: block; max-width: 100%; height: auto; overflow: visible; font-size: 12px; font-weight: 550; }
 .ch text { fill: var(--muted); font-variant-numeric: tabular-nums; }
 .ch .value { fill: var(--text); font-size: 13px; font-weight: 680; }
@@ -260,7 +264,7 @@ ul.legend { list-style: none; margin: 8px 0 0; padding: 0; }
 #obs-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); gap: 0 12px; } /* two in a row on a big screen */
 #obs-list > :not(.obs) { grid-column: 1 / -1; }
 .obs { display: flex; gap: 16px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s, translate .2s var(--ease-move); }
-.obs:hover { border-color: var(--line-strong); translate: 0 -1px; }
+@media (hover: hover) { .obs:hover { border-color: var(--line-strong); translate: 0 -1px; } }
 .obs h2 { flex-wrap: wrap; row-gap: 2px; margin-bottom: 2px; }
 .obs p { color: var(--muted); margin-top: 2px; }
 .obs-open { text-align: start; overflow-wrap: anywhere; }
@@ -316,7 +320,7 @@ dialog .photo { background: var(--raised); }
   display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; text-align: left;
   padding: 5px 6px; border-radius: calc(var(--inner) - 2px); border: 1px solid transparent; transition: background .15s;
 }
-.bar:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
+@media (hover: hover) { .bar:hover { background: color-mix(in oklab, var(--text) 6%, transparent); } }
 .bar.active { background: color-mix(in oklch, var(--c) 14%, transparent); border-color: color-mix(in oklch, var(--c) 30%, transparent); font-weight: 650; --iw: 3; }
 .bar .i { width: 11px; height: 11px; color: color-mix(in oklab, var(--c) 70%, var(--text)); }
 .bar.fresh .i { animation: swap-in .3s var(--ease); }
@@ -343,6 +347,9 @@ dialog .photo { background: var(--raised); }
 .map.rough::after { content: attr(data-rough); border-start-start-radius: 0; border-start-end-radius: 0; position: absolute; z-index: 1000; inset: auto 0 0; height: var(--strip); display: grid; place-content: center; padding-inline: 12px;
   font-size: 13px; font-weight: 550; line-height: 1.3; text-align: center; text-wrap: balance; color: var(--text); background: var(--surface); border-top: 1px solid var(--line); }
 .map.rough .leaflet-bottom { bottom: var(--strip); }
+.map-hint { position: absolute; z-index: 1001; inset: 50% 0 auto; width: fit-content; max-width: min(212px, 100% - 104px); margin: auto; translate: 0 -50%; padding: 9px 14px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  text-align: center; text-wrap: balance; color: #fff; background: oklch(0.2 0.03 255 / .8); pointer-events: none; opacity: 0; transition: opacity .3s; }
+.one-finger .map-hint { opacity: 1; transition-duration: .12s; }
 .map.rough .leaflet-control-attribution { display: none; } /* nobody's pictures */
 .map.rough .leaflet-left .map-legend { margin-bottom: 10px; }
 .no-start { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--bg); visibility: hidden; animation: no-start 0s 15s forwards; }
@@ -377,7 +384,7 @@ html:not(.started) main::before { content: ""; position: fixed; inset: 0; margin
 /* segmented filter: a knob slides behind the active button and stretches 12% while it travels (app.js placeKnob) */
 .seg { position: relative; --r: 12px; --p: 3px; display: inline-flex; gap: 2px; padding: var(--p); margin-bottom: 14px; border-radius: var(--r); background: color-mix(in oklab, var(--text) 7%, transparent); border: 1px solid var(--line); }
 .seg button { position: relative; padding: 6px 14px; border-radius: calc(var(--r) - var(--p)); color: var(--muted); font-weight: 550; border: 1px solid transparent; transition: color .15s, background .15s; }
-.seg button:hover { color: var(--text); }
+@media (hover: hover) { .seg button:hover { color: var(--text); } }
 .seg button.active, .seg::before { background: var(--raised); color: var(--text); border-color: var(--line); box-shadow: 0 1px 2px var(--shade), inset 0 1px 0 var(--highlight); }
 .seg::before { content: ""; position: absolute; top: var(--p); left: 0; height: calc(100% - 2 * var(--p)); width: var(--w); translate: var(--x) 0; border: 1px solid var(--line); border-radius: calc(var(--r) - var(--p)); transition: translate .25s var(--ease-move), width .25s var(--ease-move); }
 .seg:not(.ready)::before { display: none; }
@@ -532,7 +539,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .insights li.bad .dot { --c: var(--bad); }
 .insights li.todo .dot { --c: var(--accent); }
 .insights button { margin-left: auto; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; --iw: 2.4; }
-.insights button:hover { text-decoration: underline; }
+@media (hover: hover) { .insights button:hover { text-decoration: underline; } }
 @container (max-width: 580px) { /* the link under its sentence, not squeezing it into a column */
   .insights li { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding: 8px 0; }
   .insights li .dot { align-self: start; margin-top: 7px; }
@@ -571,7 +578,8 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 /* What a mouse can do there, or what a finger can. */
 .drop .touch { display: none; }
 @media (hover: none) { .drop .mouse { display: none; } .drop .touch { display: inline; } }
-.drop:hover, .dragging .drop { color: var(--text); border-color: var(--accent); background: color-mix(in oklch, var(--accent) 7%, transparent); }
+.dragging .drop { color: var(--text); border-color: var(--accent); background: color-mix(in oklch, var(--accent) 7%, transparent); }
+@media (hover: hover) { .drop:hover { color: var(--text); border-color: var(--accent); background: color-mix(in oklch, var(--accent) 7%, transparent); } }
 #obs-photos:not(:empty) { margin-bottom: 12px; }
 #obs-photos:not(:empty) + .drop { padding: 12px; flex-direction: row; justify-content: center; }
 #obs-photos:not(:empty) + .drop .i { width: 18px; height: 18px; --iw: 2; }
@@ -710,7 +718,7 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 .tour-card p { color: var(--muted); text-wrap: pretty; }
 .tour-card .row { align-items: center; gap: 6px; margin-top: 12px; }
 .btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
-.btn.ghost:hover { color: var(--text); background: color-mix(in oklab, var(--text) 6%, transparent); }
+@media (hover: hover) { .btn.ghost:hover { color: var(--text); background: color-mix(in oklab, var(--text) 6%, transparent); } }
 
 /* Empty pages say what will appear there, under a large icon. */
 .empty-ic { display: grid; place-items: center; width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 18px; color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
@@ -756,7 +764,6 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
   main { padding: calc(74px + env(safe-area-inset-top)) 12px 28px; scroll-padding-top: calc(68px + env(safe-area-inset-top)); } /* below the top bar */
   h1 { font-size: 22px; }
   .obs { flex-direction: column; }
-  input, select, textarea, .form label > :is(input, select, textarea), .form .clear-wrap input { font-size: 16px; } /* under 16px, iOS zooms the page on focus */
   dialog { max-height: calc(100dvh - 16px - env(safe-area-inset-top)); }
 }
 /* A low window, such as a phone held sideways: the menu takes two columns there, so that all of it is in sight. */
@@ -777,6 +784,13 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 @media (min-width: 861px) and (min-height: 480px) and (max-height: 539px) { .brand { padding-bottom: 8px; } .tab { padding-block: 7px; } }
 @media (min-width: 561px) and (hover: none) { .side { overflow: hidden auto; scrollbar-width: none; } } /* still too low for it: a finger can move it */
 /* Touch screens: every control at least 44px tall, so it is easy to hit with a finger. */
+@media (max-width: 560px), (pointer: coarse) {
+  input, select, textarea, .form label > :is(input, select, textarea), .form .clear-wrap input { font-size: 16px; } /* under 16px, an iPhone zooms the page on focus */
+}
+@supports (-webkit-touch-callout: none) { /* iPhones and iPads give the field for the day a width of its own, and put the day in its middle */
+  input[type=datetime-local] { appearance: none; min-width: 0; }
+  ::-webkit-date-and-time-value { text-align: start; }
+}
 @media (pointer: coarse) {
   .btn, .tab, input, select, .seg button { min-height: 44px; }
   .btn.icon { min-width: 44px; }
@@ -797,10 +811,10 @@ dialog#tour { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 .obs > .btn { align-self: flex-start; flex: none; }
 .btn.shared { color: var(--good); border-color: color-mix(in oklch, var(--good) 35%, transparent); background: color-mix(in oklch, var(--good) 10%, transparent); box-shadow: none; }
 .btn.quiet { padding: 7px; color: var(--muted); background: none; border-color: transparent; box-shadow: none; }
-.btn.quiet:hover { color: var(--bad); background: color-mix(in oklch, var(--bad) 10%, transparent); }
+@media (hover: hover) { .btn.quiet:hover { color: var(--bad); background: color-mix(in oklch, var(--bad) 10%, transparent); } }
 .btn:disabled { opacity: .55; cursor: default; }
 .obs.static { cursor: default; }
-.obs.static:hover { translate: none; border-color: var(--line); }
+@media (hover: hover) { .obs.static:hover { translate: none; border-color: var(--line); } }
 .com-map { margin-bottom: 16px; }
 .com-map .map { height: clamp(320px, 52svh, 540px); }
 @media (min-width: 1500px) { /* a big screen: the map stays beside the list */
@@ -894,7 +908,7 @@ button, a, .btn { touch-action: manipulation; }
 .way-stop::before { content: ""; position: absolute; left: -19px; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--accent); clip-path: polygon(0 13%, 23% 0, 100% 50%, 23% 100%, 0 87%, 54% 50%); }
 .way-stop p { margin: 0; font-size: 14px; }
 .way-model, .way-none { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
-.way-model:hover, .way-none:hover { border-color: var(--accent); }
+@media (hover: hover) { .way-model:hover, .way-none:hover { border-color: var(--accent); } }
 .way-model img { width: 84px; aspect-ratio: 16 / 10; flex: none; object-fit: cover; border-radius: 9px; }
 .way-model b, .way-model small { display: block; }
 .way-model small { color: var(--muted); line-height: 1.35; }
@@ -913,7 +927,7 @@ button, a, .btn { touch-action: manipulation; }
 .proto .shot { position: relative; margin-top: -8px; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
 .proto .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .proto .shot .why-btn { top: auto; bottom: 10px; }
-.proto .shot:hover .why-btn { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { .proto .shot:hover .why-btn { background: var(--accent); color: var(--on-accent); } }
 .proto > :not(.shot, header) { margin-inline: 14px; }
 .proto .stl { font-size: 13.5px; white-space: normal; }
 .proto .does { font-weight: 600; text-align: center; padding: 8px 10px; border-radius: 12px; background: var(--tint); margin-top: 4px; }
@@ -1006,7 +1020,7 @@ button, a, .btn { touch-action: manipulation; }
 .peek .i { margin-right: 6px; vertical-align: -.25em; }
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }
 .choice { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 18px; text-align: left; background: var(--surface); border: 2px solid var(--line-strong); box-shadow: var(--elev); transition: border-color .15s, translate .2s var(--ease-move), opacity .2s; }
-.choice:not(:disabled):hover { border-color: var(--c-blue); translate: 0 -2px; }
+@media (hover: hover) { .choice:not(:disabled):hover { border-color: var(--c-blue); translate: 0 -2px; } }
 .choice:disabled { cursor: default; opacity: .55; }
 .choice.picked { opacity: 1; border-color: var(--c-blue); background: color-mix(in oklab, var(--c-blue) 8%, var(--surface)); }
 .choice b { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
@@ -1178,7 +1192,7 @@ button, a, .btn { touch-action: manipulation; }
 .pop-photos button { position: relative; padding: 0; border: 0; background: var(--sunken); border-radius: 8px; overflow: hidden; cursor: zoom-in; aspect-ratio: 1; }
 .pop-photos button:first-child { grid-column: 1 / -1; aspect-ratio: 2; }
 .pop-photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale .3s var(--ease); }
-.pop-photos button:hover img { scale: 1.05; }
+@media (hover: hover) { .pop-photos button:hover img { scale: 1.05; } }
 .pop-photos span { position: absolute; inset: 0; display: grid; place-items: center; background: oklch(0 0 0 / .5); color: #fff; font-weight: 650; }
 .thumbs[data-photos] img { cursor: zoom-in; }
 
@@ -1209,7 +1223,7 @@ details[open]::details-content { block-size: auto; }
 .btn:has(> .i:last-child:not(:first-child)) { padding-inline-end: 11px; }
 /* Learn more hover: a trailing arrow leans forward. */
 .btn > .i:last-child:not(:first-child), .insights button .i { transition: translate .25s var(--ease); }
-.btn:hover > .i:last-child:not(:first-child), .insights button:hover .i { translate: 3px 0; }
+@media (hover: hover) { .btn:hover > .i:last-child:not(:first-child), .insights button:hover .i { translate: 3px 0; } }
 /* Press feedback: everything you can press gives a little. */
 :is(.choice, .progress button, .pop-photos button, .bar, .drop, .insights button, .map-switch button, .tab) { transition: scale .15s var(--ease), background .15s, border-color .15s, color .15s, translate .2s var(--ease-move), opacity .2s; }
 :is(.choice:not(:disabled), .progress button, .pop-photos button, .bar, .drop, .insights button, .map-switch button):active { scale: .97; }
@@ -1253,7 +1267,7 @@ details[open]::details-content { block-size: auto; }
   padding: 11px 16px 11px 12px; border: 1px solid var(--line-strong); border-radius: 14px; font-weight: 600; color: var(--text); background: var(--overlay);
   box-shadow: 0 16px 36px -14px oklch(0.2 0.08 255 / .45), var(--elev);
   transition: opacity .2s var(--ease), translate .28s var(--ease), scale .2s var(--ease), display .28s allow-discrete, overlay .28s allow-discrete; }
-@media (min-width: 561px) { .toast { bottom: max(20px, env(safe-area-inset-bottom)); } }
+@media (min-width: 561px) { .toast { bottom: max(20px, env(safe-area-inset-bottom)); } dialog[open] ~ .toast { bottom: 96px; } } /* over a window: not on its buttons */
 .toast:popover-open { @starting-style { opacity: 0; translate: 0 18px; scale: .97; } }
 .toast:not(:popover-open) { opacity: 0; translate: 0 10px; scale: .97; transition-duration: .18s; pointer-events: none; } /* not `display: none`: a screen reader would not read out what is written into it */
 .toast .i { width: 22px; height: 22px; padding: 3px; border-radius: 50%; flex: none; color: #fff; background: var(--good); --iw: 3; box-shadow: 0 4px 10px -4px var(--good); }
@@ -1283,7 +1297,7 @@ input:user-invalid, textarea:user-invalid { border-color: var(--bad); animation:
 .clear-wrap .clear { position: absolute; right: 6px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted);
   opacity: 0; scale: .8; pointer-events: none; transition: opacity .15s, scale .15s var(--ease), background .15s; }
 .clear-wrap .clear .i { width: 14px; height: 14px; --iw: 2.6; }
-.clear-wrap .clear:hover { color: var(--text); background: color-mix(in oklch, var(--text) 8%, transparent); }
+@media (hover: hover) { .clear-wrap .clear:hover { color: var(--text); background: color-mix(in oklch, var(--text) 8%, transparent); } }
 .clear-wrap:has(input:not(:placeholder-shown)) .clear { opacity: 1; scale: 1; pointer-events: auto; }
 .dissolve { animation: dissolve .28s var(--ease) forwards; }
 @keyframes dissolve { to { color: #0000; filter: blur(4px); letter-spacing: .08em; } }
@@ -1326,7 +1340,7 @@ input:user-invalid, textarea:user-invalid { border-color: var(--bad); animation:
   background: var(--surface); border: 1px solid var(--line); box-shadow: var(--elev);
   transition: border-color .15s, translate .2s var(--ease-move), box-shadow .2s, scale .15s var(--ease);
 }
-.beach-card:hover { border-color: color-mix(in oklch, var(--c) 45%, var(--line)); translate: 0 -1px; }
+@media (hover: hover) { .beach-card:hover { border-color: color-mix(in oklch, var(--c) 45%, var(--line)); translate: 0 -1px; } }
 .beach-card:active { scale: .98; }
 .beach-card > img, .b-ph { grid-row: 1 / 4; width: 56px; height: 56px; border-radius: var(--inner); object-fit: cover; outline: 1px solid var(--img-edge); outline-offset: -1px; }
 .b-ph { display: grid; place-items: center; color: color-mix(in oklab, var(--c) 80%, var(--text)); background: color-mix(in oklch, var(--c) 12%, transparent); outline: 0; }
@@ -1432,7 +1446,7 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .quiz-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
 .quiz-opt { --c: var(--line); display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 12px 16px; border-radius: 16px; text-align: left;
   font: inherit; font-weight: 600; color: var(--text); background: var(--surface); border: 2px solid var(--c); cursor: pointer; transition: border-color .2s, background-color .2s, scale .15s var(--ease); }
-.quiz-opt:hover:not([disabled]) { --c: color-mix(in oklch, var(--accent) 55%, transparent); }
+@media (hover: hover) { .quiz-opt:hover:not([disabled]) { --c: color-mix(in oklch, var(--accent) 55%, transparent); } }
 .quiz-opt:active:not([disabled]) { scale: .98; }
 .quiz-opt[disabled] { cursor: default; opacity: .7; }
 .quiz-opt.right, .quiz-opt.wrong { opacity: 1; }
@@ -1465,7 +1479,7 @@ a.btn { text-decoration: none; color: var(--text); }
   font-size: 12.5px; font-weight: 650; --iw: 2.3; color: oklch(1 0 0); background: oklch(0.2 0.02 255 / .62); border: 1px solid oklch(1 0 0 / .25); backdrop-filter: blur(8px);
   transition: background .15s, scale .15s var(--ease);
 }
-.why-btn:hover { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { .why-btn:hover { background: var(--accent); color: var(--on-accent); } }
 .why-btn:active { scale: .96; }
 .photo .hint { padding: 0 8px 8px; font-size: 13px; }
 :is(#why, #model) { width: min(1080px, 100dvw - 32px); }
@@ -2071,7 +2085,7 @@ a.btn { text-decoration: none; color: var(--text); }
   position: relative; flex: 1 0 60px; max-width: 14em; display: grid; grid-template-rows: 1.3em calc(var(--tall) + 4px) auto auto; justify-items: center; padding: 6px 2px; border-radius: 11px;
   font-size: 12.5px; line-height: 1.3; font-weight: 550; color: var(--muted); transition: background .15s;
 }
-.twin-days button:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
+@media (hover: hover) { .twin-days button:hover { background: color-mix(in oklab, var(--text) 6%, transparent); } }
 .twin-days :is(b, span) { color: var(--text); font-variant-numeric: tabular-nums; }
 .twin-days i { align-self: end; width: 24px; height: max(2px, var(--v) * var(--tall)); border-radius: 4px 4px 0 0; background: color-mix(in oklab, var(--text) 32%, var(--surface)); transition: background .15s; }
 .twin-days [aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
@@ -2107,7 +2121,7 @@ a.btn { text-decoration: none; color: var(--text); }
   display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 2px 10px 2px 4px; border-radius: 10px; text-align: left; font-weight: 550;
   background: linear-gradient(color-mix(in oklab, var(--accent) 11%, var(--surface)) 0 0) 0 / calc(var(--v) * 100%) 100% no-repeat; transition: background-color .15s;
 }
-.twin-kinds button:hover { background-color: color-mix(in oklab, var(--text) 6%, transparent); }
+@media (hover: hover) { .twin-kinds button:hover { background-color: color-mix(in oklab, var(--text) 6%, transparent); } }
 .twin-kinds [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .twin-kinds img { width: 34px; height: 34px; padding: 2px; flex: none; border-radius: 8px; background: oklch(0.84 0.07 80); } /* sand */
 .twin-kinds .dot { width: 14px; height: 14px; margin: 0 10px; box-shadow: 0 0 0 1px var(--line-strong); }
