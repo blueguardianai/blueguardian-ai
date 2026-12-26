@@ -269,8 +269,11 @@ export async function showModel(box, id, say) {
 // same window on a phone.
 const ua = navigator.userAgent, android = /Android/.test(ua);
 export const apple = /iPhone|iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// A link in a chat opens in a small browser inside that app (Messenger, Instagram, or Google's own app). Android writes "wv" into
+// its name, and on an iPhone "Safari" is missing, as it is in an app on the home screen.
+export const inside = /; wv\)|FBA[NV]|Instagram|GSA\//.test(ua) || apple && !/Safari\//.test(ua) && !navigator.standalone;
 const way = document.createElement('a'), phone = apple ? 'Safari' : android && 'Chrome';
-let table = apple ? (way.relList.supports('ar') || /CriOS|EdgiOS|FxiOS/.test(ua)) && 'usdz' : android && !/Firefox|; wv\)/.test(ua) && 'glb'; // wv: inside another app
+let table = apple ? (way.relList.supports('ar') || /CriOS|EdgiOS|FxiOS/.test(ua)) && 'usdz' : android && !inside && !/Firefox/.test(ua) && 'glb';
 export const tableQr = p => qrSvg(`https://blueguardianai.gr/app/#model-${p.id}`, 'L');
 
 function onTable(p) {

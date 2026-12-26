@@ -6,7 +6,7 @@ import { planName, paceSays, onDay } from './ahead.js';
 import { t, lang, translate, inMonth } from './i18n.js';
 import { renderLab, renderGame, showWays } from './ideas.js';
 import { origins } from './ideas-data.js';
-import { openModel, apple } from './model.js';
+import { openModel, apple, inside } from './model.js';
 import { qrSvg } from './qr.js';
 import { taken } from './exif.js';
 import { openPhoto } from './heic.js';
@@ -128,6 +128,12 @@ addEventListener('visibilitychange', () => document.visibilityState === 'visible
 const forgets = navigator.vendor.startsWith('Apple') && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 const ownVisits = () => db.observations.filter(o => !o.demo);
 const copied = () => { localStorage.copied = ownVisits().map(o => o.id); render(); }; // these are in a backup now
+// Inside another app (model.js) it is worse: Chrome and Safari never see what is recorded there, and files are often not saved.
+const insideSays = () => t('inside', { browser: apple ? 'Safari' : 'Chrome' });
+if (inside) {
+  $('#copy-banner > span').textContent = $('#obs-inside').textContent = insideSays();
+  $('#obs-inside').hidden = !($('#copy-now').hidden = true);
+}
 
 // ---------- AI ----------
 
@@ -177,6 +183,7 @@ const ai = {
   checkedPhoto: file => db.observations.flatMap(o => o.photos).find(p => p.file === file),
   checked: () => { learn(); return [...scorer.examples].map(([key, x]) => ({ key, ...x })); },
   keep: photos => { if (!draft) openObs(null); addFiles(photos); }, // into the open visit, or a new one
+  entitle: name => entitle(name),
 };
 
 // ---------- photo cards ----------
@@ -309,11 +316,14 @@ TABS.forEach(b => b.onclick = () => show(b.dataset.tab));
 // goes to is also a step in the browser's history, for its "back": on a phone the most pressed button of all.
 const PARTS = ['lab', 'game', 'quiz'], pageName = () => (current === 'ideas' ? sub : current), tops = new Map(); // how far down each step was scrolled
 let here; // the step on the screen; its number is the time when it was made
+// What the browser calls this page: on its tab, in its list behind "back", and as a file when somebody prints it.
+const entitle = (name = $(`[data-tab="${pageName()}"] span, [data-sub="${pageName()}"]`).textContent) => { document.title = `BlueGuardian AI · ${name}`; };
 function address(further) {
   const { n = Date.now(), first = true } = history.state ?? {}, page = pageName();
   here = further ? Date.now() : n;
   const link = $('#model').open ? $('#model').dataset.link : page === 'dashboard' ? location.pathname : '#' + page;
   try { history[further ? 'pushState' : 'replaceState']({ n: here, page, first: first && !further }, '', link); } catch {} // Safari: not more than 100 times in 30 seconds
+  entitle();
 }
 // "Back" closes the window on top, like Esc, and turns the presentation one slide back. With no window open it goes to the page before,
 // to the place where it was left. So a wrong press in the middle of a show does not lead out of the app.
@@ -588,8 +598,8 @@ function renderGuide() {
         ${s === next ? `<button class="btn primary" id="guide-go">${t('start')}${icon('arrow')}</button>` : ''}
       </li>`).join('')}</ol>` : `<p class="hint">${t('guideDone')}</p>
       <p class="guide-offline">${icon('screen')}${t('ckTitle')} <button class="link" id="guide-check">${t('ckGo')}${icon('arrow')}</button></p>`}
-    ${apple && forgets && !steps[0].done ? `<p class="guide-offline">${icon('share')}<span>${t('homeFirst')}</span></p>` : ''}
-    ${offline?.ai ? `<p class="guide-offline">${icon('offline')}${t('offGuide')} <button class="link" id="guide-offline">${t('offGet')}${icon('arrow')}</button></p>` : ''}`;
+    ${(inside || apple && forgets) && !steps[0].done ? `<p class="guide-offline">${icon(inside ? 'globe' : 'share')}<span>${inside ? insideSays() : t('homeFirst')}</span></p>` : ''}
+    ${offline?.ai && !inside ? `<p class="guide-offline">${icon('offline')}${t('offGuide')} <button class="link" id="guide-offline">${t('offGet')}${icon('arrow')}</button></p>` : ''}`;
   $('#guide-hide').onclick = () => { localStorage.guide = 'off'; renderGuide(); };
   if (next) $('#guide-go').onclick = next.go;
   $('#guide-offline')?.addEventListener('click', () => show('data'));
@@ -1164,7 +1174,7 @@ function renderDashboard() {
   $('#draft-banner').hidden = !keptDraft;
   if (keptDraft) $('#draft-text').textContent = t('draftKept', { site: keptDraft.draft.site || t('noName') });
   $('#demo-banner').hidden = !hasDemo();
-  $('#copy-banner').hidden = !forgets || ownVisits().every(o => localStorage.copied?.includes(o.id));
+  $('#copy-banner').hidden = !(forgets || inside) || ownVisits().every(o => localStorage.copied?.includes(o.id));
   $('#install-banner').hidden = !installPrompt || !ownVisits().length;
   renderGuide();
   const waste = wastePct(db.observations);
@@ -1955,17 +1965,16 @@ async function slideData() {
 const present = start => openPresent(ai, slideData(), start);
 // The same as one sheet for a stand (poster.js). Like the report it stays until the next press.
 $('#poster-go').onclick = async () => {
-  const b = $('#poster-go'), word = b.querySelector('span'), { title } = document;
+  const b = $('#poster-go'), word = b.querySelector('span');
   if (b.ariaBusy) return;
   b.ariaBusy = 'true';
   word.textContent = t('poWait');
   try {
     const data = await slideData(), { poster } = await import('./poster.js');
     await poster($('#slides'), data, ai);
-    document.title = `BlueGuardian AI · ${t('poName')}`; // the file's name
+    entitle(t('poName'));
     print();
   } catch { toast(t('poFailed'), true); }
-  Object.assign(document, { title });
   b.ariaBusy = null;
   word.textContent = t('poGo');
 };
@@ -2011,12 +2020,17 @@ function printReport(site, round) {
       <tbody>${obs.map(o => `<tr><td>${fmtDate(o.date)}</td><td>${stage(o.stage)}</td>${['litter', 'temp', 'ph'].map(k => `<td>${o[k] == null ? '–' : show2(o[k])}</td>`).join('')}${more.map(k => `<td>${o[k] == null ? '–' : inUnit(k, o[k])}</td>`).join('')}<td>${o.photos.length}</td></tr>`).join('')}</tbody></table>
     <footer>${t('reportSource')} · blueguardianai.gr</footer>`;
   // Wait for the photos, or the print preview shows empty boxes.
-  Promise.all([...$('#report').querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => print());
+  Promise.all([...$('#report').querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => { entitle(`${t('beachReport')} ${site}`); print(); });
 }
-// A phone says "printed" while its print window is still drawing the page: the report stays until the next press.
+// A phone says "printed" while its print window is still drawing the page: the report and its name stay until the next press.
 let printed = false;
 addEventListener('afterprint', () => { printed = true; });
-for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => { if (printed) { printed = false; for (const sheet of ['#report', '#slides']) $(sheet).innerHTML = ''; } }, true);
+for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => {
+  if (!printed) return;
+  printed = false;
+  for (const sheet of ['#report', '#slides']) $(sheet).innerHTML = '';
+  entitle();
+}, true);
 
 // ---------- community: share, browse, report ----------
 
@@ -2442,7 +2456,7 @@ async function shareBeach(b) {
 function renderData() {
   checkOffline();
   renderAsked();
-  $('#storage-text').textContent = t('storage_' + api.platform) + (forgets ? ' ' + t('storageForgets') : '');
+  $('#storage-text').textContent = inside ? insideSays() : t('storage_' + api.platform) + (forgets ? ' ' + t('storageForgets') : '');
   $('#demo-toggle').textContent = t(hasDemo() ? 'demoRemove' : 'demoLoad');
 }
 
@@ -2590,7 +2604,7 @@ async function pack() {
 const saveBackup = async text => {
   if (!await api.saveFile(`blueguardian-backup-${today()}.json`, text)) return;
   flashDone($('#backup'));
-  copied();
+  if (!inside) copied();
 };
 $('#backup').onclick = async () => saveBackup(await pack());
 // From a phone straight to the class's computer, by mail or whatever the phone offers. As .txt: Chrome sends no .json.

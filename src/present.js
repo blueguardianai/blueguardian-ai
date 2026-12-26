@@ -253,10 +253,8 @@ async function print16x9() {
   bar.removeAttribute('aria-busy');
   place();
   if (!dlg.open) return; // closed in the meantime
-  const title = document.title;
-  document.title = `BlueGuardian AI · ${t('prPdfName')}`; // the file's name
+  app.entitle(t('prPdfName'));
   print();
-  document.title = title;
 }
 
 // First full screen, then the dialog: the last one to come is on top. Chrome can hand us the Esc key, so it closes only the camera.

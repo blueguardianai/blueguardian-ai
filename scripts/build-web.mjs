@@ -251,7 +251,7 @@ fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/<!--@([\w-]+)-->/g
 // depth, so every local link is made absolute.
 const privacy = fs.readFileSync(path.join(out, 'privacy.html'), 'utf8');
 fs.writeFileSync(path.join(out, '404.html'), privacy
-  .replace(/<title>.*<\/title>/, '<title>404 · BlueGuardian AI</title>')
+  .replace(/<title.*<\/title>/, '<title>404 · BlueGuardian AI</title>')
   .replace(/<main[\s\S]*<\/main>/, `<main class="prose">
     <section>
       <h1><span lang="el">Η σελίδα δεν βρέθηκε</span><span lang="en">Page not found</span></h1>

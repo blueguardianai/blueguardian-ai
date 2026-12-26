@@ -287,6 +287,8 @@ const T = {
   copyHint: ['Αυτός ο browser μπορεί να σβήσει τις καταγραφές σας, αν δεν ανοίξετε την εφαρμογή για 7 ημέρες. Κρατήστε ένα αντίγραφο.',
     'This browser may delete your visits if you do not open the app for 7 days. Keep a copy of them.'],
   copyNow: ['Αντίγραφο', 'Keep a copy'],
+  inside: ['Ανοίξτε το blueguardianai.gr στο {browser}. Εδώ είστε μέσα σε μια άλλη εφαρμογή, όπως το Messenger, και ό,τι καταγράψετε μπορεί να χαθεί.',
+    'Open blueguardianai.gr in {browser}. Here you are inside another app, such as Messenger, and what you record may get lost.'],
   homeFirst: ['Σε iPhone ή iPad βάλτε πρώτα την εφαρμογή στην οθόνη Αφετηρίας («Κοινή χρήση»). Στον browser οι καταγραφές μπορεί να σβηστούν, αν μείνει κλειστή 7 ημέρες.',
     'On an iPhone or iPad, first add the app to the home screen (Share menu). In the browser your visits may be deleted if it stays closed for 7 days.'],
   installHint: ['Εγκαταστήστε το BlueGuardian AI σαν εφαρμογή: ανοίγει με ένα πάτημα και δουλεύει χωρίς σύνδεση.', 'Install BlueGuardian AI as an app: it opens with one tap and works offline.'],

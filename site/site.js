@@ -37,6 +37,8 @@ function describe() {
   if (described !== document.documentElement.lang) for (const img of document.querySelectorAll('[data-alt]')) [img.alt, img.dataset.alt] = [img.dataset.alt, img.alt];
   described = document.documentElement.lang;
   for (const b of document.querySelectorAll('.btn.icon:not(#lang)')) b.setAttribute('aria-label', say(b.dataset.tipEl, b.dataset.tipEn));
+  const title = document.querySelector('title[data-en]'); // the name on the browser's tab, and of the file when somebody prints
+  if (title) title.text = say(title.dataset.el ??= title.text, title.dataset.en);
 }
 
 addEventListener('DOMContentLoaded', () => {
@@ -126,7 +128,8 @@ addEventListener('DOMContentLoaded', () => {
   });
 
   // Share: the plus melts into three buttons (the goo filter is on only while they move, so focus rings stay sharp).
-  const share = document.querySelector('#share'), toggle = document.querySelector('#share-toggle'), opts = document.querySelector('#share-opts');
+  // Not "share-toggle": ad blockers have a list that hides everything of that name.
+  const share = document.querySelector('#share'), toggle = document.querySelector('#share-plus'), opts = document.querySelector('#share-opts');
   const url = 'https://blueguardianai.gr/';
   let moveTimer;
   if (share) toggle.onclick = () => {

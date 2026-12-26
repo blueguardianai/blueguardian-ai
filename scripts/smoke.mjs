@@ -784,7 +784,7 @@ await check('/', 1440, [
     return all.length > 40 && Math.min(...all) > 5 && !out.length || all.length + ' stripes; outside: ' + out.map(e => e.textContent).join(', ');
   })()`, 0],
   ['the circles of the share button lie on each other', `(async () => {
-    const plus = document.querySelector('#share-toggle');
+    const plus = document.querySelector('#share-plus');
     plus.click();
     await new Promise(r => setTimeout(r, 1000));
     const at = [plus, ...document.querySelectorAll('#share-opts > :not([hidden])')].map(b => b.getBoundingClientRect());
@@ -792,7 +792,17 @@ await check('/', 1440, [
   })()`, 0],
 ]);
 await check('/', 390, []);
-await check('/privacy.html', 390, []);
+await check('/privacy.html', 390, [
+  ['the language button does not change the page and its name', `(async () => {
+    const seen = [];
+    for (let i = 0; i < 2; i++) { // and back: the next checks go on in Greek
+      document.querySelector('#lang').click();
+      await new Promise(r => setTimeout(r, 700));
+      seen.push(document.title.split(' ')[0] + ' ' + document.querySelector('h1').innerText.trim().split(' ')[0]);
+    }
+    return seen.join() === 'Privacy Privacy,Απόρρητο Απόρρητο' || seen.join();
+  })()`, 0],
+]);
 // The charts in a part of the page: each is there, and no text runs over another one or out of its chart.
 const charts = (box, n) => `(() => {
   const all = [...document.querySelectorAll('${box} svg.ch')], wrong = [];
@@ -1386,6 +1396,9 @@ const app = [
     seen.push(await look());
     const right = ['#community community beach true', '#community community - true', '#data data - false', '#community community - true'];
     await tab.expect('"back" does not close a window, or does not go to the page before', JSON.stringify(seen.join() === right.join() || seen.join(' -> ')));
+    const { result: { entries } } = await tab.send('Page.getNavigationHistory'), titles = entries.slice(-2).map(e => e.title).join();
+    const names = await tab.js("['community', 'data'].map(p => 'BlueGuardian AI · ' + document.querySelector(`.tab[data-tab=${p}] span`).textContent).join()");
+    await tab.expect('the browser\'s list behind "back" does not name the pages', JSON.stringify(titles === names || titles));
     // On a phone the keyboard's own key puts the keyboard away. It must not save a visit that has only a name yet.
     if (!await tab.js("matchMedia('(pointer: coarse)').matches")) return;
     await tab.js("document.querySelector('#new-obs').click(), document.querySelector('#obs-form [name=site]').focus()");
@@ -1519,6 +1532,18 @@ await check('/app/#live', 390, [
     const file = await fetch(decodeURIComponent(link.match(/^intent:.*[?&]file=([^&#]+)/)[1]));
     return (file.ok && await file.text()).startsWith('glTF');
   })()`, 0],
+  // Opened from a chat, in the small browser inside that app: a visit recorded there may get lost, and the form says so.
+  [null, async ({ send }) => {
+    await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/464.0;]' });
+    await send('Page.reload');
+  }, 2500],
+  ['inside another app the form does not say so', `(() => {
+    document.querySelector('#model').close();
+    document.querySelector('#new-obs').click();
+    const note = document.querySelector('#obs-inside'), said = note.checkVisibility() && note.textContent.includes('Chrome');
+    document.querySelector('#obs-cancel').click();
+    return said;
+  })()`, 300],
   // The install card: Chrome finds no mistake in it, and every picture is there, as big as the card says.
   [null, async ({ send, expect }) => {
     for (const { message } of (await send('Page.getAppManifest')).result.errors) failures.push(`the install card: ${message}`);
