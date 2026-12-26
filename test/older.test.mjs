@@ -42,7 +42,7 @@ assert.equal(one('background: color-mix(in oklab, var(--c) 8%, transparent)'), '
 assert.equal(one('background: linear-gradient(in oklab, red, blue), radial-gradient(circle at 50% 38% in oklch, red, blue)'), 'background: linear-gradient(red, blue), radial-gradient(circle at 50% 38%, red, blue)');
 
 // Light and dark: --light and --dark are switched wherever the page says which look it has
-const both = translate(':root { color-scheme: light; --a: light-dark(oklch(1 0 0), oklch(0 0 0)); --b: color-mix(in oklab, var(--a) 50%, black); }\n[data-theme="dark"] { color-scheme: dark; }', '');
+const both = translate(':root { color-scheme: only light; --a: light-dark(oklch(1 0 0), oklch(0 0 0)); --b: color-mix(in oklab, var(--a) 50%, black); }\n[data-theme="dark"] { color-scheme: dark; }', '');
 assert.match(both, /--a: var\(--light, rgba\(255, 255, 255, 1\)\) var\(--dark, rgba\(0, 0, 0, 1\)\)/);
 assert.match(both, /--b: var\(--light, rgba\(99, 99, 99, 1\)\) var\(--dark, rgba\(0, 0, 0, 1\)\)/, 'a mix of known colours');
 assert.match(both, /\{ color-scheme: dark; --light:  ; --dark: initial ; --a: .* --b: .*\}/, 'the colours are said again where the look changes');

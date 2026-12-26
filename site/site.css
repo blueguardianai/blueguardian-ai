@@ -3,7 +3,7 @@
 @font-face { font-family: "Rounded"; font-weight: 800; font-display: swap; src: url(fonts/rounded-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* Same tokens as the app (src/style.css): OKLCH colors, alpha borders, lighter-is-higher dark surfaces. */
 :root {
-  color-scheme: light;
+  color-scheme: only light; /* only: a phone that darkens all websites by itself leaves this one alone, it has a dark theme of its own */
   /* Every neutral shares one hue (255): backgrounds, text, borders and shadows. */
   --bg:      light-dark(oklch(0.972 0.006 255), oklch(0.150 0.012 255));
   --surface: light-dark(oklch(1 0 0),           oklch(0.215 0.015 255));
@@ -47,7 +47,8 @@
 [style*="--pink"] { --k: 90%; }
 [style*="--yellow"] { --k: 63%; }
 [style*="--orange"] { --cs: oklch(0.56 0.18 47); } /* mixed with black it would turn brown */
-html[lang="el"] [lang="en"], html[lang="en"] [lang="el"] { display: none; }
+/* One language at a time. A browser that translates the page changes its lang: for Greek or English our own text is there, for any other the chosen one stays (data-lang). */
+html[lang="el"] [lang="en"], html[lang="en"] [lang="el"], html:not([lang="en"], [data-lang="en"]) [lang="en"], html[data-lang="en"]:not([lang="el"]) [lang="el"] { display: none; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* an iPhone would enlarge the texts when it is turned */
@@ -719,8 +720,8 @@ details[open]::details-content { block-size: auto; }
 [data-tip-el]::after { position: absolute; z-index: 30; top: calc(100% + 8px); left: 50%; translate: -50% -3px; padding: 5px 10px; border-radius: 8px; white-space: nowrap; pointer-events: none;
   font: 600 13px/1.2 "Inter Variable", Inter, system-ui, sans-serif; color: var(--text); background: var(--overlay); border: 1px solid var(--line-strong); box-shadow: var(--elev);
   opacity: 0; transition: opacity .12s, translate .15s var(--ease); }
+[data-tip-el]::after { content: attr(data-tip-en); }
 html[lang="el"] [data-tip-el]::after { content: attr(data-tip-el); }
-html[lang="en"] [data-tip-el]::after { content: attr(data-tip-en); }
 .tip-up::after { top: auto; bottom: calc(100% + 8px); translate: -50% 3px; }
 @media (hover: hover) {
   [data-tip-el]:hover::after { opacity: 1; translate: -50% 0; transition-delay: .5s; }

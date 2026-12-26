@@ -4,7 +4,7 @@
 // The English address /en/ chooses English, for this page and the app.
 if (location.pathname.startsWith('/en/')) localStorage.lang = 'en';
 const setLang = () => {
-  document.documentElement.lang = localStorage.lang ?? 'el'; // Greek unless the visitor switches
+  document.documentElement.lang = document.documentElement.dataset.lang = localStorage.lang ?? 'el'; // Greek unless the visitor switches
 };
 setLang();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');

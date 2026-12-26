@@ -12,6 +12,19 @@ if (!(window.CSS && CSS.supports('color', 'light-dark(red, red)') && CSS.support
   document.write(`<script src="${document.currentScript.src.replace('theme.js', 'older.js')}"></script>`);
 }
 
+// On a weak connection a file of the page may not arrive, and without it the app does not start at all. So the page fetches itself
+// again, up to three times, and then says so (.no-start in the app). A font does not matter, nor a file from elsewhere, like the visitor counter that ad blockers stop.
+let failed = false;
+addEventListener('error', e => {
+  const { tagName, src, href, rel } = e.target, style = rel === 'stylesheet', root = document.documentElement, tries = +sessionStorage.tries || 0;
+  if (failed || !style && tagName !== 'SCRIPT' || !(src || href).startsWith(location.origin)) return;
+  failed = true;
+  if (tries > 2) return root.classList.add('failed');
+  sessionStorage.tries = tries + 1;
+  setTimeout(() => { if (style || !root.classList.contains('started')) location.reload(); }, 500 + 1000 * tries);
+}, true);
+addEventListener('load', () => { if (!failed) sessionStorage.removeItem('tries'); });
+
 // On an iPhone a button shows that it is pressed (:active) only on a page that listens for fingers. And there, before iOS 18.3,
 // a finger beside an open menu does not close it.
 document.addEventListener('touchstart', e => {

@@ -211,6 +211,34 @@ const colours = `(() => {
     return e ? ['color', 'backgroundColor', 'borderTopColor'].map(part => [what + ' ' + part, seen(getComputedStyle(e)[part])]) : [];
   });
 })()`;
+// A weak connection: a file of the app does not arrive. The page fetches itself again; if that does not help either, it says so.
+async function checkWeakLine() {
+  const { send, expect, close } = await openTab('/app/ on a weak connection', 1280), lost = urls => send('Network.setBlockedURLs', { urls });
+  const now = async expression => (await send('Runtime.evaluate', { expression, userGesture: true })).result?.result?.value;
+  const comes = async (what, condition) => { // asked from out here: the page may be loading again
+    for (let i = 0; i < 100 && await now(`!!(${condition})`) !== true; i++) await sleep(200);
+    await expect(what, condition);
+  };
+  await send('Network.enable');
+  await send('Network.setBypassServiceWorker', { bypass: true });
+  await lost(['*/app/charts.js*']);
+  await send('Page.navigate', { url: ORIGIN + '/app/#twin' });
+  await sleep(400);
+  await lost([]);
+  await comes('a file that did not arrive once stops the app', "document.documentElement.matches('.started') && document.readyState === 'complete' && !sessionStorage.tries");
+  await lost(['*/app/charts.js*']);
+  await now('location.reload()');
+  await comes('nobody is told that the app cannot open', "!!document.querySelector('.failed .no-start .btn')?.checkVisibility({ visibilityProperty: true })");
+  await lost(['*/app/shapes.js*']);
+  await now("document.querySelector('.no-start .btn').click()");
+  await comes('"Try again" does not open the app', "document.documentElement.matches('.started')");
+  await now("document.querySelector('.tab[data-tab=twin]').click()");
+  await comes('nobody is told that the twin did not arrive', "!!document.querySelector('#twin-again')?.checkVisibility()");
+  await lost([]);
+  await now("document.querySelector('#twin-again').click()");
+  await comes('the twin does not come when it is asked for again', "!!document.querySelector('#twin-box canvas')");
+  close();
+}
 async function checkOlder() {
   for (const page of ['/', '/data.html', '/app/']) for (const theme of ['light', 'dark']) {
     const both = [];
@@ -802,6 +830,15 @@ await check('/privacy.html', 390, [
     }
     return seen.join() === 'Privacy Privacy,Απόρρητο Απόρρητο' || seen.join();
   })()`, 0],
+  // A browser that translates the page changes its lang: every sentence must still stand there once.
+  ['a translated page shows both languages, or none', `(() => {
+    const html = document.documentElement, was = html.lang, seen = to => { html.lang = to; return ['el', 'en'].filter(l => [...document.querySelectorAll('body [lang=' + l + ']')].some(e => e.checkVisibility())).join('+'); };
+    const all = ['de', 'en', 'el'].map(seen).join();
+    html.dataset.lang = 'en';
+    const other = ['de', 'el'].map(seen).join();
+    html.lang = html.dataset.lang = was;
+    return all === 'el,en,el' && other === 'en,el' || all + ' ' + other;
+  })()`, 0],
 ]);
 // The charts in a part of the page: each is there, and no text runs over another one or out of its chart.
 const charts = (box, n) => `(() => {
@@ -929,6 +966,8 @@ const app = [
         return wrong.join(', ') || true;
       })()`);
     }
+    await size(320, 568);
+    await expect('the buttons of the presentation do not fit on the narrowest phone', "(r => r.left >= 0 && r.right <= innerWidth || `from ${r.left} to ${r.right}`)(document.querySelector('.ps-bar').getBoundingClientRect())");
     await size(own, high);
   }, 300],
   // The number of the slide opens the list of all of them: its rows lead there, the keys move in it, and Esc closes only the list.
@@ -948,6 +987,17 @@ const app = [
     key('Escape');
     if (!$('#present-list').hidden || !$('#present').open) wrong.push('Esc does more than close it');
     return wrong.join(', ') || true;
+  })()`, 0],
+  // For a bright room: L (also with Greek letters on) and its button change the look, and the slide stays.
+  ['L or its button does not change the look of the slides', `(() => {
+    const $ = s => document.querySelector(s), seen = [], look = () => seen.push(document.documentElement.dataset.theme), had = localStorage.theme, at = $('#present-at').textContent;
+    look();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'λ', code: 'KeyL', bubbles: true, cancelable: true }));
+    look();
+    $('#present-look').click();
+    look();
+    if (!had) delete localStorage.theme;
+    return seen[0] !== seen[1] && seen[0] === seen[2] && $('#present-at').textContent === at && !document.activeElement.closest('.ps-bar') || [...seen, at, $('#present-at').textContent].join();
   })()`, 0],
   // The camera of slide 5: "next" on a clicker closes it and goes on.
   [null, "document.querySelector('#present-at').click(), document.querySelectorAll('#present-list button')[4].click(), document.querySelector('#present .ps-live [data-main]').click()", 0],
@@ -1561,6 +1611,7 @@ await check('/app/#live', 390, [
 ]);
 await checkWidths();
 await checkOlder();
+await checkWeakLine();
 await checkSaving();
 await checkOffline();
 

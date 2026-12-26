@@ -23,11 +23,17 @@ const blend = /^(?!.*\.banner-art).*mix-blend-mode: (?!normal).*$/gm;
 assert.equal('.map::after { mix-blend-mode: multiply; }'.match(blend)?.length, 1);
 assert.deepEqual(fs.readFileSync(new URL('src/style.css', root), 'utf8').match(blend), null, 'src/style.css: a layer that may cover what lies under it in Safari');
 
-for (const file of [...list('src/', '.js'), ...list('site/', '.html'), 'site/site.js', 'scripts/build-web.mjs']) {
+// An entry of a list without a value of its own has its text as the value, and a browser that translates the page changes that text.
+const nameless = /<option(?![^>]* value=)[^>]*>/g;
+assert.equal('<option>${esc(n)}</option>'.match(nameless)?.length, 1);
+assert.equal('<option data-t="x" value="a">A</option>'.match(nameless), null);
+
+for (const file of [...list('src/', '.js'), ...list('src/', '.html'), ...list('site/', '.html'), 'site/site.js', 'scripts/build-web.mjs']) {
   const code = fs.readFileSync(new URL(file, root), 'utf8');
   assert.deepEqual(code.match(risky), null, `${file}: a handler that can give back false`);
   assert.deepEqual(code.match(first), null, `${file}: an observer that reads only the first piece of news`);
   assert.deepEqual(code.match(soft), null, `${file}: a soft page change in Safari too`);
+  assert.deepEqual(code.match(nameless), null, `${file}: an entry of a list without a value`);
 }
 
 console.log('events: ok');

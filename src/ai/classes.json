@@ -1,5 +1,5 @@
 [
-  { "id": "clean", "el": "Καθαρή Ακτή", "en": "Clean Beach", "color": "oklch(0.68 0.16 150)",
+  { "id": "clean", "el": "Καθαρή Ακτή", "en": "Clean Beach", "color": "oklch(0.68 0.15 160)",
     "prompts": [
       ["a clean beach", "μια καθαρή παραλία"],
       ["a clean sandy beach with clear blue water", "μια καθαρή αμμουδιά με γαλάζια νερά"],
@@ -14,7 +14,7 @@
       ["a wide empty beach", "μια μεγάλη, άδεια παραλία"],
       ["a beach with rocks and clear water", "μια παραλία με βράχια και καθαρά νερά"]
     ] },
-  { "id": "plastic", "el": "Πλαστικά Απορρίμματα", "en": "Plastic Waste", "color": "oklch(0.64 0.2 20)",
+  { "id": "plastic", "el": "Πλαστικά Απορρίμματα", "en": "Plastic Waste", "color": "oklch(0.58 0.21 23)",
     "prompts": [
       ["plastic waste on a beach", "πλαστικά σκουπίδια σε παραλία"],
       ["a plastic bottle lying on the sand", "ένα πλαστικό μπουκάλι στην άμμο"],
@@ -29,7 +29,7 @@
       ["pieces of styrofoam", "κομμάτια φελιζόλ"],
       ["garbage bags full of trash", "σακούλες γεμάτες σκουπίδια"]
     ] },
-  { "id": "other", "el": "Άλλα Απορρίμματα", "en": "Other Waste", "color": "oklch(0.74 0.15 65)",
+  { "id": "other", "el": "Άλλα Απορρίμματα", "en": "Other Waste", "color": "oklch(0.79 0.16 73)",
     "prompts": [
       ["metal, glass or paper trash on a beach", "μέταλλα, γυαλιά ή χαρτιά πεταμένα σε παραλία"],
       ["a rusty metal can on the sand", "ένα σκουριασμένο κουτάκι στην άμμο"],
@@ -44,7 +44,7 @@
       ["scrap metal and rubble", "παλιοσίδερα και μπάζα"],
       ["an old shoe or a car tire", "ένα παλιό παπούτσι ή λάστιχο αυτοκινήτου"]
     ] },
-  { "id": "natural", "el": "Φυσικά Υλικά", "en": "Natural Materials", "color": "oklch(0.62 0.17 295)",
+  { "id": "natural", "el": "Φυσικά Υλικά", "en": "Natural Materials", "color": "oklch(0.54 0.19 295)",
     "prompts": [
       ["natural materials on a beach", "φυσικά υλικά σε παραλία"],
       ["a piece of driftwood on the sand", "ένα ξύλο που ξέβρασε η θάλασσα"],

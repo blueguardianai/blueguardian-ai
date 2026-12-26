@@ -329,6 +329,7 @@ function press(e) {
     if (by || key === 'Escape') return e.preventDefault();
   }
   if (e.code === 'KeyB' || key === '.') dlg.classList.toggle('black');
+  else if (e.code === 'KeyL') $('#present-look').click(); // for a bright room: a projector shows black as grey
   else if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(key)) go(at + 1);
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(key)) go(at - 1);
   else if (key === 'Home') go(0);
@@ -363,6 +364,7 @@ stage.addEventListener('wheel', e => {
 $('#present-next').onclick = () => go(at + 1);
 $('#present-back').onclick = () => go(at - 1);
 $('#present-auto').onclick = e => { e.stopPropagation(); runs(!auto); refill(); stage.focus({ preventScroll: true }); };
+$('#present-look').onclick = () => stage.focus({ preventScroll: true }); // app.js changes the look. A button that keeps the focus keeps the bar in sight
 $('#present-pdf').onclick = print16x9;
 $('#present-close').onclick = () => dlg.close();
 const awake = () => { later(60); refill(); }; // somebody is looking around: it waits a minute

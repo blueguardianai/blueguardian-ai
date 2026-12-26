@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="darkreader-lock" content=""><!-- the extension Dark Reader turns QR codes black on black -->
   <!-- The print button's onclick is allowed by its hash. The theme's script is here for old browsers: it calls older.js. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self' 'unsafe-hashes' 'sha256-Ul1RMxNBbPGH9E+ofhdT7m0RVSwiCXU33cMrTtNPpo8='">
   <title>Αφίσα · BlueGuardian AI</title>
@@ -15,7 +16,7 @@
     @font-face { font-family: "Rounded"; font-weight: 800; src: url(fonts/rounded-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
     @page { size: A4; margin: 0; }
     :root {
-      color-scheme: light;
+      color-scheme: only light; /* only: a phone that darkens all websites by itself would make the QR code black on black */
       --text: oklch(0.24 0.03 255); --muted: oklch(0.48 0.025 255); --accent: oklch(0.52 0.2 258);
       --tint: color-mix(in oklab, var(--accent) 8%, white); --round: "Rounded", system-ui, sans-serif;
       font: 450 12pt/1.4 "Inter Variable", Inter, "Segoe UI", "Noto Sans", system-ui, sans-serif; color: var(--text);

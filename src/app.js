@@ -452,7 +452,7 @@ const measured = r => complete(r) && change(r.before.litter, r.after.litter); //
 const followed = visits => surveys(visits).length > 1; // counted more than once: there is something to watch
 function fillSiteSelect(sel, redraw, ...wishes) {
   const names = [...sites().keys()];
-  sel.innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
+  sel.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(''); // without a value it would be the text, which a browser may translate
   sel.hidden = !names.length;
   sel.value = names.includes(sessionStorage.site) ? sessionStorage.site : opensWith(...wishes);
   sel.onchange = () => { chooseSite(sel.value); redraw(); };
@@ -957,8 +957,8 @@ function newMap(id, tools = true, view = DEFAULT_VIEW) {
     onAdd() {
       const d = L.DomUtil.create('div', 'map-legend');
       d.innerHTML = `<b>${t('litterItems')}</b>` +
-        [`≤ ${EU_LIMIT} (${t('euShort')})`, `${EU_LIMIT + 1}–300`, '> 300'].map((r, i) => `<span><i class="dot" style="--c:var(--${LITTER[i][1]})"></i>${r}</span>`).join('') +
-        `<span><i class="dot" style="--c:var(--accent)"></i>${t('mapNoCount')}</span>`;
+        [`≤ ${EU_LIMIT} (${t('euShort')})`, `${EU_LIMIT + 1}–300`, '> 300'].map((r, i) => `<span><i class="dot" style="--c:var(--pin-${LITTER[i][1]});--size:${7 + i * 3}px"></i>${r}</span>`).join('') +
+        `<span><i class="dot" style="--c:var(--accent);--size:9px"></i>${t('mapNoCount')}</span>`;
       return d;
     },
   });
@@ -1907,8 +1907,13 @@ async function renderTwin() {
   sel.value = key;
   sel.onchange = () => { if (sel.value.startsWith('own:')) chooseSite(sel.value.slice(4)); else sessionStorage.twin = sel.value; renderTwin(); };
   if (key === 'demo') demoRead ??= await json('./demo/read.json').catch(() => ({}));
-  const { showTwin } = await import('./twin.js');
+  const { showTwin } = await import('./twin.js').catch(() => ({}));
   if (current !== 'twin' || sel.value !== key) return; // somebody has gone on
+  if (!showTwin) { // its code did not come, and some browsers ask for it again only after a reload
+    $('#twin-box').innerHTML = emptyState(t('partFailed'), icon('refresh') + t('again'), 'twin-again', 'offline');
+    $('#twin-again').onclick = () => location.reload();
+    return;
+  }
   const beach = twinOf(key), last = beach.visits.findLastIndex(o => o.litter != null && o.stage !== 'action'), short = key.startsWith('own:') && !beach.plan && last >= 0; // no estimate yet: one more count is missing
   showTwin($('#twin-box'), beach, { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), hint: short && t(pace(beach.visits.slice(0, last + 1)) ? 'planAgain' : 'planNeed'), up: goUp || undefined, ahead: goAhead, save: api.saveFile,
     ways: origins([counted(beach.visits)]).ways.length && (() => openWays(key)) });
@@ -2532,7 +2537,9 @@ $('#check-go').onclick = async () => {
   if (b.ariaBusy) return; // not disabled: that would take the keyboard's focus away
   b.ariaBusy = 'true';
   const power = await navigator.getBattery?.().catch(() => null); // laptops slow down on battery, or stop in the middle
-  const tries = power && !power.charging ? [...TRIES, ['ckBattery', () => [false, t('ckBattery', { n: Math.round(power.level * 100) })]]] : TRIES;
+  const tries = [...TRIES];
+  if (dark()) tries.push(['ckDark', () => [false, t('ckDark')]]); // a projector's black is only as dark as the room
+  if (power && !power.charging) tries.push(['ckBattery', () => [false, t('ckBattery', { n: Math.round(power.level * 100) })]]);
   list.replaceChildren(...tries.map(([name]) => Object.assign(document.createElement('li'), { className: 'wait', innerHTML: `<i></i><span class="${name === 'analyzing' ? 'busy' : ''}">${t(name)}</span>` }))); // .busy: how far the AI's download is
   const good = await Promise.all(tries.map(async ([, run, problem], i) => {
     const [ok, says] = await Promise.resolve().then(run).catch(e => [false, problem?.(e) ?? e.message]);
@@ -2679,14 +2686,15 @@ $('#wipe').onclick = async () => {
 
 // ---------- theme + language ----------
 
-const syncTheme = () => $('#theme .swap').classList.toggle('on', document.documentElement.dataset.theme === 'dark');
-$('#theme').onclick = () => switchTheme(() => {
-  localStorage.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+const dark = () => document.documentElement.dataset.theme === 'dark', looks = [$('#theme'), $('#present-look')]; // in the menu and in the presentation
+const syncTheme = () => looks.forEach(b => b.querySelector('.swap').classList.toggle('on', dark()));
+looks.forEach(b => b.addEventListener('click', () => switchTheme(() => {
+  localStorage.theme = dark() ? 'light' : 'dark';
   applyTheme();
   syncTheme();
-});
+})));
 systemDark.addEventListener('change', syncTheme);
-$('#theme .swap').classList.toggle('on', document.documentElement.dataset.theme === 'dark');
+syncTheme();
 
 $('#lang').onclick = () => {
   localStorage.lang = lang === 'el' ? 'en' : 'el';

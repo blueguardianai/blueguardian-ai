@@ -87,7 +87,7 @@
     if (!can('color', 'light-dark(red, red)')) {
       // --light and --dark: one is nothing, so that the colour after it counts, the other is empty. Where they change, all colours are said again.
       const both = text => eachCall(text, 'light-dark', ([light, dark]) => `var(--light, ${light}) var(--dark, ${dark})`), all = (both(root()).match(/--[\w-]+:\s*var\(--light,[^;]*;/g) || []).join(' ');
-      css = both(css).replace(/color-scheme: (light|dark);/g, (_, now) => `color-scheme: ${now}; --light: ${now === 'light' ? 'initial' : ''} ; --dark: ${now === 'dark' ? 'initial' : ''} ; ${all}`);
+      css = both(css).replace(/color-scheme: (?:only )?(light|dark);/g, (_, now) => `color-scheme: ${now}; --light: ${now === 'light' ? 'initial' : ''} ; --dark: ${now === 'dark' ? 'initial' : ''} ; ${all}`);
     }
     if (!can('background-image', 'linear-gradient(in oklab, red, red)')) css = css.replace(/(gradient\([^(),]*?)\s*\bin okl(?:ab|ch)(,\s*)/g, (_, start, comma) => start + (start.slice(-1) === '(' ? '' : comma));
     if (!can('color', 'oklch(0 0 0)')) css = plainly(css);

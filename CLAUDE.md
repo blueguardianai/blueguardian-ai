@@ -26,6 +26,7 @@ A school project against beach litter. Website only: no desktop apps.
 - `src/heic.js` opens the photos. An iPhone's HEIC opens only in Safari: elsewhere libheif does it, in `src/heic-worker.js`.
 - `src/card.js` draws the pictures to share: a beach of the community map, or the result of an action.
 - `src/sw.js` keeps the app, the AI and the pictures for use without internet. The build writes its file lists.
+- `src/theme.js` runs before everything else, on every page: the theme, `src/older.js` for older browsers, and a new try when a file of the page did not arrive (after three, the app says so: `.no-start`). It must stay in the language of 2018.
 - `src/older.js` helps browsers from before the summer of 2024 (an iPhone 8, Windows 7): it puts simpler styles in the place of what they do not know, and brings the functions they lack. Only they get it (`src/theme.js`). Use new CSS as before, but `test/older.test.mjs` says when it has to learn something. From Chrome 104, Firefox 104 and Safari 15.4 on; the AI from Firefox 114 and Safari 16.4 on.
 - `supabase/` holds the shared community map: the `share` edge function and the `shared_visits` table.
 - `scripts/build-web.mjs` builds everything into `dist/web`. It also:
@@ -48,7 +49,10 @@ A school project against beach litter. Website only: no desktop apps.
   - Use OKLCH for palettes, for colour-to-colour gradients and for mixes with `transparent`.
   - Use OKLab for mixes with white, black or the neutral `--bg` / `--surface` / `--text`: an OKLCH mix there turns pink.
   - Every neutral has hue 255.
+  - The maps' pins and the AI's categories (`classes.json`) must differ for every kind of colour blindness and in grey, on a black-and-white printer: `test/eyes.test.mjs` says when two look alike.
+  - A projector in a bright room shows black as grey. So the quieter words and lines of the slides (`#present`) are stronger than a page's, and L or a button there changes to the light theme, which reads better then.
   - Windows' contrast themes (`forced-colors`) replace all colours. An empty mark that says something only with its colour is an `<i>`: those keep it. Anything else needs a rule at the end of `src/style.css`.
+- A browser that translates a page changes `<html lang>` and puts every text into `<font>`s of its own. So nothing may be decided by words read from the page, and every `<option>` needs a `value`.
 - Safari: no test here runs it. Its engine may leave a page empty after `document.startViewTransition()`, and draw a layer with `mix-blend-mode` as if it had none, so that it covers what lies under it. `test/events.test.mjs` watches both.
 - Do not add a like button, avatar hover effects or confetti. The team turned them down.
 
