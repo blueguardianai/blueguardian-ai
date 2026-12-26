@@ -161,6 +161,7 @@ const windowSticksOut = id => `(() => {
   for (const a of document.getAnimations()) try { a.finish(); } catch {} // on its way to a new place, or without an end
   const dlg = document.querySelector('#${id}'), wrong = [], frame = dlg.getBoundingClientRect();
   if (!dlg.open) return 'it did not open';
+  if (dlg.querySelector('.why > :last-child')?.getBoundingClientRect().top > frame.bottom - 24) wrong.push('its words are out of sight, below the picture');
   for (const e of dlg.querySelectorAll('*')) {
     const box = e.getBoundingClientRect(), s = getComputedStyle(e), fold = e.parentElement.closest('details')?.getBoundingClientRect() ?? frame; // it cuts off what runs out of it
     if (!box.width || s.clipPath !== 'none' || e.closest('.map, svg, details:not([open])')) continue;

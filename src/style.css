@@ -1516,6 +1516,8 @@ a.btn { text-decoration: none; color: var(--text); }
 .why-near img { width: 84px; height: 64px; object-fit: cover; border-radius: 10px; outline: 1px solid var(--img-edge); outline-offset: -1px; }
 .why-text .callout { margin-top: 14px; }
 @media (max-width: 860px) { .why { grid-template-columns: 1fr; } .see { width: min(100%, calc(46dvh * var(--ratio))); } .see-sum { min-height: 0; } .verdict.big b { font-size: 21px; } }
+/* A phone held sideways: the words beside the picture again. Below it nobody would look for them, and a finger on a 3D model only turns it. */
+@media (min-width: 561px) and (max-width: 860px) and (max-height: 479px) { .why { grid-template-columns: minmax(0, 1.1fr) minmax(230px, 1fr); } .see { width: min(100%, calc(62dvh * var(--ratio))); } }
 @media (max-width: 560px) { :is(#why, #model, #card, #kit) { width: 100dvw; } :is(#why-body, #model-body, #card-body, #kit-body) { max-height: 92dvh; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); } }
 /* A picture to share: all of it is seen, whatever the screen's height. */
 #card img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 210px); margin-inline: auto; border-radius: 18px; outline: 1px solid var(--img-edge); outline-offset: -1px; }
@@ -1554,6 +1556,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .turn.ready img { opacity: 0; }
 .turn canvas { color: var(--c); color-scheme: light; cursor: grab; touch-action: none; border-radius: inherit; outline-offset: -4px; }
 .turn canvas:active { cursor: grabbing; }
+@media (max-width: 860px) and (min-height: 480px) { .turn { max-height: 40dvh; } } /* the words are below it: they begin within sight */
 .turn canvas { animation: turn-in .5s; }
 @keyframes turn-in { from { opacity: 0; } }
 .turn .btn { position: absolute; z-index: 1; right: 10px; bottom: 10px; }
