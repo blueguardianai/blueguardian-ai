@@ -1045,16 +1045,16 @@ const app = [
     if (!$('#present-list').hidden || !$('#present').open) wrong.push('Esc does more than close it');
     return wrong.join(', ') || true;
   })()`, 0],
-  // For a bright room: L (also with Greek letters on) and its button change the look, and the slide stays.
+  // For a bright room: L (also with Greek letters on) and its button change the look, and the slide stays. A phone's own bar goes with it.
   ['L or its button does not change the look of the slides', `(() => {
-    const $ = s => document.querySelector(s), seen = [], look = () => seen.push(document.documentElement.dataset.theme), had = localStorage.theme, at = $('#present-at').textContent;
+    const $ = s => document.querySelector(s), seen = [], look = () => seen.push(document.documentElement.dataset.theme + { '#f6f8fb': 'light', '#0e141b': 'dark' }[$('meta[name=theme-color]').content]), had = localStorage.theme, at = $('#present-at').textContent;
     look();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'λ', code: 'KeyL', bubbles: true, cancelable: true }));
     look();
     $('#present-look').click();
     look();
     if (!had) delete localStorage.theme;
-    return seen[0] !== seen[1] && seen[0] === seen[2] && $('#present-at').textContent === at && !document.activeElement.closest('.ps-bar') || [...seen, at, $('#present-at').textContent].join();
+    return new Set(seen).size === 2 && seen.every(s => /^(light|dark)\\1$/.test(s)) && seen[0] === seen[2] && $('#present-at').textContent === at && !document.activeElement.closest('.ps-bar') || [...seen, at, $('#present-at').textContent].join();
   })()`, 0],
   // The camera of slide 5: "next" on a clicker closes it and goes on.
   [null, "document.querySelector('#present-at').click(), document.querySelectorAll('#present-list button')[4].click(), document.querySelector('#present .ps-live [data-main]').click()", 0],

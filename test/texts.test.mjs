@@ -39,7 +39,7 @@ for (const [dialog] of read('src/index.html').matchAll(/<dialog[^>]*>/g)) {
 }
 
 // A Latin letter inside a Greek word looks right, but a screen reader and a search stumble over it.
-const mixed = s => s.match(/[\p{Script=Greek}]+[A-Za-z]+|[A-Za-z]+[\p{Script=Greek}]+/u)?.[0];
+const mixed = s => s.replace(/\\n|\\u00a0/g, ' ').match(/[\p{Script=Greek}]+[A-Za-z]+|[A-Za-z]+[\p{Script=Greek}]+/u)?.[0];
 for (const path of ['src/i18n.js', 'src/ideas-data.js', 'src/ai/classes.json', 'src/ai/nothing.json', 'README.md', ...pages]) assert.equal(mixed(read(path)), undefined, `${path}: a word with letters of both alphabets`);
 
 // On the website every Greek text has its English one next to it.

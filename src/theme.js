@@ -1,7 +1,10 @@
 // Classic script in <head>: sets the theme before first paint so the page never flashes.
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
+// The phone's own bar over the page has the page's colour. By itself it would only follow the phone's look.
+const themeBars = [...document.querySelectorAll('meta[name="theme-color"]')], barColours = themeBars.map(bar => bar.content); // light, dark
 const applyTheme = () => {
-  document.documentElement.dataset.theme = localStorage.theme || (systemDark.matches ? 'dark' : 'light');
+  const theme = document.documentElement.dataset.theme = localStorage.theme || (systemDark.matches ? 'dark' : 'light');
+  themeBars.forEach(bar => { bar.content = barColours[theme === 'dark' ? 1 : 0]; });
 };
 systemDark.addEventListener('change', applyTheme);
 applyTheme();

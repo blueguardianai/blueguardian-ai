@@ -113,7 +113,7 @@ void main() {
     vec3 to = vec3(spot.xy, bed);
     if (way.x == way.y || way.w < .5) size *= there;
     else if (way.w < 1.5) { // on the water, in or out
-      to.xy += vec2(sin(spot.x * 5.) * 8., -HALF.y + 1. - spot.y) * (1. - there);
+      to.xy = mix(vec2(clamp(spot.x + sin(spot.x * 5.) * 8., 3. - HALF.x, HALF.x - 3.), 1. - HALF.y), spot.xy, there); // from the edge of the sea, never beside the block
       bed = ground(to.xy); to.z = max(bed, sea(to.xy, bed) - .15); turned += (1. - there) * 5.; size *= smoothstep(0., .12, there);
     } else {
       to = mix(${vec([...BIN, 9])} + vec3(0, 0, ground(${vec(BIN)})), to, there); to.z += sin(there * 3.1416) * 11.; turned += (1. - there) * 8.; size *= smoothstep(0., .3, there);

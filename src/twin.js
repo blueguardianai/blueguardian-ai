@@ -304,6 +304,7 @@ export function twinSheet(box, beach) {
   const visits = surveys(beach.visits), { pictures, says } = beachPictures(beach, visits, 960, 640);
   box.style.setProperty('--cols', visits.length < 4 ? visits.length : Math.ceil(visits.length / 2));
   box.classList.toggle('two', visits.length > 3);
+  box.classList.toggle('four', visits.length === 4);
   box.replaceChildren(...visits.map((o, i) => {
     const f = document.createElement('figure');
     f.innerHTML = `<figcaption><b>${show(o.litter)}</b>${stage(o) ? `<span class="stage ${o.stage}">${stage(o)}</span>` : ''}<span>${day(o.date)}</span></figcaption>`;
