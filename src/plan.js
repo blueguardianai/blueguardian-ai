@@ -10,17 +10,17 @@ export const NEVER = 0, WEEKS = [...Array(26).keys()].map(i => i + 1); // the pl
 
 // visits: one beach, oldest first. Gives { perDay, days, count, date, left }: the pieces per 100 m that every day brings, over how
 // many days that was measured, the last count and its day, and which part of the litter stays after a clean-up (null: never
-// measured). null where the counts do not say it: at least two are needed with no clean-up between them.
+// measured). null where the counts do not say it: at least two are needed with no clean-up between them, and one since the last clean-up.
 export function pace(visits, now = Date.now()) {
   let more = 0, days = 0, before = null, last = null;
   for (const o of visits) {
     const again = o.stage === 'after' && before?.stage === 'after' && o.litter >= before.litter; // a second look after the same clean-up
-    if (o.stage === 'action' || (o.stage === 'after' && !again)) before = null;
+    if (o.stage === 'action' || (o.stage === 'after' && !again)) before = last = null; // cleaned: what lies there now, only a new count says
     if (o.litter == null || o.stage === 'action') continue;
     if (before) { more += o.litter - before.litter; days += daysFrom(before.date, o.date); }
     before = last = o;
   }
-  if (days < SHORT || more <= 0 || daysFrom(last.date, now) > YEAR) return null;
+  if (!last || days < SHORT || more <= 0 || daysFrom(last.date, now) > YEAR) return null;
   const r = rounds(visits).findLast(r => complete(r) && r.before.litter && r.after.litter != null);
   return { perDay: more / days, days: Math.round(days), count: last.litter, date: last.date, left: r ? Math.min(1, r.after.litter / r.before.litter) : null };
 }

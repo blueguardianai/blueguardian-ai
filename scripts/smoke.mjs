@@ -621,6 +621,20 @@ const app = [
     if (!$('#present-list').hidden || !$('#present').open) wrong.push('Esc does more than close it');
     return wrong.join(', ') || true;
   })()`, 0],
+  // In Windows' contrast themes: the slides stay as they are, what is chosen is marked, and what speaks with its colour keeps it.
+  [null, async ({ send, expect }) => {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+    await expect('a contrast theme takes something away', `(() => {
+      const wrong = [], look = (s, what) => [...document.querySelectorAll(s)].map(e => getComputedStyle(e)[what].replace(/^rgba\\((.*), 0\\)$/, 'rgb($1)')); // see-through: the theme's background
+      if (look('#present', 'backgroundImage')[0] === 'none') wrong.push('the background of the slides');
+      if (new Set(look('#insights .dot', 'backgroundColor')).size < 2) wrong.push('the colours of the dots');
+      const [tab] = look('.tab.active', 'backgroundColor'), [other] = look('.tab:not(.active)', 'backgroundColor');
+      if (tab === other || tab === look('.tab.active', 'color')[0]) wrong.push('which page is open');
+      if (look('.map-switch .active', 'backgroundColor')[0] === look('.map-switch button:not(.active)', 'backgroundColor')[0]) wrong.push('which map is chosen');
+      return wrong.join(', ') || true;
+    })()`, 0);
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: '' }] });
+  }, 0],
   // As a PDF: a page for every slide but the camera's, and nothing on it cut off (the photos from space are, by their frames).
   // By itself: the next slide comes.
   [null, "window.print = () => { window.printed = document.title; }, document.querySelector('#present-pdf').click()", 0],
@@ -683,7 +697,7 @@ const app = [
   ['what a jury may ask is not all there, or not open on paper', `(() => {
     dispatchEvent(new Event('beforeprint'));
     const all = [...document.querySelectorAll('#asked details')], says = d => d.querySelector('p').textContent, fine = d => d.open && says(d).length > 60 && !/[{}]|NaN|undefined/.test(d.textContent);
-    return all.length === 16 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
+    return all.length === 19 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
   })()`, 0],
   [null, async ({ send, expect }) => {
     await send('Emulation.setEmulatedMedia', { media: 'print' });
@@ -760,7 +774,7 @@ const app = [
   [null, "document.querySelector('#model [data-close]').click()", 500],
   // The charts on the dashboard and next to the result, and the printed report made of them.
   ['a chart on the dashboard is wrong', charts('#charts', 5), 0],
-  ['the dashboard does not show how the sea has warmed', "document.querySelectorAll('#chart-sea rect').length > 40 && /\\+1,\\d °C/.test(document.querySelector('#chart-sea figcaption').textContent)", 0],
+  ['the dashboard does not show how the sea has warmed', "document.querySelectorAll('#chart-sea rect').length > 40 && /\\+1,\\d\\s°C/.test(document.querySelector('#chart-sea figcaption').textContent)", 0],
   ['the temperature chart does not say what is usual there', "!!document.querySelector('#chart-temp .band') && !document.querySelector('#chart-temp small').hidden", 0],
   [null, "document.querySelector('.tab[data-tab=compare]').click()", 800],
   ['a chart of the comparison is wrong', charts('#cmp', 1), 0],
@@ -912,7 +926,7 @@ const app = [
     form.querySelector('[type=submit]').click();
     return true;
   })()`, 900],
-  ['the readings of the kit are not in the saved visit', "/18[,.]4 °C.*8[,.]05.*38[,.]5 ‰.*10%.*63%.*20%/s.test([...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach'))?.innerText) || document.querySelector('#obs-list').innerText", 0],
+  ['the readings of the kit are not in the saved visit', "/18[,.]4\\s°C.*8[,.]05.*38[,.]5 ‰.*10%.*63%.*20%/s.test([...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach'))?.innerText) || document.querySelector('#obs-list').innerText", 0],
   [null, "[...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach')).click()", 300],
   [null, "document.querySelector('#obs-delete').click(), document.querySelector('#ask-ok').click()", 600],
   // Every page opens and shows something. On a phone every button of the bar has its name, and the last pages are behind "More".

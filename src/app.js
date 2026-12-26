@@ -434,7 +434,7 @@ const MORE = SENSED.filter(k => k !== 'temp' && k !== 'ph'); // what else a kit 
 const inUnit = (k, n) => show2(n) + SENSORS[k].unit;
 // `o` is a local visit or a shared one; both carry temp, ph and litter.
 const metrics = o => [
-  o.temp != null && `<span>${icon('thermometer')}${show2(o.temp)} °C</span>`,
+  o.temp != null && `<span>${icon('thermometer')}${show2(o.temp)}&nbsp;°C</span>`,
   o.ph != null && `<span>${icon('droplet')}pH ${show2(o.ph)}</span>`,
   MORE.some(k => o[k] != null) && `<span class="types">${MORE.filter(k => o[k] != null).map(k => `${t(SENSORS[k].name)}&nbsp;${inUnit(k, o[k])}`).join('&nbsp;· ')}</span>`,
   o.litter != null && `<span>${icon('trash')}${show2(o.litter)} ${t(o.litter === 1 ? 'item' : 'items')}</span>`,
@@ -1079,7 +1079,7 @@ function beachCharts(site) {
   };
 }
 // How the sea at a place has warmed since 1980 (sea.js): what it was like, and a stripe for every year.
-const degrees = v => `${v.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} °C`;
+const degrees = v => `${v.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0°C`; // no line may end between the two
 function seaChart(lat, lon) {
   const sea = yearsAt(lat, lon), points = sea?.years.map((value, i) => ({ value, label: `${sea.since + i}`, say: `${sea.since + i} · ${degrees(value)}` }));
   return sea && { points, facts: { since: sea.since, then: degrees(sea.then), now: degrees(sea.now), more: degrees(sea.more) },
@@ -1711,8 +1711,8 @@ async function renderTwin() {
   if (key === 'demo') demoRead ??= await json('./demo/read.json').catch(() => ({}));
   const { showTwin } = await import('./twin.js');
   if (current !== 'twin' || sel.value !== key) return; // somebody has gone on
-  const beach = twinOf(key), short = key.startsWith('own:') && !beach.plan && beach.visits.some(o => o.litter != null);
-  showTwin($('#twin-box'), beach, { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), hint: short && t('planNeed'), up: goUp || undefined, ahead: goAhead, save: api.saveFile,
+  const beach = twinOf(key), last = beach.visits.findLastIndex(o => o.litter != null && o.stage !== 'action'), short = key.startsWith('own:') && !beach.plan && last >= 0; // no estimate yet: one more count is missing
+  showTwin($('#twin-box'), beach, { wire: wirePhotos, source: key.startsWith('map:') && t('srcNote'), hint: short && t(pace(beach.visits.slice(0, last + 1)) ? 'planClean' : 'planNeed'), up: goUp || undefined, ahead: goAhead, save: api.saveFile,
     ways: origins([counted(beach.visits)]).ways.length && (() => openWays(key)) });
   goUp = goAhead = false;
 }
@@ -2173,7 +2173,7 @@ function openBeach(site) {
       <li class="${tone(v.litter)}" style="--v:${(v.litter / top).toFixed(3)}">
         <span>${fmtDay(v.visited_at)}<small>${isPreset(v) ? t('kind_' + (v.kind ?? 'study')) + (v.sections ? ` · ${t('nSections', { n: v.sections })}` : '') : esc(v.school)}</small></span>
         <i></i><b>${show2(v.litter)}</b>
-        <small class="env">${[v.temp != null && `${fmtNum(v.temp, 1)} °C`, v.ph != null && `pH ${fmtNum(v.ph, 2)}`].filter(Boolean).join(' · ')}</small>
+        <small class="env">${[v.temp != null && `${fmtNum(v.temp, 1)}&nbsp;°C`, v.ph != null && `pH&nbsp;${fmtNum(v.ph, 2)}`].filter(Boolean).join(' · ')}</small>
       </li>`).join('')}</ol>` : ''}
     ${sea ? `<h3>${t('seaHere')}</h3><div class="b-sea"></div><p class="hint">${seaText(sea.facts)}</p>` : ''}
     ${mats.length ? `<h3>${t('materialsTitle')}</h3>
@@ -2292,7 +2292,7 @@ const TRIES = [
   ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
 ];
 // What a jury may ask, with short answers from the app's own numbers and the slide that shows it: to rehearse with.
-const ASKED = { limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', warm: 'warm', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', cost: 'end', offline: 'end', made: null, next: 'plan' };
+const ASKED = { limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', energy: null, warm: 'warm', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', new: 'idea', cost: 'end', all: null, offline: 'end', made: null, next: 'plan' };
 async function renderAsked() {
   await refReady;
   const { all } = MEASURED, { lat, lon } = seaPlace(), share = n => Math.round((n / all.photos) * 100), over = refBeaches.filter(b => b.latest.litter > EU_LIMIT).length;

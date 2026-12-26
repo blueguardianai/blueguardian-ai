@@ -26,6 +26,12 @@ near(pace(visits([0, 'before', 50], [10, 'action', 80], [30, 'after', 5], [60, '
 near(pace(visits([0, 'before', 50], [30, 'after', 5], [60, 'after', 11]), start + 60 * DAY).perDay, .2); // looked at twice after one clean-up
 assert.equal(pace(visits([0, 'before', 50], [30, 'after', 11], [60, 'after', 5]), start + 60 * DAY), null); // cleaned once more
 
+// Cleaned since the last count: how much lies there now, nobody knows before it is counted again. That day may have a count of its own, of what was picked up.
+const soFar = [[0, 'monitor', 10], [50, 'monitor', 60]];
+for (const day of [[51, 'action', null], [51, 'action', 58], [51, 'after', null]]) assert.equal(pace(visits(...soFar, day), start + 51 * DAY), null);
+assert.equal(pace(visits(...soFar, [51, 'action', null], [51.1, 'after', 6]), start + 52 * DAY).count, 6);
+near(pace(visits(...soFar, [51, 'action', null], [80, 'monitor', 25]), start + 80 * DAY).perDay, 1);
+
 // Too short, fewer pieces than before, nothing counted, or too long ago: no estimate.
 assert.equal(pace(visits([0, 'monitor', 5], [10, 'monitor', 25]), start + 10 * DAY), null);
 assert.equal(pace(visits([0, 'monitor', 25], [30, 'monitor', 5]), start + 30 * DAY), null);

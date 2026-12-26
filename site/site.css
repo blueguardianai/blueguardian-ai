@@ -178,6 +178,11 @@ footer { padding-bottom: max(48px, calc(24px + env(safe-area-inset-bottom))); }
 @media (prefers-contrast: more) {
   :root { --line: light-dark(oklch(0.3 0.06 255 / .45), oklch(1 0 0 / .4)); --line-strong: light-dark(oklch(0.3 0.06 255 / .7), oklch(1 0 0 / .6)); }
 }
+/* Windows' contrast themes give everything their own colours: what says something only with its colour keeps it. */
+@media (forced-colors: active) {
+  i, .stripes > div { forced-color-adjust: none; }
+  .seg-filter label:has(:checked) { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+}
 /* Taps act at once: no double-tap-zoom wait on touch screens. */
 button, a, .btn { touch-action: manipulation; }
 

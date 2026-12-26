@@ -1058,10 +1058,11 @@ button, a, .btn { touch-action: manipulation; }
   .ways-list > li { break-inside: avoid; }
   #data > .head, #data .settings > :not(#asked-card) { display: none !important; } /* of this page only the questions are for paper */
   #data :is(.settings, .asked) { display: block; }
-  #data #asked-card { break-inside: auto; border: 0; padding: 0; font-size: 10.5pt; }
-  #asked summary { min-height: 0; padding: 7px 0 4px; }
-  #asked p { padding-bottom: 8px; }
-  #asked .link { margin: -2px 0 9px 24px; }
+  #data #asked-card { break-inside: auto; border: 0; box-shadow: none; padding: 0; font-size: 10.5pt; }
+  #asked details { position: relative; }
+  #asked summary { min-height: 0; padding: 7px 0 3px; }
+  #asked p { padding-bottom: 7px; }
+  #asked .link { position: absolute; top: 9px; right: 0; margin: 0; font-size: 8pt; } /* next to the question: so all of them fit on two sheets */
   details::details-content { transition: none !important; } /* what opens for the printer is open at once */
   #report { display: block; font-size: 10.5pt; line-height: 1.4; }
   #report header { display: flex; gap: 14px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid var(--accent); margin-bottom: 14px; }
@@ -2198,3 +2199,15 @@ a.btn { text-decoration: none; color: var(--text); }
   .space .then { order: 0; clip-path: none; }
 }
 #dash-twin { margin-top: 16px; }
+
+/* Windows' contrast themes, for people who see little: the computer gives everything its own colours. What says something only with its colour keeps it,
+   what is chosen gets the theme's colour for that, and the presentation stays as the audience is to see it. */
+@media (forced-colors: active) {
+  #present, canvas, i:not(.chip), .kit-scale, .quiz-bar, .check .box, .intro-dots button::before { forced-color-adjust: none; }
+  .kit-scale small { color: CanvasText; }
+  .seg::before { display: none; }
+  .tab.active, :is(.seg, .seg.ready) button.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; box-shadow: none; }
+  :is(.tab .i, .seg button *):is(.active *) { color: inherit; }
+  .bar.active, .choice.picked, #twin [aria-pressed="true"] { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: Highlight; box-shadow: inset 0 0 0 2px Highlight; }
+  .quiz-opt:is(.right, .wrong) { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+}
