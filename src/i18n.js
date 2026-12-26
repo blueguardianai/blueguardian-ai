@@ -341,6 +341,8 @@ const T = {
   insTodo: ['{n} φωτογραφίες περιμένουν έλεγχο από μαθητή.', '{n} photos are waiting for a student to check them.'],
   insTodo1: ['1 φωτογραφία περιμένει έλεγχο από μαθητή.', '1 photo is waiting for a student to check it.'],
   insStale: ['{site}: η τελευταία επίσκεψη ήταν πριν από {n} ημέρες.', '{site}: the last visit was {n} days ago.'],
+  insQuiet: ['Χωρίς πρόσφατη επίσκεψη: {list}.', 'No recent visit: {list}.'],
+  insQuietOne: ['{site} ({n} ημέρες)', '{site} ({n} days)'],
   insTop: ['Το πιο συχνό εύρημα στις φωτογραφίες: {cls} ({pct}%).', 'Most common finding in the photos: {cls} ({pct}%).'],
   insNeedAfter: ['{site}: υπάρχει καταγραφή «Πριν». Προσθέστε μία «Μετά» για να μετρήσετε το αποτέλεσμα.', '{site}: there is a "Before" visit. Add an "After" visit to measure the result.'],
   insRef: ['{site}: {a} ανά 100 m στην τελευταία μέτρηση, μέσα στο όριο της ΕΕ ({limit}). Πιο καθαρή από {k} από τις {of} ελληνικές παραλίες αναφοράς.',
@@ -367,6 +369,7 @@ const T = {
   so_picked: ['τεμάχια μαζεμένα', 'items picked up'],
   so_picked1: ['τεμάχιο μαζεμένο', 'item picked up'],
   noData: ['Δεν υπάρχουν δεδομένα ακόμα.', 'No data yet.'],
+  noNumbers: ['Σε αυτή την παραλία δεν έχει μετρηθεί τίποτα ακόμα: ούτε απορρίμματα, ούτε θερμοκρασία, ούτε pH.', 'Nothing has been measured at this beach yet: no litter, no temperature, no pH.'],
   showMore: ['Δείτε περισσότερα ({n})', 'Show more ({n})'],
 
   // visits

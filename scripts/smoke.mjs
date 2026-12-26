@@ -425,6 +425,117 @@ async function checkSaving() {
   await one.js("document.querySelector('#present').close()");
   await sleep(400);
 
+  // Nobody has chosen a beach yet: each page opens with one that has what it shows, not simply with the one visited last. That one has no
+  // numbers here: chosen by hand, its card says so. The findings begin with the newest result.
+  await one.expect('a page opens with a beach that has nothing to show there', `(async () => {
+    const list = new DataTransfer(), input = document.querySelector('#file-restore'), pause = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s), out = [];
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'bare', site: 'Check Bare', date: new Date(Date.now() + 36e5).toISOString().slice(0, 16), notes: 'only looked', photos: [] }] }, photos: {} })], 'backup.json'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await pause(700);
+    sessionStorage.removeItem('site');
+    sessionStorage.removeItem('twin');
+    for (const [page, choice] of [['dashboard', '#dash-site'], ['compare', '#cmp-site'], ['twin', '#twin-site']]) {
+      $('.tab[data-tab=' + page + ']').click();
+      await pause(1500);
+      out.push($(choice).options[0].text === 'Check Bare' && $(choice).value.replace('own:', ''));
+    }
+    const { rounds, complete, change } = await import('./stats.js?v=' + $('script[type=module]').src.split('?v=')[1]), db = (await api.loadDb()).observations;
+    const at = site => db.filter(o => o.site === site).sort((a, b) => a.date.localeCompare(b.date));
+    $('.tab[data-tab=dashboard]').click();
+    await pause(700);
+    const empty = $('#charts-empty').hidden, first = $('#insights li').innerText;
+    $('#dash-site').value = 'Check Bare';
+    $('#dash-site').dispatchEvent(new Event('change'));
+    await pause(300);
+    const says = !$('#charts-empty').hidden && $('#charts-empty').textContent.length > 40 && $('#chart-litter').hidden;
+    $('.tab[data-tab=observations]').click();
+    await pause(500);
+    ${card('Check Bare')}.click();
+    await pause(300);
+    $('#obs-delete').click();
+    $('#ask-ok').click();
+    await pause(500);
+    return (at(out[0]).some(o => o.litter != null) && rounds(at(out[1])).some(r => complete(r) && change(r.before.litter, r.after.litter)) && at(out[2]).some(o => o.litter != null)
+      && empty && says && first.startsWith(out[1] + ':') && !(await api.loadDb()).observations.some(o => o.site === 'Check Bare')) || JSON.stringify([out, empty, says, first]);
+  })()`);
+
+  // The first steps are all done: the card says so once. The next time the dashboard begins with the numbers.
+  await one.expect('the card of the first steps stays for ever, or never says that all is done', `(async () => {
+    const pause = ms => new Promise(r => setTimeout(r, ms)), tab = async name => { document.querySelector('.tab[data-tab=' + name + ']').click(); await pause(700); }, guide = document.querySelector('#guide'), out = [];
+    const look = async () => { await tab('observations'); await tab('dashboard'); out.push(guide.hidden ? '-' : guide.querySelector('small').textContent); };
+    localStorage.removeItem('guide');
+    await look();
+    const photo = await (await fetch('demo/clean_1.jpg')).blob(), url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(photo); });
+    const list = new DataTransfer(), input = document.querySelector('#file-restore'); // the step still missing: a photo that somebody has checked
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'seen', site: 'Check Seen', date: '2026-05-04T10:00', photos: [{ file: 'x', label: 'clean' }] }] }, photos: { x: url } })], 'backup.json'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await pause(900);
+    await look();
+    sessionStorage.removeItem('guide'); // another window, another day
+    await look();
+    await tab('observations');
+    ${card('Check Seen')}.click();
+    await pause(300);
+    document.querySelector('#obs-delete').click();
+    document.querySelector('#ask-ok').click();
+    await pause(500);
+    return out.join() === '3/4,4/4,-' || out.join();
+  })()`);
+
+  // Somebody at the stand types a word without an end, and somebody has shared a visit from another continent. No page gets wider, on a phone
+  // and on a computer, and the public map still shows Greece.
+  await one.js(`(async () => {
+    const list = new DataTransfer(), input = document.querySelector('#file-restore'), real = fetch, day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 16);
+    const visits = [['before', 9, 80], ['after', 0, 7]].map(([stage, n, litter]) => ({ id: 'endless ' + stage, site: 'Endless' + 'W'.repeat(60), stage, date: day(n), litter, temp: 19, notes: 'w'.repeat(400), photos: [] }));
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: visits }, photos: {} })], 'backup.json'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    const far = { id: 'far', site: 'Far' + 'W'.repeat(70), school: 'W'.repeat(80), notes: 'w'.repeat(500), lat: -33.9, lon: 151.3, visited_at: '2026-05-04T10:00:00+00:00', stage: 'monitor', temp: 20, ph: 8, litter: 90000, counts: {}, items: {}, shared_photos: [] };
+    window.fetch = (url, o) => (String(url).includes('shared_visits') ? Promise.resolve(new Response(JSON.stringify([far]))) : real(url, o));
+    window.usual = () => { window.fetch = real; localStorage.removeItem('schoolVisits'); };
+    await new Promise(r => setTimeout(r, 700));
+  })()`);
+  for (const width of [390, 1440]) {
+    await screen(one.send, width);
+    await one.expect('a word without an end makes a page wider, or a visit from far away spoils the map, @' + width + 'px', `(async () => {
+      const $ = s => document.querySelector(s), pause = ms => new Promise(r => setTimeout(r, ms)), wrong = [], wide = (what, e) => { if (e.scrollWidth > e.clientWidth + 1) wrong.push(what + ' is ' + e.scrollWidth + ' px wide'); };
+      sessionStorage.removeItem('site');
+      sessionStorage.removeItem('twin');
+      for (const b of document.querySelectorAll('.tab[data-tab]')) {
+        b.click();
+        await pause(b.dataset.tab === 'community' ? 2500 : 700);
+        wide(b.dataset.tab, $('main'));
+        if (b.dataset.tab === 'dashboard' && !$('#insights li').textContent.startsWith('Endless')) wrong.push('it is not the first finding');
+        if (b.dataset.tab !== 'community') continue;
+        const map = $('#com-map').getBoundingClientRect(), pins = [...document.querySelectorAll('#com-map .pin')].map(p => p.getBoundingClientRect()).filter(p => p.left > map.left && p.right < map.right && p.top > map.top && p.bottom < map.bottom);
+        const high = (Math.max(...pins.map(p => p.top)) - Math.min(...pins.map(p => p.top))) / map.height;
+        if (pins.length < 60 || high < .4) wrong.push(pins.length + ' pins on ' + high.toFixed(2) + ' of the map');
+        $('.beach-card').click();
+        await pause(500);
+        if (!$('#beach-title').textContent.startsWith('Far')) wrong.push('its window is not there');
+        wide('its window', $('#beach-body'));
+        $('#beach').close();
+        await pause(300);
+      }
+      return !wrong.length || wrong.join(', ');
+    })()`);
+  }
+  await one.js(`(async () => {
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    usual();
+    document.querySelector('.tab[data-tab=observations]').click();
+    await pause(500);
+    for (let i = 0; i < 2; i++) {
+      ${card('Endless')}.click();
+      await pause(300);
+      document.querySelector('#obs-delete').click();
+      document.querySelector('#ask-ok').click();
+      await pause(500);
+    }
+  })()`);
+
   // The table for Excel: in Greek with ";" between the cells and a decimal comma, or all of it lands in one column. And a
   // shared visit that is deleted without internet: its public copy goes as soon as there is a connection again.
   await one.js(`(async () => {
@@ -682,6 +793,11 @@ const board = `const wait = async (what, s) => { for (let i = 0; i < s * 10; i++
     };`;
 const app = [
   [null, "(() => { const read = api.embed; window.first = !!document.querySelector('#welcome-demo'); window.reads = 0; api.embed = x => { reads++; return read(x); }; document.querySelector('#welcome-demo')?.click(); })()", 4000],
+  // The example begins with its numbers, the first finding too. Only then come the steps for those who begin.
+  ['the example does not begin with its numbers', `(() => {
+    const at = ['#tiles', '#insights li', '#guide'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().top));
+    return !first || at[0] > 0 && at[0] < innerHeight / 2 && at[1] < innerHeight - 90 && at[2] > at[1] + 300 || at.join();
+  })()`, 0],
   // The intro and the tour come only on a first visit; the 390px run reuses the 1440px run's storage.
   [null, "document.querySelector('.tab[data-tab=ai]').click()", 500],
   ['the example has no answers from the AI', until("document.querySelectorAll('#ai-grid .verdict').length >= 8"), 0],

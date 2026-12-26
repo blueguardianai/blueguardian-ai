@@ -271,6 +271,9 @@ ul.legend { list-style: none; margin: 8px 0 0; padding: 0; }
 .metrics span { display: inline-flex; align-items: center; gap: 5px; }
 .metrics .i { color: var(--muted); }
 .notes { font-style: italic; }
+/* What people type (a name, a note) may hold a word that is longer than the line. */
+.notes, .from, .insights li > span, .sheet-head :is(h2, .hint), .b-history small, .b-school, .b-cmp span, .ps-kicker, .ps-lead, .ps-source,
+.po-kicker, .po-result h2 small, .po-kit p, #report :is(h1, header p, li) { overflow-wrap: anywhere; }
 .stage {
   --c: var(--muted);
   font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px;
@@ -469,7 +472,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
   .side :is(.tab, .btn.primary) small { display: block; font-size: 11px; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
   #new-obs { padding-inline: 0; }
   .tab .i, .side > .btn.primary .i { width: 21px; height: 21px; }
-  .tab .count { position: absolute; top: 3px; left: calc(50% + 5px); margin: 0; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; box-shadow: 0 0 0 2px var(--bg); }
+  .side .tab .count { position: absolute; z-index: 1; top: 3px; left: calc(50% + 5px); margin: 0; min-width: 17px; padding: 0 4px; font-size: 11px; line-height: 17px; box-shadow: 0 0 0 2px var(--bg); } /* above the chosen page next to it */
   .side-foot { flex-direction: column; }
   .side-foot .btn { padding: 8px; }
   main { padding: 20px 16px 36px; }
@@ -496,6 +499,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .banner[hidden], .guide[hidden], .insights[hidden] { display: none; }
 
 .guide { margin-bottom: 16px; }
+.grid2 + .guide { margin: 16px 0 0; }
 .guide h2 { justify-content: space-between; }
 .guide h2 small { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .guide { container-type: inline-size; }
@@ -669,6 +673,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
   .m-cmp strong { font-size: min(42px, 10cqw); }
 }
 @container (max-height: 240px) { .m-brand { display: none; } } /* it would hide the beach */
+@container (max-height: 185px) and (max-width: 330px) { .mock { zoom: .88; } } /* on a phone the labels take two lines */
 @container (max-height: 160px) { .mock { zoom: .76; } }
 .intro footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px 20px; }
 #welcome.first #intro-back, #welcome:not(.first) #intro-skip { display: none; }

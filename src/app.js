@@ -369,11 +369,22 @@ const pickedUp = visits => cleanUps(visits).reduce((n, o) => n + o.litter, 0);
 
 // The beach somebody chose, or recorded last, is the one every page shows, also after a reload.
 const chooseSite = site => { sessionStorage.site = site; sessionStorage.removeItem('twin'); };
-function fillSiteSelect(sel, redraw) {
+// Until then a page opens with the beach visited last that has what it shows (the best wish first). The example comes after the school's own.
+function opensWith(...wishes) {
+  const names = [...sites().keys()], all = names.map(visitsAt);
+  for (const demo of [false, true]) for (const shows of wishes) {
+    const i = all.findIndex(v => v.every(o => o.demo) === demo && shows(v));
+    if (i >= 0) return names[i];
+  }
+  return names[0] ?? '';
+}
+const measured = r => complete(r) && change(r.before.litter, r.after.litter); // a round whose result is a number
+const followed = visits => surveys(visits).length > 1; // counted more than once: there is something to watch
+function fillSiteSelect(sel, redraw, ...wishes) {
   const names = [...sites().keys()];
   sel.innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
   sel.hidden = !names.length;
-  if (names.includes(sessionStorage.site)) sel.value = sessionStorage.site;
+  sel.value = names.includes(sessionStorage.site) ? sessionStorage.site : opensWith(...wishes);
   sel.onchange = () => { chooseSite(sel.value); redraw(); };
 }
 
@@ -500,11 +511,14 @@ function guideSteps() {
 }
 
 function renderGuide() {
-  const box = $('#guide');
-  box.hidden = localStorage.guide === 'off';
+  const box = $('#guide'), steps = guideSteps(), next = steps.find(s => !s.done);
+  if (next) sessionStorage.guide = 1;
+  // All done: it says so until the app is closed. The next time the numbers have its place.
+  box.hidden = localStorage.guide === 'off' || !next && !sessionStorage.guide;
   if (box.hidden) return;
-  const steps = guideSteps();
-  const next = steps.find(s => !s.done);
+  // Somebody who looks at the example wants to see its numbers first. The steps come first for those who begin.
+  const looking = hasDemo() && !ownVisits().length, page = box.parentElement;
+  if (looking !== (page.lastElementChild === box)) looking ? page.append(box) : $('#tiles').before(box);
   box.innerHTML = `
     <h2><span>${t('guideTitle')} <small>${steps.filter(s => s.done).length}/${steps.length}</small></span>
       <button class="btn" id="guide-hide">${t('guideHide')}</button></h2>
@@ -523,6 +537,7 @@ function renderGuide() {
 }
 $('#guide-open').onclick = () => {
   localStorage.removeItem('guide');
+  sessionStorage.guide = 1;
   show('dashboard');
   startTour();
 };
@@ -999,36 +1014,38 @@ function compareRef(n, lat, lon, skip) {
 // Plain-language findings computed from the data. Each may carry a link to where the student can act on it.
 // `only` limits them to one beach (the printed report).
 function insights(only) {
-  const out = [];
-  // The dashboard speaks of the three beaches visited last, or a school with many beaches gets a wall of text.
-  const names = only ? [only] : [...sites().keys()].slice(0, 3);
-  for (const [i, site] of names.entries()) {
+  const out = [], quiet = []; // quiet: where nobody has been for a month
+  // The dashboard speaks of the three beaches visited last, or a school with many beaches gets a wall of text. The one where the school's
+  // newest clean-up was measured begins; if it is not among them, only that result is told.
+  const names = only ? [only] : [...sites().keys()].slice(0, 3), first = only ?? opensWith(v => !v.every(o => o.demo) && rounds(v).some(measured));
+  for (const site of new Set([first, ...names].filter(Boolean))) {
     const v = visitsAt(site), last = lastCount(v);
-    const all = rounds(v), { before, after } = all.findLast(complete) ?? {};
+    const all = rounds(v), { before, after } = all.findLast(measured) ?? all.findLast(complete) ?? {};
     const c = change(before?.litter, after?.litter);
     if (c) {
       const vars = { site: esc(site), a: show2(before.litter), b: show2(after.litter), pct: Math.abs(c.pct ?? 0) };
       out.push({ go: 'compare', site, ...(c.diff < 0 ? { tone: 'good', text: t('insLitterDown', vars) }
         : c.diff > 0 ? { tone: 'bad', text: t(before.litter ? 'insLitterUp' : 'insLitterNew', vars) } : { text: t('insLitterSame', vars) }) });
     }
+    if (!names.includes(site)) continue;
     // Counted again after the clean-up: how fast litter comes back says when the next one is due.
     if (after?.litter != null && last.date > after.date && last.litter > after.litter) out.push({ tone: last.litter > EU_LIMIT ? 'bad' : 'warm',
       text: t('insBack', { site: esc(site), a: show2(after.litter), b: show2(last.litter), n: Math.max(1, Math.round((new Date(last.date) - new Date(after.date)) / DAY)) }) + (last.litter > EU_LIMIT ? ' ' + t('insCleanNow') : '') });
     if (all.at(-1)?.before && !all.at(-1).after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
     const days = Math.floor((Date.now() - new Date(v.at(-1).date)) / DAY);
-    if (days >= 30 && !v.at(-1).demo) out.push({ text: t('insStale', { site: esc(site), n: days }) });
+    if (days >= 30 && !v.at(-1).demo) quiet.push({ site: esc(site), n: days });
     // When it is over the limit (again), if litter comes back as fast as it did between the visits so far, and what prevents it: for one beach.
     const next = !out.some(f => f.go === 'twin') && pace(v), day = next && passes(next, EU_LIMIT), weeks = next && enough(next, EU_LIMIT);
     if (next && weeks !== 0) out.push({ tone: 'todo', go: 'twin', site,
       text: t(!day ? (weeks ? 'insKeep' : 'insKeepMore') : day < Date.now() ? 'insNextPast' : weeks ? 'insNext' : 'insNextMore', { site: esc(site), pace: paceSays(next), day: day && onDay(day), every: planName(weeks) }) });
-    const place = sites().get(site), cmp = last && !i && compareRef(last.litter, place.lat, place.lon);
+    const place = sites().get(site), cmp = last && !out.some(f => f.go === 'community') && compareRef(last.litter, place.lat, place.lon);
     if (cmp) out.push({
       tone: tone(last.litter), go: 'community',
       text: t(last.litter > EU_LIMIT ? 'insRefOver' : cmp.dirtier === cmp.of ? 'insRefAll' : 'insRef', { site: esc(site), a: inItems(last.litter), x: timesLimit(last.litter), limit: EU_LIMIT, k: cmp.dirtier, of: cmp.of })
         + (cmp.near ? ' ' + t('insNear', { name: esc(cmp.near.b.name), m: show2(cmp.near.b.latest.litter), km: Math.round(cmp.near.km) }) : ''),
     });
     // Which way most of it came, once enough was counted by kind. What stops it there is in the Lab.
-    const from = !i && origins([counted(v)]), top = from.n >= 20 && from.ways[0];
+    const from = !out.some(f => f.go === 'ideas') && origins([counted(v)]), top = from.n >= 20 && from.ways[0];
     if (top) out.push({ go: 'ideas', site, text: t('insWay', { site: esc(site), from: top.from[lang === 'el' ? 0 : 1], pct: Math.round(top.share * 100) }) });
   }
   const all = only ? visitsAt(only) : db.observations, picked = pickedUp(all);
@@ -1041,6 +1058,8 @@ function insights(only) {
     const top = CLASSES.reduce((a, c) => (share.counts[c.id] > share.counts[a.id] ? c : a));
     out.push({ text: t('insTop', { cls: cname(top), pct: Math.round((share.counts[top.id] / share.n) * 100) }) });
   }
+  // Not in the report: nobody knows when a sheet of paper is read.
+  if (quiet.length) out.push({ text: quiet[1] ? t('insQuiet', { list: quiet.sort((a, b) => a.n - b.n).map(q => t('insQuietOne', q)).join(', ') }) : t('insStale', quiet[0]) });
   return out;
 }
 
@@ -1079,11 +1098,9 @@ function renderDashboard() {
   }
   setTimeout(() => fitNew(map, pts));
 
-  fillSiteSelect($('#dash-site'), renderSiteCharts);
-  $('#charts').hidden = $('#dash-twin').hidden = !db.observations.length;
+  fillSiteSelect($('#dash-site'), renderSiteCharts, followed, lastCount, v => v.some(o => o.temp != null || o.ph != null));
   $('#dash-twin').onclick = () => openTwin($('#dash-site').value);
-  $('#charts-empty').hidden = !!db.observations.length;
-  if (db.observations.length) renderSiteCharts();
+  renderSiteCharts();
 }
 
 // The charts of one beach, for the dashboard and for the printed report. Each is { points, draw(width) }, or null without data.
@@ -1128,6 +1145,9 @@ const classBar = obs => sharesHtml(CLASSES.map(c => classShare(obs).counts[c.id]
 
 function renderSiteCharts() {
   const site = $('#dash-site').value, charts = beachCharts(site), n = classShare(visitsAt(site)).n;
+  $('#charts').hidden = $('#dash-twin').hidden = !site;
+  $('#charts-empty').hidden = !!(charts.litter || charts.temp || charts.ph);
+  $('#charts-empty').textContent = t(site ? 'noNumbers' : 'noData');
   for (const [key, c] of Object.entries(charts)) {
     const figure = $('#chart-' + key);
     figure.hidden = !c;
@@ -1643,7 +1663,7 @@ async function renderWays() {
 let cmpRound = {}; // the round picked in a beach's list. None: the latest one with a result
 function renderCompare() {
   const sel = $('#cmp-site'), pickRound = $('#cmp-round');
-  fillSiteSelect(sel, renderCompare);
+  fillSiteSelect(sel, renderCompare, v => rounds(v).some(measured), v => rounds(v).some(complete), v => rounds(v).length);
   const site = sel.value;
   $('#cmp-report').hidden = $('#cmp-card').hidden = $('#cmp-twin').hidden = pickRound.hidden = true;
   if (!site) {
@@ -1656,7 +1676,7 @@ function renderCompare() {
   $('#cmp-report').hidden = $('#cmp-twin').hidden = false;
   $('#cmp-twin').onclick = () => openTwin(site);
   $('#cmp-report').onclick = () => printReport(site, r);
-  $('#cmp-card').hidden = !(complete(r) && change(r.before.litter, r.after.litter));
+  $('#cmp-card').hidden = !measured(r);
   $('#cmp-card').onclick = () => shareResult(site, r).catch(() => toast(t('err_other'), true));
   if (all.length > 1) { // cleaned more than once: one comparison per clean-up
     pickRound.hidden = false;
@@ -1773,7 +1793,7 @@ async function renderTwin() {
   const map = onMap().filter(b => b.latest).map(b => [`map:${b.site}`, b.name]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)), keys = [...own, ...example, ...map].map(([key]) => key);
   const wanted = sessionStorage.twin ?? `own:${sessionStorage.site}`;
   await loadSpace().catch(() => {}); // no photos from space then
-  let key = keys.includes(wanted) ? wanted : keys[0];
+  let key = keys.includes(wanted) ? wanted : own.length ? `own:${opensWith(...(goAhead ? [pace] : goUp ? [v => photoAt(v.findLast(o => o.lat != null) ?? {})] : [followed, lastCount]))}` : keys[0];
   if (goUp && !photoAt(twinOf(key))) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // the satellite's photos are of the coasts around the school, and of the map's beaches
   if (goAhead && !twinOf(key).plan) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // two counts without a clean-up between them are needed
   sel.innerHTML = options([[t('twinYours'), [...own, ...example]], [t('twinMap'), map]]);
@@ -2141,7 +2161,7 @@ function groupBeaches(visits) {
     if (!m.has(v.site)) m.set(v.site, { site: v.site, name: pick(v.name) ?? v.site, area: pick(v.area) ?? (isPreset(v) ? '' : v.school), visits: [] });
     const b = m.get(v.site);
     b.visits.push(v);
-    if (b.lat == null && v.lat != null) [b.lat, b.lon] = [v.lat, v.lon];
+    if (b.lat == null && v.lat != null && v.lon != null) [b.lat, b.lon] = [v.lat, v.lon];
   }
   for (const b of m.values()) {
     b.visits.sort((x, y) => y.visited_at.localeCompare(x.visited_at));
@@ -2172,9 +2192,12 @@ function comFound() {
   const q = fold($('#com-search').value.trim());
   return comBeaches.filter(b => !q || b.text.includes(q));
 }
+// One visit shared with a wrong place, or from another continent, must not shrink Greece to a dot: the map shows Greece, Cyprus and their
+// neighbours, and what is farther away only when nothing else was found.
 function mapFound() {
   drawPins();
-  fitNew(comMap, comFound().filter(b => b.lat != null).map(b => [b.lat, b.lon]));
+  const all = comFound().filter(b => b.lat != null).map(b => [b.lat, b.lon]), near = all.filter(([lat, lon]) => lat > 33 && lat < 43 && lon > 17 && lon < 36);
+  fitNew(comMap, near.length ? near : all);
 }
 function renderBeachList() {
   const grid = $('#com-grid');
