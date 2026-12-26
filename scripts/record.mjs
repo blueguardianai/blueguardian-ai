@@ -335,8 +335,8 @@ async function film(chrome, lang) {
       await click('.twin-days .soon', 500);
       await until('the year ahead', `$('.twin-plan .plan-chart svg')`);
       await wait(1600);
-      const wide = await app(`$('.twin-plan input').clientWidth`);
-      await drag('.twin-plan input', .25, .5, { x: wide * .9, y: 0 }); // nobody cleans any more
+      const [wide, at] = await app(`(range => [range.clientWidth, range.value / range.max])($('.twin-plan input'))`);
+      await drag('.twin-plan input', (10 + at * (wide - 20)) / wide, .5, { x: wide * .8, y: 0 }); // nobody cleans any more
       await wait(2100);
       await click('[data-enough]', 700);
       await wait(1500);

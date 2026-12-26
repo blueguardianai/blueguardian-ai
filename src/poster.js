@@ -29,7 +29,7 @@ function sheet({ greece, refs, own, limit, result, measured, plan: next, kit, wa
     <div class="po-parts">
       ${part('problem', t('prProblem'), `<b>${over}</b> ${t('prOf', { of: refs.length })}`, `<p>${t('prOver')} ${t('prLimit', { limit, median: `<b>${median}</b>`, times: Math.round(median / limit) })}</p>${greece ? beachMap(greece, refs, own.map(b => ({ ...b, name: short(b.name) })), limit, app, 38) : ''}`)}
       ${part('good', 'BlueVision AI', t('prGood'), `<div class="po-nums"><p><b>${share(all.right)}%</b>${t('prRight')}</p><p><b>${share(all.litter)}%</b>${t('prLitter')}</p></div>${tested(measured, app)}`)}
-      ${plan ? part('plan', `${t('planGuess')} · ${esc(plan.name)}`, t('planTitle'), `<p><b>${says.title}.</b> ${says.text} ${t('poPace', { pace: paceSays(plan.plan) })}</p>${planChart(plan, weeks).draw(440, 180)}`)
+      ${plan ? part('plan', `${t('planGuess')} · ${esc(plan.name)}`, t('planTitle'), `<p><b>${says.title}.</b> ${says.good ? t('planUnder') : says.text} ${t('poPace', { pace: paceSays(plan.plan) })}</p>${planChart(plan, weeks).draw(440, 180)}`)
         : part('kit', 'Smart Monitoring Kit', t('prKitTitle'), `<p>${t('prKitWhy')}</p><div class="kit-now">${SENSED.filter(k => kit.read[k] != null).slice(0, 2).map(k => kitTile(k, kit.read[k])).join('')}</div><p class="po-note">${esc(kit.from)}</p>`)}
       ${ways ? part('ways', esc(ways.name), t('prWays'), waysHtml({ ...ways.from, ways: ways.from.ways.filter(w => w.models.length).slice(0, 3) })) : ''}
     </div>

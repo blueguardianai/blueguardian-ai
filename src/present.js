@@ -52,7 +52,7 @@ export function tested({ all, table }, { CLASSES, cname }) {
     <ul>${CLASSES.map(c => `<li style="--c:${c.color}"><i></i>${cname(c)}</li>`).join('')}<li style="--c:var(--muted)"><i class="wrong"></i>${t('prWrong')}</li></ul></figcaption></figure>`;
 }
 
-function build({ greece, refs, own, limit, photos, result, score, measured, kit, warm, space, twin, plan, ways, school, link, qr }) {
+function build({ greece, refs, own, limit, photos, result, score, measured, kit, warm, space, coast, twin, plan, ways, school, link, qr }) {
   const over = refs.filter(b => b.litter > limit).length, sorted = refs.map(b => b.litter).sort((a, b) => a - b), median = sorted[sorted.length >> 1];
   const share = (n, of) => Math.round(n / of * 100);
   first = Math.max(0, PROTOTYPES.findIndex(p => p.id === ways?.from.ways[0].models[0]));
@@ -88,7 +88,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
       enter: el => { const box = el.querySelector('.ps-years'); plot(box, w => warm.draw(Math.min(640, w), Math.min(640, w) * box.clientHeight / w, 8), warm.points); }, print: el => el.querySelector('.ps-years svg').setAttribute('preserveAspectRatio', 'none') },
     space && { id: 'space', stay: 16, html: `<section class="ps ps-space"><div>${head('Copernicus', t('prSpace'))}<p class="ps-lead">${t('prSpaceText')}</p>${space.name === 'alimos' ? `<p>${t('spaceAirport')}</p>` : ''}<p>${t('prSpaceWhy')}</p>
         <p class="ps-source">${t('spaceSource', { years: yearsOf(space).join(', ') })}</p></div><div class="ps-sat"></div></section>`,
-      soon: () => shows(space), enter: el => { sweep(fromSpace(el, space, twin)); }, print: el => fromSpace(el, space, twin) },
+      soon: () => shows(space), enter: el => { sweep(fromSpace(el, space, coast)); }, print: el => fromSpace(el, space, coast) },
     { id: 'twin', stay: 7 + 3 * twin.visits.length, html: `<section class="ps ps-twin"><div class="ps-head">${head(t('tabTwin'), t('prTwin'))}</div><div class="ps-beach"></div>
         <p class="ps-source">${app.esc(twin.name)}${twin.demo ? ` · ${t('example')}` : ''}<br><span></span></p></section>`,
       soon: () => setTimeout(() => dlg.open && twinCode().then(code => code.warm()), 1200), enter: el => playTwin(el, twin), print: el => printTwin(el, twin) },

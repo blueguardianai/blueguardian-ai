@@ -21,6 +21,11 @@ for (const [key, row] of Object.entries(T)) {
   assert.equal(holes(row[0]), holes(row[1]), `${key}: the two languages fill in different things`);
 }
 
+// The first of a month has an article of its own in Greek.
+const t = new Function('T', 'lang', `${source.match(/^export (const t = [^]*?;)\n/m)[1]} return t;`)(T, 'el');
+assert.match(t('planSolve', { day: '1 Μαΐου 2027' }), /γύρω στην 1η Μαΐου 2027\.$/);
+assert.match(t('planSolve', { day: '21 Μαΐου 2027' }), /γύρω στις 21 Μαΐου 2027\.$/);
+
 // Every text that is asked for exists. t('stage_' + x): at least one starts like that.
 const known = key => assert.ok(key in T, `src/i18n.js has no "${key}"`);
 for (const [, key] of read('src/index.html').matchAll(/ data-t(?:-[a-z-]+)?="([^"]+)"/g)) known(key);

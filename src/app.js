@@ -1002,7 +1002,7 @@ function insights(only) {
     const place = sites().get(site), cmp = last && !i && compareRef(last.litter, place.lat, place.lon);
     if (cmp) out.push({
       tone: tone(last.litter), go: 'community',
-      text: t(last.litter > EU_LIMIT ? 'insRefOver' : 'insRef', { site: esc(site), a: inItems(last.litter), x: timesLimit(last.litter), limit: EU_LIMIT, k: cmp.dirtier, of: cmp.of })
+      text: t(last.litter > EU_LIMIT ? 'insRefOver' : cmp.dirtier === cmp.of ? 'insRefAll' : 'insRef', { site: esc(site), a: inItems(last.litter), x: timesLimit(last.litter), limit: EU_LIMIT, k: cmp.dirtier, of: cmp.of })
         + (cmp.near ? ' ' + t('insNear', { name: esc(cmp.near.b.name), m: show2(cmp.near.b.latest.litter), km: Math.round(cmp.near.km) }) : ''),
     });
     // Which way most of it came, once enough was counted by kind. What stops it there is in the Lab.
@@ -1749,7 +1749,9 @@ async function slideData() {
   const plan = own ? twinOf(`own:${own}`) : twin.demo && beach.plan ? beach : twinOf('demo');
   const checked = photos.filter(p => p.label && !p.obs.demo), greece = greeceMap();
   await Promise.all([refReady, loadSpace().catch(() => {})]);
-  const coast = photoAt(twin), space = coast && await shows(coast) ? coast : null;
+  // The coast from space: at that beach, else at another one of the school's, the latest first; the example's only instead of the example.
+  const mineToo = ownVisits().sort((a, b) => b.date.localeCompare(a.date)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon }));
+  const coast = [...(twin.demo ? [...mineToo, twin] : [twin, ...mineToo])].find(b => photoAt(b)), space = coast && await shows(photoAt(coast)) ? photoAt(coast) : null;
   const shore = seaPlace(), water = seaChart(shore.lat, shore.lon);
   // Where the litter comes from: on the school's own beach once enough was counted there by kind, else on the measured ones.
   const all = origins(mapCounts(refBeaches).map(b => b.items)), here = ownCounts().filter(b => !b.demo).map(b => ({ name: b.site, from: origins([b.items]) })).find(b => b.from.n >= 20 && b.from.ways.length > 1);
@@ -1759,7 +1761,7 @@ async function slideData() {
     own: [...sites().values()].filter(o => o.lat != null && real(o)).map(o => ({ name: o.site, lat: o.lat, lon: o.lon })),
     photos: [...show(3, ['other_1', 'plastic_1'], 'plastic', 'other'), ...show(1, ['clean_2'], 'clean'), ...show(1, ['natural_2'], 'natural')],
     score: checked.length >= ENOUGH ? ownScore(checked) : null,
-    twin, space, warm: water && { ...water, name: shore.site, demo: shore.demo }, plan: { ...plan, demo: !own }, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
+    twin, space, coast, warm: water && { ...water, name: shore.site, demo: shore.demo }, plan: { ...plan, demo: !own }, ways: here ? { ...here, greece: all } : all.ways.length ? { name: t('wayAll', { n: all.beaches }), from: all } : null, kit: { read: sea, from: [sea.site, sea.date && fmtDay(sea.date), sea.demo && t('example')].filter(Boolean).join(' · ') },
     result: { site: done.site, demo: !real(done.after), pct: done.c.pct, top: Math.max(done.before.litter, done.after.litter),
       sides: ['before', 'after'].map(s => ({ stage: s, name: stage(s), litter: done[s].litter, says: show2(done[s].litter), photo: typical(done[s]), visit: done[s].date ? done[s] : twin.visits.findLast(o => o.stage === s && o.litter != null) })) },
   };

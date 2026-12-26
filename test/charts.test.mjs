@@ -82,6 +82,28 @@ assert.equal(y1.match(/class="pt"/g).length, 4, 'every count and every clean-up 
 const flown = parts(year([[0, 10], [100 * day, 5000]]), 'none')[0];
 assert.ok(flown[1][1] >= 33.9 && flown[1][0] < 600, 'not out of the picture');
 
+// The numbers of the counts can be read: not on a dot, on the numbers of the axis or on the limit's line, also when a school's first
+// visits lie close together at the left end. [day, count] each; the plan: a clean-up when it reaches 20, then one every 40 days.
+const boxes = svg => [...svg.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)" text-anchor="(\w+)"(?: class="([^"]+)")?>([^<]+)</g)].map(([, x, y, anchor, kind = '', s]) => {
+  const w = s.length * (kind.startsWith('value') ? 8.4 : 7.6), left = +x - { start: 0, middle: .5, end: 1 }[anchor] * w;
+  return { s, value: kind.startsWith('value'), left, right: left + w, top: +y - 10, bottom: +y };
+});
+const apart = (a, b) => a.right <= b.left + .5 || b.right <= a.left + .5 || a.bottom <= b.top + .5 || b.bottom <= a.top + .5;
+for (const list of [[[-30, 142], [-22, 6], [-9, 11], [0, 15]], [[-37, 90], [-17, 142], [-11, 14], [0, 18]], [[-59, 12], [-29, 17], [0, 19]], [[-24, 1141], [-3, 2683], [0, 2648]], [[-49, 60], [-44, 80], [-42, 3], [-19, 9], [0, 18]], [[-18, 4], [0, 9]], [[0, 7]], [[-20, 0], [0, 3]]])
+  for (const width of [300, 420, 640]) {
+    const now = list.at(-1)[1], first = Math.max(0, (20 - now) / .4), corners = [[0, now], ...(first ? [[first, 20]] : [])], svg = () => ahead(list.map(([d, n]) => ({ at: d * day, ...say(n) })), { soon: [], plan: corners.map(([d, n]) => [d * day, n]), none: [[0, now], [365 * day, now + 365 * .4]],
+      limit: { value: 20, labels: ['EU limit', '20'] }, words: { guess: 'estimate', plan: 'every 5 weeks', none: 'never' }, month: ms => `${new Date(ms).getMonth() + 1}`, width });
+    for (let d = first; d < 365; d += 40) corners.push([d, 0], [Math.min(365, d + 40), 16]);
+    const chart = svg(), all = boxes(chart), numbers = all.filter(b => b.value), marks = [...chart.matchAll(/class="mark" cx="([\d.]+)" cy="([\d.]+)"/g)].map(m => ({ left: m[1] - 4, right: +m[1] + 4, top: m[2] - 4, bottom: +m[2] + 4 }));
+    fine(chart);
+    assert.ok(numbers.some(b => b.s === `${now}`), `the last count has its number: ${list}`);
+    for (const n of numbers) for (const b of [...all.filter(b => b !== n), ...marks]) assert.ok(apart(n, b), `${width} px, ${JSON.stringify(list)}: ${n.s} lies on ${b.s ?? 'a dot'}`);
+  }
+for (const value of [1, 8, 14, 17, 19, 20, 21, 24, 60, 142]) { // and in the columns
+  const chart = columns([{ value: 142, labels: ['1', ''], say: '' }, { value, labels: ['2', ''], say: '' }], { width: 420, limit: { value: 20, labels: ['EU limit', '20'] } }), line = +chart.match(/class="limit" d="M[\d.]+ ([\d.]+)H/)[1];
+  for (const b of boxes(chart).filter(b => b.value)) assert.ok(b.bottom < line || b.top > line, `${b.s} stands on the limit's line`);
+}
+
 // The strip: a dot per beach, further right the more litter, and the own count between the right ones.
 const s = strip([5, 20, 200, 2000], { value: 100, label: 'Mine' }, { width: 600, limit: { value: 20, labels: ['EU limit', '20'] } });
 fine(s);

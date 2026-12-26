@@ -49,6 +49,7 @@ export function columns(points, { width, height = 200, limit, format = String, n
   const max = Math.max(...values, limit?.value ?? 0, 1), axis = labelled ? [] : ticks(0, max, 4);
   const left = labelled ? 0 : Math.ceil(widest(axis.map(format)) + 8), slot = (right - left) / points.length, bar = Math.min(28, slot * .62);
   const y = v => bottom - v / max * (bottom - top), x = i => left + slot * (i + .5), last = points.length - 1, best = values.indexOf(Math.max(...values));
+  const over = v => { const at = y(v) - 6, line = limit && y(limit.value); return line > at - 12 && line < at + 3 ? line - 5 : at; }; // where its number stands: not on the limit's line
   const clash = last !== best && x(last) - x(best) < widest(values.map(format), true) + 4 && Math.abs(y(values[last]) - y(values[best])) < 16; // two numbers in one place
   const numbered = i => labelled || i === last || (i === best && !clash), half = widest(points.flatMap(p => p.labels)) / 2;
   const days = points.map((_, i) => Math.min(Math.max(x(i), half), width - half)); // the first and the last date stay inside
@@ -61,7 +62,7 @@ export function columns(points, { width, height = 200, limit, format = String, n
     + `<path class="base" d="M${left} ${bottom}H${n1(right)}"/>`
     + (limit ? `<path class="limit" d="M${left} ${n1(y(limit.value))}H${n1(right)}"/>${limit.labels.map((s, i) => text(right + 6, Math.min(y(limit.value), bottom - 13) + 4 + (i - (limit.labels.length - 1) / 2) * 14, s, i ? 'strong' : '', 'start')).join('')}` : '')
     + points.map((p, i) => `<g class="pt" data-i="${i}" style="--i:${i}">${p.mark ? `<path class="event" d="M${n1(x(i))} ${top - 8}V${bottom}"/><circle class="event" cx="${n1(x(i))}" cy="${top - 8}" r="4"/>` : col(p.value, x(i))}${
-      !p.mark && numbered(i) ? text(Math.min(x(i), right + 4 - wide(format(p.value), true) / 2), y(p.value) - 6, format(p.value), 'value') : ''}</g>`).join('')
+      !p.mark && numbered(i) ? text(Math.max(left + wide(format(p.value), true) / 2, Math.min(x(i), right + 4 - wide(format(p.value), true) / 2)), over(p.value), format(p.value), 'value') : ''}</g>`).join('')
     + fitting(days, 2 * half + 6).map(i => points[i].labels.map((s, l) => s && text(days[i], bottom + 16 + l * 14, s, l && points[i].stage ? 'strong' : '')).join('')).join('')
     + '</svg>';
 }
@@ -113,6 +114,28 @@ export function stripes(points, { width, height = 96, edge = 0, then, now, forma
     + '</svg>';
 }
 
+// Does the line from a to b touch the box [left, top, right, bottom]?
+const touches = ([ax, ay], [bx, by], [x0, y0, x1, y1]) => {
+  let from = 0, to = 1;
+  for (const [at, way, low, high] of [[ax, bx - ax, x0, x1], [ay, by - ay, y0, y1]]) {
+    if (!way && (at < low || at > high)) return false;
+    if (way) { const [a, b] = [(low - at) / way, (high - at) / way]; from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b)); }
+  }
+  return from <= to;
+};
+// Of several places for a text the one where it touches the fewest of these lines, the first if there are several. A place:
+// { x, y, anchor, width }; it comes back with its `box` and its `hits`. A line: [from, to], or [from, to, how bad it is].
+const PART = { start: 0, middle: .5, end: 1 };
+const freest = (places, lines) => places.map(p => {
+  const at = p.x - PART[p.anchor] * p.width, box = [at, p.y - 10, at + p.width, p.y];
+  return { ...p, box, hits: lines.reduce((sum, [a, b, bad = 1]) => sum + (touches(a, b, box) ? bad : 0), 0) };
+}).reduce((best, next) => (next.hits < best.hits ? next : best));
+// The places for the number of a dot, by their names; none below `floor`.
+const BESIDE = { left: [-9, 5, 'end'], above: [0, -10, 'middle'], aboveLeft: [5, -10, 'end'], aboveRight: [-5, -10, 'start'], right: [9, 5, 'start'], below: [0, 20, 'middle'], belowLeft: [5, 20, 'end'], belowRight: [-5, 20, 'start'] };
+const beside = ([x, y], width, names, floor) => names.map(n => ({ x: x + BESIDE[n][0], y: y + BESIDE[n][1], anchor: BESIDE[n][2], width })).filter(p => p.y < floor || p.y < y + 9);
+const crossed = ([x0, y0, x1, y1]) => [y0, (y0 + y1) / 2, y1].map(y => [[x0 - 4, y], [x1 + 4, y], 3]); // a text, for the next one
+const pairs = list => list.slice(1).map((b, i) => [list[i], b]);
+
 // What was counted, and how it goes on with a plan (plan.js): points { at (ms), value, say } and `soon`, the same for the days of
 // the clean-ups; `plan`, the corners [ms, count] of its line, and `none`, the line without clean-ups if the plan is another one.
 // Rises over the limit are red, clean-ups green. words: { guess, plan, none }; month(ms): its short name.
@@ -120,8 +143,9 @@ export function ahead(points, { soon, plan, none, limit, words, month, width, he
   const most = Math.max(limit.value, ...points.map(p => p.value), ...plan.map(p => p[1])), end = (none ?? plan).at(-1), max = Math.min(Math.max(most, end[1]), most * 2.5);
   const top = 34, bottom = height - 24, from = Math.min(plan[0][0], ...points.map(p => p.at)), axis = ticks(0, max, 4);
   const left = Math.ceil(widest(axis.map(format)) + 8), right = width - widest(limit.labels) - 10;
-  const x = at => left + (at - from) / (end[0] - from) * (right - left), y = v => bottom - v / max * (bottom - top);
-  const path = (kind, lines) => lines.length ? `<path class="${kind}" d="${lines.map(l => `M${l.map(([at, v]) => `${n1(x(at))} ${n1(y(v))}`).join('L')}`).join('')}"/>` : '';
+  let pad = 0;
+  const x = at => left + pad + (at - from) / (end[0] - from) * (right - left - pad), y = v => bottom - v / max * (bottom - top), px = ([at, v]) => [x(at), y(v)];
+  const path = (kind, lines) => lines.length ? `<path class="${kind}" d="${lines.map(l => `M${l.map(p => px(p).map(n1).join(' ')).join('L')}`).join('')}"/>` : '';
   const rises = [], over = [], falls = [], till = (a, b, v) => [a[0] + (v - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), v]; // where the line from a to b has the height v
   plan.slice(1).forEach((b, i) => {
     const a = plan[i], cross = till(a, b, limit.value);
@@ -130,22 +154,42 @@ export function ahead(points, { soon, plan, none, limit, words, month, width, he
     else if (a[1] >= limit.value) over.push([a, b]);
     else { rises.push([a, cross]); over.push([cross, b]); }
   });
-  const free = none && [none[0], end[1] > max ? till(none[0], end, max) : end], [ex, ey] = free ? [x(free[1][0]), y(free[1][1])] : [];
+  const free = none && [none[0], end[1] > max ? till(none[0], end, max) : end], last = points.at(-1), highest = points.reduce((a, b) => (b.value >= a.value ? b : a), points[0]);
+  // Where the names of the two lines and the numbers of the counts stand. The last count has its number, and so has the highest if
+  // there is room for both. In their way: the edge, the axis with its numbers, the limit, the lines and, worst, the dots.
+  const never = `${words.none}: ${format(Math.ceil(end[1]))}`, set = () => {
+    const dots = points.map(p => px([p.at, p.value])), counts = [...pairs(dots), ...dots.flatMap(([a, b]) => [[[a - 5, b], [a + 5, b], 3], [[a, b - 5], [a, b + 5], 3]])], right4 = { x: right - 4, anchor: 'end' };
+    const [ex, ey] = free ? px(free[1]) : [], w1 = wide(never) * 1.04, w2 = wide(words.plan);
+    const line = free && freest([{ x: Math.max(ex - 8, left + 6 + w1), y: ey - 4, anchor: 'end', width: w1 }, { ...right4, y: ey + 18, width: w1 }], counts), taken = [...counts, ...(line ? crossed(line.box) : [])];
+    const high = Math.min(y(limit.value), y(Math.max(...plan.filter(p => x(p[0]) > right - w2 - 8).map(p => p[1])))) - 7; // above its last corners
+    const name = freest([high, high + 22, high + 36].filter((y, i) => !i || y < bottom - 2).map(y => ({ ...right4, y, width: w2 })), taken);
+    const way = [...taken, ...crossed(name.box), [[0, 0], [0, height], 3], ...axis.flatMap(v => [-7, 0, 7].map(d => [[0, y(v) + d], [left - 7, y(v) + d], 3])), [[left, y(limit.value)], [right, y(limit.value)]], ...pairs(plan.map(px)), ...(free ? pairs(free.map(px)) : [])];
+    const spot = (p, names) => freest(beside(px([p.at, p.value]), wide(format(p.value), true), names, bottom - 2), way);
+    const mine = spot(last, last === highest ? ['above', 'aboveLeft', 'left', 'aboveRight', 'below', 'belowLeft', 'right'] : ['left', 'above', 'aboveLeft', 'below', 'belowLeft', 'belowRight', 'right', 'aboveRight']);
+    way.push(...crossed(mine.box));
+    const other = last !== highest && spot(highest, ['above', 'aboveRight', 'right', 'aboveLeft', 'left']);
+    return { line, name, hits: mine.hits + (other && other.hits ? 1 : 0), at: new Map([[last, mine], ...(other && !other.hits ? [[highest, other]] : [])]) };
+  };
+  let texts = set();
+  if (texts.hits) { // more room before the first count
+    pad = widest(points.map(p => format(p.value)), true) + 14;
+    const roomy = set();
+    if (roomy.hits < texts.hits) texts = roomy; else pad = 0;
+  }
   // A month every so many, so that the names fit side by side.
   const all = [], first = new Date(from);
   for (let m = 1; ; m++) { const at = +new Date(first.getFullYear(), first.getMonth() + m, 1); if (at > end[0]) break; all.push([at, new Date(at).getMonth()]); }
   const wideM = widest(all.map(([at]) => month(at))) + 12, step = [1, 2, 3, 6].find(k => all.length < 2 || (x(all[1][0]) - x(all[0][0])) * k >= wideM) ?? 12;
-  const months = all.filter(([at, m]) => m % step === 0 && x(at) + wideM / 2 - 6 < width), last = points.at(-1), highest = points.reduce((a, b) => (b.value > a.value ? b : a), points[0]);
-  const high = Math.min(y(limit.value), y(Math.max(...plan.filter(p => x(p[0]) > right - widest([words.plan]) - 8).map(p => p[1])))) - 7;
+  const months = all.filter(([at, m]) => m % step === 0 && x(at) + wideM / 2 - 6 < width);
   return open('ahead', width, height, `${sayAll(name, points)}. ${words.guess}, ${words.plan}: ${soon.map(p => p.say).join(', ')}. ${limit.labels.join(' ')}`)
     + `<rect class="soon" x="${n1(x(plan[0][0]))}" y="${top - 18}" width="${n1(right - x(plan[0][0]))}" height="${bottom - top + 18}"/>${text(right, top - 24, words.guess, '', 'end')}`
     + axis.map(v => `<path class="grid" d="M${left} ${n1(y(v))}H${n1(right)}"/>${text(left - 8, y(v) + 4, format(v), '', 'end')}`).join('')
     + `<path class="base" d="M${left} ${bottom}H${n1(right)}"/><path class="limit" d="M${left} ${n1(y(limit.value))}H${n1(right)}"/>`
     + limit.labels.map((s, i) => text(right + 6, Math.min(y(limit.value), bottom - 13) + 4 + (i - (limit.labels.length - 1) / 2) * 14, s, i ? 'strong' : '', 'start')).join('')
-    + (free ? path('none', [free]) + text(ex - 8, ey - 4, `${words.none}: ${format(Math.ceil(end[1]))}`, 'bad', 'end') : '')
+    + (free ? path('none', [free]) + text(texts.line.x, texts.line.y, never, 'bad', 'end') : '')
     + path('path', points.length > 1 ? [points.map(p => [p.at, p.value])] : []) + path('path', rises) + path('over', over) + path('event', falls)
-    + text(right - 4, high, words.plan, 'strong over', 'end')
-    + points.map((p, i) => `<g class="pt" data-i="${i}"><circle class="mark" cx="${n1(x(p.at))}" cy="${n1(y(p.value))}" r="4.5"/>${p === last || p === highest ? text(x(p.at) - (p === last && p !== highest ? 9 : 0), y(p.value) + (p === last && p !== highest ? 5 : -10), format(p.value), 'value', p === last && p !== highest ? 'end' : 'middle') : ''}</g>`).join('')
+    + text(texts.name.x, texts.name.y, words.plan, 'strong over', 'end')
+    + points.map((p, i) => { const s = texts.at.get(p); return `<g class="pt" data-i="${i}"><circle class="mark" cx="${n1(x(p.at))}" cy="${n1(y(p.value))}" r="4.5"/>${s ? text(s.x, s.y, format(p.value), s.hits ? 'value over' : 'value', s.anchor) : ''}</g>`; }).join('')
     + soon.map((p, i) => `<g class="pt" data-i="${points.length + i}"><circle class="ghost" cx="${n1(x(p.at))}" cy="${n1(y(Math.min(p.value, max)))}" r="4.5"/></g>`).join('')
     + months.map(([at]) => `<path class="base" d="M${n1(x(at))} ${bottom}v4"/>${text(x(at), bottom + 18, month(at), new Date(at).getMonth() ? '' : 'strong')}`).join('')
     + '</svg>';
@@ -167,7 +211,7 @@ export function strip(values, own, { width, height = 112, limit, format = String
   return open('strip', width, height, `${name}. ${own.label}: ${format(own.value)}${limit ? `. ${limit.labels.join(' ')}` : ''}`)
     + dots.map(([cx, cy, v]) => `<circle class="mark${v < own.value ? ' less' : ''}" cx="${n1(cx)}" cy="${n1(cy)}" r="${n1(r)}"/>`).join('')
     + `<path class="base" d="M${left} ${bottom}H${right}"/>`
-    + [1, 10, 100, 1000, 10000].filter(v => v <= max).map(v => text(x(v), height - 5, v === 1 && own.value < 1 ? '0' : format(v), '', v === 1 ? 'start' : 'middle')).join('')
+    + [1, 10, 100, 1000, 10000].filter(v => v <= max).map(v => text(Math.min(x(v), width - wide(format(v)) / 2), height - 5, v === 1 && own.value < 1 ? '0' : format(v), '', v === 1 ? 'start' : 'middle')).join('')
     + (limit ? `<path class="limit" d="M${n1(x(limit.value))} 34V${bottom}"/>${text(x(limit.value) + (after ? 5 : -5), 44, limit.labels.join(' '), '', after ? 'start' : 'end')}` : '')
     + `<path class="own" d="M${n1(at)} 20V${bottom}"/><circle class="own" cx="${n1(at)}" cy="${bottom}" r="${n1(r + 2.5)}"/>${text(at, 14, cut(own.label, room - wide(count, true) - 4) + count, 'value', side)}</svg>`;
 }

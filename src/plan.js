@@ -21,25 +21,37 @@ export function pace(visits, now = Date.now()) {
     before = last = o;
   }
   if (!last || days < SHORT || more <= 0 || daysFrom(last.date, now) > YEAR) return null;
-  const r = rounds(visits).findLast(r => complete(r) && r.before.litter && r.after.litter != null);
-  return { perDay: more / days, days: Math.round(days), count: last.litter, date: last.date, left: r ? Math.min(1, r.after.litter / r.before.litter) : null };
+  const r = rounds(visits).findLast(r => complete(r) && r.after.litter != null && r.after.litter < r.before.litter); // more than before: that was the weather, not the clean-up
+  return { perDay: more / days, days: Math.round(days), count: last.litter, date: last.date, left: r ? r.after.litter / r.before.litter : null };
 }
 
 // The day on which it is over the limit, if nobody cleans; null when it was already at the last count.
 export const passes = ({ count, date, perDay }, limit) => (count > limit ? null : later(date, (limit - count) / perDay));
 
-// From the last count to a year from `now`, with a clean-up every so many weeks: the first one that long after the last count, and
-// today if that is over or if the beach is over the limit by now. Gives { line: [[days since the last count, pieces], ...], most,
-// over }: the corners of the line, and from today on the highest count and for how many days it is over the limit.
-export function year({ count, date, perDay, left }, weeks, limit, now = Date.now()) {
-  const today = Math.max(0, daysFrom(date, now)), end = today + YEAR, line = [[0, count]];
-  let day = 0, n = count, most = 0, over = 0, next = !weeks ? end : count + perDay * today > limit ? today : Math.max(today, weeks * 7);
+// When a plan begins, in days after the last count: with its first clean-up so many weeks later, but before the beach is over the
+// limit, and never in the past. Without that second rule a beach with 19 pieces would need one every week, however slowly they come.
+export const begins = ({ count, date, perDay }, weeks, limit, now = Date.now()) => Math.max(0, daysFrom(date, now), Math.min(weeks * 7, (limit - count) / perDay));
+
+// A beach far over the limit may need a more thorough clean-up to begin with than the last one was. The most pieces it may leave, so
+// that the beach is still below the limit when the next one comes; null if one like the last will do, or if cleaning so seldom does
+// not keep the beach below it anyway.
+export function target(p, weeks, limit, now) {
+  const most = limit - p.perDay * weeks * 7, left = p.left ?? 0;
+  return most >= limit * left && (p.count + p.perDay * begins(p, weeks, limit, now)) * left > most ? most : null;
+}
+
+// From the last count to a year from `now`, with a clean-up every so many weeks. Gives { line: [[days since the last count, pieces],
+// ...], most, over }: the corners of the line, and from today on the highest count and for how many days it is over the limit.
+export function year(p, weeks, limit, now = Date.now()) {
+  const { count, date, perDay, left } = p, today = Math.max(0, daysFrom(date, now)), end = today + YEAR, line = [[0, count]];
+  let day = 0, n = count, most = 0, over = 0, may = (weeks && target(p, weeks, limit, now)) || Infinity, next = weeks ? begins(p, weeks, limit, now) : end;
   while (day < end) {
     const to = Math.min(end, next), high = n + perDay * (to - day);
     if (to > day) line.push([to, high]);
     if (to > today) most = Math.max(most, high);
     over += Math.max(0, to - Math.max(today, day, day + (limit - n) / perDay));
-    if (to < end) line.push([to, n = high * (left ?? 0)]);
+    if (to < end) line.push([to, n = Math.min(may, high * (left ?? 0))]);
+    may = Infinity;
     day = to;
     next = to + weeks * 7;
   }

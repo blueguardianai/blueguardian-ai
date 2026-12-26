@@ -835,7 +835,10 @@ const app = [
     $('.twin-view canvas').dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true })); // now it stands still
     const full = data => data.filter((v, i) => i % 4 === 3 && v === 255).length > 8000;
     let drawn = false; // on the screen itself a picture can be read only in the moment it is drawn
-    for (let i = 0; i < 100 && !drawn; i++) await new Promise(r => requestAnimationFrame(() => { drawn = full(read($('.twin-view canvas'))); r(); }));
+    for (let i = 0; i < 100 && !drawn; i++) await new Promise(r => {
+      $('.twin-view canvas').dispatchEvent(new PointerEvent('pointercancel')); // wakes it: on a slow computer it draws only now and then, and then after our look
+      requestAnimationFrame(() => { drawn = full(read($('.twin-view canvas'))); r(); });
+    });
     if (!drawn) wrong.push('it is empty');
     const before = await visit(2, '46', 7), waves = other(before, look()), after = await visit(4, '7', 3);
     if (!full(before) || !full(after)) wrong.push('nothing for the printer');
@@ -895,7 +898,7 @@ const app = [
     const says = () => [$('.twin-num b').textContent, $('.twin-eu').classList.contains('good') ? 'good' : 'bad', $('.plan-says').classList.contains('good') ? 'good' : 'bad', $('.plan-says b').textContent].join(' ');
     const move = v => { slider.value = v; slider.dispatchEvent(new Event('input', { bubbles: true })); return says(); };
     const sand = () => { dispatchEvent(new Event('beforeprint')); return $('.twin-paper').getContext('2d').getImageData(0, 0, 1600, 900).data; };
-    if (!/^20 good good .*7/.test(says())) wrong.push('enough: ' + says());
+    if (!/^20 good good .*9/.test(says())) wrong.push('enough: ' + says());
     await wait(4);
     const clean = sand();
     if (!/^10[4-7] bad bad /.test(move(26))) wrong.push('never: ' + says()); // it depends on the hour, and on summer time between two counts
@@ -905,13 +908,13 @@ const app = [
     if (other < 9000) wrong.push('the beach does not follow: ' + other);
     if (!/^4 good good /.test(move(0))) wrong.push('every week: ' + says());
     $('[data-enough]').click();
-    if (!/^20 good good .*7/.test(says()) || !$('[data-enough]').hidden) wrong.push('back to enough: ' + says());
+    if (!/^20 good good .*9/.test(says()) || !$('[data-enough]').hidden) wrong.push('back to enough: ' + says());
     let file;
     const make = URL.createObjectURL;
     URL.createObjectURL = b => { file = b; return make.call(URL, b); };
     $('[data-calendar]').click();
     URL.createObjectURL = make;
-    if (!(await file?.text())?.includes('RRULE:FREQ=WEEKLY;INTERVAL=7;') || file.type !== 'text/calendar') wrong.push('the calendar');
+    if (!(await file?.text())?.includes('RRULE:FREQ=WEEKLY;INTERVAL=9;') || file.type !== 'text/calendar') wrong.push('the calendar');
     $('[data-visit="4"]').click();
     if ($('.twin-plan') || $('.twin-num b').textContent.length > 3 || !$('.twin-facts .card')) wrong.push('it does not come back to the visits');
     return wrong.join(', ') || true;

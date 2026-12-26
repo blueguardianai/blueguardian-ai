@@ -65,10 +65,13 @@ const T = {
   planMost: ['τεμάχια το πολύ σε 100 μέτρα ακτής', 'items at most on 100 metres of shore'],
   planMost1: ['τεμάχιο το πολύ σε 100 μέτρα ακτής', 'item at most on 100 metres of shore'],
   planUnder: ['Όλο τον χρόνο κάτω από το όριο της ΕΕ.', 'Below the EU limit all year.'],
+  planFirst: ['Όλο τον χρόνο κάτω από το όριο της ΕΕ, αν ο πρώτος γίνει ως τις {day}.', 'Below the EU limit all year, if the first one is done by {day}.'],
+  planToday: ['Όλο τον χρόνο κάτω από το όριο της ΕΕ, αν ο πρώτος γίνει σήμερα.', 'Below the EU limit all year, if the first one is done today.'],
+  planClean: ['Όλο τον χρόνο κάτω από το όριο της ΕΕ, αν ο πρώτος γίνει σήμερα και αφήσει το πολύ {most}.', 'Below the EU limit all year, if the first one is done today and leaves {most} at most.'],
   planOver: ['{n} μέρες τον χρόνο πάνω από το όριο της ΕΕ.', 'Above the EU limit on {n} days of the year.'],
   planOver1: ['1 μέρα τον χρόνο πάνω από το όριο της ΕΕ.', 'Above the EU limit on 1 day of the year.'],
   planEnough: ['Αρκεί {every}', 'Enough: {every}'],
-  planClean: ['{day}: καθαρισμός, {a} → {b}', '{day}: clean-up, {a} → {b}'],
+  planDrop: ['{day}: καθαρισμός, {a} → {b}', '{day}: clean-up, {a} → {b}'],
   planCalendar: ['Στο ημερολόγιο', 'Add to calendar'],
   planEvent: ['Καθαρισμός παραλίας: {site}', 'Beach clean-up: {site}'],
   planEventText: ['Μετρήστε τα απορρίμματα πριν και μετά, και γράψτε τα στο BlueGuardian AI: https://blueguardianai.gr/app/', 'Count the litter before and after, and write it into BlueGuardian AI: https://blueguardianai.gr/app/'],
@@ -82,7 +85,8 @@ const T = {
     "Worked out from this beach's counts: {pace} on 100 metres, if a clean-up takes all of it. Weather and season change that: count again."],
   planMaths: ['Τα μαθηματικά', 'The maths'],
   planLine: ['Μια ευθεία: {rule}. Στις {day} μετρήσατε {b}, και κάθε μέρα έρχονται {a} ακόμη.', 'A straight line: {rule}. On {day} you counted {b}, and every day brings {a} more.'],
-  planSolve: ['Γίνονται {limit} όταν x = ({limit} − {b}) ÷ {a} = {d} μέρες, δηλαδή γύρω στις {day}.', 'They are {limit} when x = ({limit} − {b}) ÷ {a} = {d} days, so around {day}.'],
+  planSolve: ['Γίνονται {limit} όταν x = ({limit} − {b}) ÷ {a} = {n} μέρες, δηλαδή γύρω στις {day}.', 'They are {limit} when x = ({limit} − {b}) ÷ {a} = {n} days, so around {day}.'],
+  planSolve1: ['Γίνονται {limit} όταν x = ({limit} − {b}) ÷ {a} = 1 μέρα, δηλαδή γύρω στις {day}.', 'They are {limit} when x = ({limit} − {b}) ÷ {a} = 1 day, so around {day}.'],
   planAgain: ['Η παραλία καθαρίστηκε μετά την τελευταία μέτρηση. Μετρήστε την ξανά: τότε θα δείτε εδώ κάθε πότε χρειάζεται καθαρισμός.', 'This beach was cleaned after the last count. Count it again: then you will see here how often it needs a clean-up.'],
   planNeed: ['Μετρήστε την παραλία ξανά πριν από τον επόμενο καθαρισμό: τότε θα δείτε εδώ κάθε πότε χρειάζεται καθαρισμός.', 'Count this beach again before the next clean-up: then you will see here how often it needs one.'],
 
@@ -340,13 +344,15 @@ const T = {
   insNeedAfter: ['{site}: υπάρχει καταγραφή «Πριν». Προσθέστε μία «Μετά» για να μετρήσετε το αποτέλεσμα.', '{site}: there is a "Before" visit. Add an "After" visit to measure the result.'],
   insRef: ['{site}: {a} ανά 100 m στην τελευταία μέτρηση, μέσα στο όριο της ΕΕ ({limit}). Πιο καθαρή από {k} από τις {of} ελληνικές παραλίες αναφοράς.',
     '{site}: {a} per 100 m at the last count, within the EU limit ({limit}). Cleaner than {k} of the {of} Greek reference beaches.'],
+  insRefAll: ['{site}: {a} ανά 100 m στην τελευταία μέτρηση, μέσα στο όριο της ΕΕ ({limit}). Πιο καθαρή και από τις {of} ελληνικές παραλίες αναφοράς.',
+    '{site}: {a} per 100 m at the last count, within the EU limit ({limit}). Cleaner than all {of} Greek reference beaches.'],
   insRefOver: ['{site}: {a} ανά 100 m στην τελευταία μέτρηση, {x} φορές το όριο της ΕΕ ({limit}). Πιο καθαρή από {k} από τις {of} ελληνικές παραλίες αναφοράς.',
     '{site}: {a} per 100 m at the last count, {x} times the EU limit ({limit}). Cleaner than {k} of the {of} Greek reference beaches.'],
   insWay: ['{site}: το μεγαλύτερο μέρος των απορριμμάτων έρχεται {from} ({pct}%).', '{site}: the largest part of the litter comes {from} ({pct}%).'],
-  insNext: ['{site}: με {pace} θα ξεπεράσει το όριο της ΕΕ γύρω στις {day}. Ένας καθαρισμός {every} την κρατά κάτω όλο τον χρόνο.', '{site}: with {pace} it passes the EU limit around {day}. A clean-up {every} keeps it below all year.'],
+  insNext: ['{site}: με {pace} θα ξεπεράσει το όριο της ΕΕ γύρω στις {day}. Ένας καθαρισμός ως τότε, και μετά {every}, την κρατά κάτω όλο τον χρόνο.', '{site}: with {pace} it passes the EU limit around {day}. One clean-up by then, and {every} after that, keeps it below all year.'],
   insNextMore: ['{site}: με {pace} θα ξεπεράσει το όριο της ΕΕ γύρω στις {day}, και ούτε ένας καθαρισμός την εβδομάδα δεν φτάνει.', '{site}: with {pace} it passes the EU limit around {day}, and not even one clean-up a week is enough.'],
   insNextPast: ['{site}: με {pace} θα έχει ήδη ξεπεράσει το όριο της ΕΕ, από τις {day} περίπου. Ώρα για νέα μέτρηση.', '{site}: with {pace} it has probably passed the EU limit already, around {day}. Time to count again.'],
-  insKeep: ['{site}: με {pace}, ένας καθαρισμός {every} κρατά την παραλία κάτω από το όριο της ΕΕ όλο τον χρόνο.', '{site}: with {pace}, a clean-up {every} keeps the beach below the EU limit all year.'],
+  insKeep: ['{site}: με {pace}, ένας καλός καθαρισμός τώρα και μετά ένας {every} κρατούν την παραλία κάτω από το όριο της ΕΕ όλο τον χρόνο.', '{site}: with {pace}, a thorough clean-up now and then one {every} keep the beach below the EU limit all year.'],
   insKeepMore: ['{site}: με {pace}, ούτε ένας καθαρισμός την εβδομάδα δεν κρατά την παραλία κάτω από το όριο της ΕΕ.', '{site}: with {pace}, not even one clean-up a week keeps the beach below the EU limit.'],
   insNear: ['Η πιο κοντινή, {name}, είχε {m} ({km} km μακριά).', 'The nearest, {name}, had {m} ({km} km away).'],
   noData: ['Δεν υπάρχουν δεδομένα ακόμα.', 'No data yet.'],
@@ -565,8 +571,12 @@ const T = {
   prExample: ['Το αποτέλεσμα · Παράδειγμα', 'The result · Example'],
   prLess: ['απορρίμματα μετά τη δράση', 'litter after the action'],
   prPer100: ['Αντικείμενα σε 100 μέτρα ακτής. Όριο της ΕΕ: {limit}.', 'Items on 100 metres of shore. EU limit: {limit}.'],
-  prPlan: ['Με {pace} σε 100 μέτρα, η παραλία θα ξεπεράσει το όριο γύρω στις {day} αν δεν την καθαρίσει κανείς.', 'With {pace} on 100 metres, the beach passes the limit around {day} if nobody cleans it.'],
-  prPlanOver: ['Με {pace} σε 100 μέτρα, η παραλία έχει ήδη ξεπεράσει το όριο.', 'With {pace} on 100 metres, the beach has already passed the limit.'],
+  prPlan: ['Με {pace} σε 100 μέτρα, χωρίς καθαρισμό η παραλία ξεπερνά το όριο γύρω στις {day}.', 'With {pace} on 100 metres, the beach passes the limit around {day} if nobody cleans it.'],
+  prPlanPast: ['Με {pace} σε 100 μέτρα, η παραλία μάλλον έχει ήδη ξεπεράσει το όριο.', 'With {pace} on 100 metres, the beach has probably passed the limit by now.'],
+  prPlanOver: ['{pace} σε 100 μέτρα, και η παραλία είναι ήδη πάνω από το όριο.', '{pace} on 100 metres, and the beach is over the limit already.'],
+  prPlanFirst: ['Ο πρώτος ως τότε: όλο τον χρόνο κάτω από το όριο της ΕΕ.', 'The first one by then: below the EU limit all year.'],
+  prPlanToday: ['Ο πρώτος σήμερα: όλο τον χρόνο κάτω από το όριο της ΕΕ.', 'The first one today: below the EU limit all year.'],
+  prPlanClean: ['Αν ο πρώτος αφήσει ως {most}: όλο τον χρόνο κάτω από το όριο της ΕΕ.', 'If the first one leaves {most} at most: below the EU limit all year.'],
   prPlanNote: ['Εκτίμηση από τις μετρήσεις αυτής της παραλίας, αν συνεχίσει όπως ως τώρα: {rule}.', "An estimate from this beach's own counts, if it goes on as it did: {rule}."],
   prWays: ['Η λύση αρχίζει στην πηγή', 'The solution starts at the source'],
   prWaysText: ['Ο καθαρισμός βοηθά σήμερα. Για να κρατήσει, σταματάμε τα απορρίμματα στον δρόμο τους.', 'A clean-up helps today. To make it last, we stop the litter on its way.'],
@@ -770,9 +780,10 @@ const T = {
     'BlueGuardian AI is a project by the BlueGuardian AI student team of the 3rd Junior High School of Argyroupoli. Maps: OpenStreetMap. Satellite imagery: Esri, Maxar, Earthstar Geographics, Copernicus Sentinel. The stripes of the sea: after an idea of the University of Reading. HEIC photos: libheif (LGPL licence).'],
 };
 
-// "{n} photos" with n = 1 uses the row called nPhotos1, if there is one.
+// "{n} photos" with n = 1 uses the row called nPhotos1, if there is one. In Greek the first of a month is "την 1η", not "τις 1".
 export const t = (key, vars = {}) =>
-  (((vars.n === 1 && T[key + '1']) || T[key])?.[lang === 'el' ? 0 : 1] ?? key).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
+  (((vars.n === 1 && T[key + '1']) || T[key])?.[lang === 'el' ? 0 : 1] ?? key).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '')
+    .replace(/([Σσ]?τ)ις 1 (?=[Α-Ω])/g, '$1ην 1η ');
 
 // Fills static HTML: data-t sets the text, data-t-title / data-t-placeholder / data-t-aria-label set attributes.
 export function translate(root = document) {
