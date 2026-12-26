@@ -24,7 +24,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 |---|---|
 | **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. If the photos know when and where they were taken, they fill in the form. An iPhone's photos (HEIC) open in every browser too. |
 | **Smart Monitoring Kit** | The Arduino or the micro:bit connects by USB or Bluetooth, and the readings go into the visit by themselves, or show live in the presentation: temperature and pH and, with the sensors for them, salinity, turbidity, light and sound. A micro:bit V2 on its own already measures light and sound. The programs for both boards are in [`src/kit/`](src/kit/). |
-| **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. |
+| **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. A picture from any website can be tried at once, with copy and paste. |
 | **Live camera** | Point the camera at something and the AI says what it sees, several times a second, on the device itself. If it is wrong, press the right category and it learns on the spot. |
 | **Why?** | For every photo the AI shows at which spots it sees litter, and which descriptions the photo fits. |
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |

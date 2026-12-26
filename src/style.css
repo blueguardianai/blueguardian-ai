@@ -1065,8 +1065,8 @@ button, a, .btn { touch-action: manipulation; }
   #data :is(.settings, .asked) { display: block; }
   #data #asked-card { break-inside: auto; border: 0; box-shadow: none; padding: 0; font-size: 10.5pt; }
   #asked details { position: relative; }
-  #asked summary { min-height: 0; padding: 7px 0 3px; }
-  #asked p { padding-bottom: 7px; }
+  #asked summary { min-height: 0; padding: 6px 0 2px; }
+  #asked p { padding-bottom: 6px; line-height: 1.38; }
   #asked .link { position: absolute; top: 9px; right: 0; margin: 0; font-size: 8pt; } /* next to the question: so all of them fit on two sheets */
   details::details-content { transition: none !important; } /* what opens for the printer is open at once */
   #report { display: block; font-size: 10.5pt; line-height: 1.4; }
@@ -2009,6 +2009,8 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-eu b { display: block; color: var(--text); }
 .twin-eu.good { color: color-mix(in oklab, var(--good) 75%, var(--text)); }
 .twin-eu.bad { color: color-mix(in oklab, var(--bad) 75%, var(--text)); }
+/* Drawn flat, without WebGL, the beach leaves no corner free: there the words have a ground of their own. */
+:where(.twin-scene.flat) > :is(.twin-now, .twin-eu):where(:not(:empty)) { padding: 8px 12px; border-radius: 12px; background: color-mix(in oklch, var(--surface) 88%, transparent); text-shadow: none; }
 /* What belongs to a place in the picture: twin.js moves it there with every new one. */
 .twin-chip {
   position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; padding: 6px 11px; white-space: nowrap; pointer-events: none;
@@ -2143,7 +2145,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .ps-twin .ps-head { grid-area: 1 / 1; display: grid; gap: calc(var(--u) * .8); }
 .ps-twin h2 { font-size: calc(var(--u) * 3.3); }
 .ps-twin .ps-source { grid-area: 1 / 2 / 5 / 3; align-self: end; max-width: calc(var(--u) * 26); margin-bottom: calc(var(--u) * 1.2); } /* in the corner that the beach leaves free */
-.ps-twin :is(.twin-now, .twin-eu) { position: static; max-width: none; padding: 0; text-shadow: none; }
+.ps-twin :is(.twin-now, .twin-eu) { position: static; max-width: none; padding: 0; background: none; text-shadow: none; }
 .ps-twin .twin-now { grid-area: 2 / 1; margin-top: calc(var(--u) * 2); }
 .ps-twin .twin-day { font-size: calc(var(--u) * 1.9); }
 .ps-twin .stage { font-size: .85em; padding: .15em .7em; }
@@ -2187,7 +2189,7 @@ a.btn { text-decoration: none; color: var(--text); }
   .twin-facts > .hint { grid-column: 1 / -1; }
 }
 @container (max-width: 560px) { /* a phone, a small window: no room for the words in the picture */
-  .twin-now, .twin-eu { position: static; max-width: none; padding: 12px 14px 0; }
+  .twin-now, .twin-eu { position: static; max-width: none; padding: 12px 14px 0; background: none; }
   .twin-eu { padding-top: 0; }
   .twin-num { display: flex; align-items: baseline; gap: 8px; }
   .twin-num b { font-size: 38px; }

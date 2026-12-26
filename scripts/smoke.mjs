@@ -36,6 +36,15 @@ async function openTab(label, width) {
 
 // A real key, as the keyboard sends it: it goes to whatever has the focus.
 const press = async (tab, key, code) => { for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); await sleep(500); };
+// A real double click in the middle of something.
+async function twice({ send, js }, what) {
+  const [x, y] = await js(`(() => { const e = document.querySelector('${what}'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  for (const clickCount of [1, 2]) {
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount });
+    await sleep(120);
+  }
+  await sleep(600);
+}
 // A click on this link does what links do: nothing on its way up cancels it.
 const works = link => `(() => { let off; addEventListener('click', e => { off = e.defaultPrevented; e.preventDefault(); }, { once: true }); document.querySelector('${link}').click(); return off === false; })()`;
 // Waits up to 30 seconds for something to become true.
@@ -261,6 +270,28 @@ async function checkSaving() {
   await one.expect('an iPhone photo (HEIC) gets no answer', until("document.querySelector('#quick-result .verdict')"));
   await one.js(quick('AAAAGGZ0eXBoZWljAAAAAA=='));
   await one.expect('a file that is no photo is not refused', until("!document.querySelector('#quick-result').firstChild && document.querySelector('#toast.bad:popover-open')"));
+  // A picture that was copied on a website is pasted on whatever page is open; another one is dropped beside the box. With a visit open
+  // they go into that visit, and words stay words.
+  await one.expect('a pasted or dropped photo goes nowhere, or to the wrong place', `(async () => {
+    const $ = s => document.querySelector(s), pause = ms => new Promise(r => setTimeout(r, ms)), photo = new DataTransfer(), words = new DataTransfer(), said = [];
+    const until = async ok => { for (let i = 0; i < 50 && !ok(); i++) await pause(200); return ok(); }, tell = (at, type, data) => { const e = new (type === 'paste' ? ClipboardEvent : DragEvent)(type, { [type === 'paste' ? 'clipboardData' : 'dataTransfer']: data, bubbles: true, cancelable: true }); at.dispatchEvent(e); return e.defaultPrevented; };
+    photo.items.add(new File([await (await fetch('demo/plastic_2.jpg')).blob()], 'image.jpg', { type: 'image/jpeg' }));
+    words.items.add('words', 'text/plain');
+    for (const [page, type] of [['compare', 'paste'], ['dashboard', 'drop']]) {
+      $('#quick-result').replaceChildren();
+      $('.tab[data-tab=' + page + ']').click();
+      await pause(500);
+      said.push(type === 'paste' || tell($('main'), 'dragover', photo), tell($('main'), type, photo), await until(() => $('#ai').classList.contains('active') && $('#quick-result .photo')));
+    }
+    $('#new-obs').click();
+    await pause(400);
+    said.push(!tell($('#obs-form').notes, 'paste', words), tell($('#obs-form').notes, 'paste', photo), await until(() => document.querySelectorAll('#obs-photos .photo').length === 1));
+    $('#obs-cancel').click();
+    await pause(300);
+    $('#ask-ok').click();
+    await pause(400);
+    return said.every(Boolean) || said.map(Boolean).join();
+  })()`);
   await one.js("document.querySelector('.tab[data-tab=observations]').click()");
   await sleep(500);
   await one.expect('a backup with one broken photo is not restored', `${card('Check Three')}?.querySelectorAll('.thumbs img').length === 1`);
@@ -321,7 +352,13 @@ async function checkSaving() {
     beach.value = 'Check Few';
     beach.dispatchEvent(new Event('change'));
     await pause(300);
-    const drawn = [...document.querySelectorAll('#chart-litter .pt')].map(p => (p.querySelector('.event') ? 'line' : p.textContent.match(/\\d+/)[0])).join(); // no column for what was picked up
+    const drawn = [...document.querySelectorAll('#chart-litter .pt')].map(p => (p.querySelector('.event') ? 'line' : p.textContent.match(/\\d+/)[0])).join(), twin = $('#twin-site'); // no column for what was picked up
+    $('.tab[data-tab=twin]').click();
+    await pause(500);
+    twin.value = 'own:Check Few';
+    twin.dispatchEvent(new Event('change'));
+    await pause(500);
+    const row = [...document.querySelectorAll('.twin-days button:not(.soon) b')].map(b => b.firstChild?.data ?? '-').join();
     $('#new-obs').click();
     const words = ['before', 'action'].map(stage => { form.stage.value = stage; form.stage.onchange(); return $('#litter-help').textContent; });
     $('#obs-cancel').click();
@@ -333,8 +370,60 @@ async function checkSaving() {
     const slide = [...document.querySelectorAll('#present .ps-sums b')].map(b => b.textContent).join();
     $('#present').close();
     await pause(500);
-    return found && drawn === '18,line,5' && answer === all && slide === all && words[0].length > 40 && words[1].length > 40 && words[0] !== words[1] || [found, drawn, all, answer, slide, ...words].join(' | ');
+    return found && drawn === '18,line,5' && row === '18,-,5,-' && answer === all && slide === all && words[0].length > 40 && words[1].length > 40 && words[0] !== words[1] || [found, drawn, row, all, answer, slide, ...words].join(' | ');
   })()`);
+
+  // A visit that was not finished. Closed without an answer, it waits on the dashboard; once it was discarded, nothing asks about it
+  // any more.
+  await one.expect('an unfinished visit is lost, or still asked about after it was discarded', `(async () => {
+    const $ = s => document.querySelector(s), pause = ms => new Promise(r => setTimeout(r, ms)), form = $('#obs-form'), banner = $('#draft-banner'), said = [];
+    $('.tab[data-tab=dashboard]').click();
+    await pause(500);
+    $('#new-obs').click();
+    form.site.value = 'Check Draft';
+    form.site.dispatchEvent(new Event('input', { bubbles: true }));
+    $('#obs-dialog').close(); // as Esc does when it is pressed again and again
+    await pause(400);
+    said.push(!banner.hidden, (await api.loadDraft())?.draft.site);
+    $('#draft-open').click();
+    await pause(400);
+    said.push(form.site.value);
+    $('#obs-cancel').click();
+    await pause(300);
+    $('#ask-ok').click();
+    await pause(400);
+    said.push(!$('#obs-dialog').open, banner.hidden, !await api.loadDraft());
+    return said.join() === 'true,Check Draft,Check Draft,true,true,true' || said.join();
+  })()`);
+
+  // Many people double-click everything, or hold a key down for a moment. The second click, or the second Enter, must not press what
+  // the first one has brought up or uncovered. `presses` counts what gets through.
+  const enter = autoRepeat => one.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', autoRepeat }), up = () => one.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await one.send('Page.bringToFront');
+  await one.js("window.presses = 0, document.addEventListener('click', e => { if (e.target.closest('button')) presses++; }), document.querySelector('.tab[data-tab=observations]').click()");
+  await sleep(600);
+  await twice(one, '#new-obs');
+  // With a mouse the cursor stands in the first field. Without one it does not: on a phone the keyboard would cover the form.
+  await one.expect('a double click on "New visit" is not one press, or the cursor is in the wrong place', "presses === 2 && document.querySelector('#obs-dialog').open && document.activeElement === (matchMedia('(hover: hover)').matches ? document.querySelector('#obs-form').site : document.querySelector('#obs-dialog .dlg-body')) || `${presses} ${document.activeElement.name ?? document.activeElement.className}`");
+  await one.js("document.querySelector('#obs-form').site.value = 'Check Twice'");
+  await twice(one, '#obs-form [type=submit]');
+  await one.expect('a double click on "Save" presses what lies behind', "(async () => presses === 3 && !document.querySelector('#obs-dialog').open && !await api.loadDraft() && (await api.loadDb()).observations.filter(o => o.site === 'Check Twice').length === 1 || `${presses}`)()");
+  await one.js("document.querySelector('#new-obs').focus()");
+  await enter(false);
+  await up();
+  await sleep(500);
+  await one.js("document.querySelector('#obs-form').site.focus(), document.querySelector('#obs-form').site.value = 'Check Held'");
+  await enter(false);
+  for (let i = 0; i < 12; i++) { await sleep(40); await enter(true); }
+  await up();
+  await sleep(500);
+  await one.expect('Enter held down opens the next visit', "(async () => !document.querySelector('#obs-dialog').open && (await api.loadDb()).observations.filter(o => o.site === 'Check Held').length === 1)()");
+  await one.js("document.querySelector('.tab[data-tab=dashboard]').click()");
+  await sleep(600);
+  await twice(one, '#present-open');
+  await one.expect('a double click on "Present" skips the first slide', "document.querySelector('#present').open && document.querySelector('#present-at').textContent.startsWith('1 ') || document.querySelector('#present-at').textContent");
+  await one.js("document.querySelector('#present').close()");
+  await sleep(400);
 
   // The table for Excel: in Greek with ";" between the cells and a decimal comma, or all of it lands in one column. And a
   // shared visit that is deleted without internet: its public copy goes as soon as there is a connection again.
@@ -775,7 +864,7 @@ const app = [
   ['what a jury may ask is not all there, or not open on paper', `(() => {
     dispatchEvent(new Event('beforeprint'));
     const all = [...document.querySelectorAll('#asked details')], says = d => d.querySelector('p').textContent, fine = d => d.open && says(d).length > 60 && !/[{}]|NaN|undefined/.test(d.textContent);
-    return all.length === 19 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
+    return all.length === 21 && all.every(fine) && /\\d.*\\d/.test(says(all[0])) || all.length + ': ' + all.filter(d => !fine(d)).map(d => d.textContent).join(' / ');
   })()`, 0],
   [null, async ({ send, expect }) => {
     await send('Emulation.setEmulatedMedia', { media: 'print' });

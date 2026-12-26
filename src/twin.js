@@ -80,7 +80,7 @@ const cleaned = (visits, a, b) => !!visits[b].soon || a < b && (visits[a].stage 
 export const warm = picture; // it takes a moment the first time
 export function twinIn(box, beach, options = {}) {
   on?.stop();
-  const { visits: seen, limit, plan } = beach, { from, then } = options, photo = photoAt(beach), last = seen.length - 1, top = Math.max(1, ...seen.map(o => o.litter ?? 0)), counted = seen.some(o => o.litter != null);
+  const { visits: seen, limit, plan } = beach, { from, then } = options, photo = photoAt(beach), last = seen.length - 1, lying = surveys(seen), top = Math.max(1, ...lying.map(o => o.litter)), counted = seen.some(o => o.litter != null);
   // The year ahead has a beach for every plan; what lies there is of the same kinds as so far. In the time line they are one step.
   const kinds = {}, end = plan ? seen.length : last;
   for (const o of plan ? seen : []) for (const [k, n] of Object.entries(o.items ?? {})) kinds[k] = (kinds[k] ?? 0) + n;
@@ -94,8 +94,8 @@ export function twinIn(box, beach, options = {}) {
         ? `<button type="button" class="btn icon" data-full data-tip="${t('mapFull')}" aria-label="${t('mapFull')}">${icon('expand')}</button>` : ''}</div></div>
     </div>
     <div class="twin-time" ${end ? '' : 'hidden'}><button type="button" class="btn primary" data-play></button>
-      <div class="twin-days" role="group" aria-label="${t('twinTime')}">${seen.map((o, i) => `<button type="button" data-visit="${i}" style="--v:${((o.litter ?? 0) / top).toFixed(3)}"><b>${o.litter == null ? '' : `${show(o.litter)}<span class="vh"> ${
-        t(o.litter === 1 ? 'item' : 'items')}</span>`}</b><i></i><span>${stage(o) || day(o.date, { year: 'numeric' })}</span><small>${day(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}${plan ? `<button type="button" class="soon"><b></b><i></i><span>${t('planGuess')}</span><small>${t('planSoon')}</small></button>` : ''}</div></div>`;
+      <div class="twin-days" role="group" aria-label="${t('twinTime')}">${seen.map((o, i) => `<button type="button" data-visit="${i}" style="--v:${lying.includes(o) ? (o.litter / top).toFixed(3) : 0}"><b>${lying.includes(o) ? `${show(o.litter)}<span class="vh"> ${
+        t(o.litter === 1 ? 'item' : 'items')}</span>` : ''}</b><i></i><span>${stage(o) || day(o.date, { year: 'numeric' })}</span><small>${day(o.date, { day: 'numeric', month: 'short' })}</small></button>`).join('')}${plan ? `<button type="button" class="soon"><b></b><i></i><span>${t('planGuess')}</span><small>${t('planSoon')}</small></button>` : ''}</div></div>`;
   const $ = s => box.querySelector(s), scene = $('.twin-view'), row = $('.twin-days'), days = [...row.children], [sky, buoy] = box.querySelectorAll('.twin-chip'), tip = $('.twin-tip');
   let at = from ?? (options.ahead && plan ? seen.length + chosen : last), timer, counting, playing = false, space; // space: the view from there, once somebody has gone up
 
@@ -131,6 +131,7 @@ export function twinIn(box, beach, options = {}) {
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', t('twinPicture', { site: beach.name }));
   scene.prepend(canvas);
+  scene.parentElement.classList.toggle('flat', canvas.matches('.twin-flat'));
   mine.per = pic.show(visits, beach.name, at);
 
   const counts = onSand(visits).map(v => v?.litter);

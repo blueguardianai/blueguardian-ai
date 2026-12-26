@@ -290,7 +290,7 @@
   <dialog id="obs-dialog" aria-labelledby="obs-title">
     <form id="obs-form" method="dialog">
       <h2 id="obs-title"></h2>
-      <div class="dlg-body scroll-fade">
+      <div class="dlg-body scroll-fade" tabindex="-1" autofocus>
         <div class="form">
           <label><span data-t="fBeach"></span><span class="clear-wrap"><input name="site" list="sites" required pattern=".*\S.*" maxlength="80" data-t-placeholder="fBeachPh"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span></label>
           <datalist id="sites"></datalist>
@@ -346,7 +346,7 @@
   <dialog id="share-dialog" aria-labelledby="share-title">
     <form id="share-form" method="dialog">
       <h2 id="share-title" data-t="shareTitle"></h2>
-      <div class="dlg-body scroll-fade">
+      <div class="dlg-body scroll-fade" tabindex="-1" autofocus>
         <p class="hint" id="share-what"></p>
         <div class="form">
           <label class="wide"><span data-t="fSchool"></span><span class="clear-wrap"><input name="school" required minlength="2" maxlength="80" data-t-placeholder="fSchoolPh" autocomplete="organization"><button type="button" class="clear" tabindex="-1" data-t-aria-label="clear"><svg class="i"><use href="#i-x"/></svg></button></span>

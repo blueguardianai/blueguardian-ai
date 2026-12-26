@@ -266,8 +266,9 @@ const asked = () => kitAsks() || document.querySelector('#live[open].waiting'); 
 export async function openPresent(a, data, start) {
   app = a;
   await fill();
-  slides = build(await data);
-  if (dlg.open) return;
+  data = await data;
+  if (dlg.open) return; // pressed twice
+  slides = build(data);
   dlg.showModal();
   stayAwake(true);
   round = 0;

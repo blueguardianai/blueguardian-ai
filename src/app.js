@@ -320,6 +320,25 @@ addEventListener('beforetoggle', e => {
     e.target.style.transformOrigin = `calc(50% + ${press.clientX - innerWidth / 2}px) calc(50% + ${press.clientY - innerHeight / 2}px)`;
 }, true);
 
+// Many people double-click everything. The second click belongs to the window of the first: it must not press what has just come up
+// there (the first slide would be skipped), or what lay behind (another visit would open after "Save"). The same goes for Enter held down.
+const windowOf = e => e.target.closest?.('dialog') ?? null;
+let clicked, entered;
+for (const type of ['mousedown', 'click', 'dblclick']) addEventListener(type, e => {
+  if (!e.detail) return; // by a key, or by the app itself
+  const at = windowOf(e), again = clicked && e.timeStamp - clicked.time < 500 && Math.hypot(e.clientX - clicked.x, e.clientY - clicked.y) < 30;
+  if (again && at !== clicked.at) { e.preventDefault(); e.stopImmediatePropagation(); }
+  else if (type === 'click') clicked = { at, time: e.timeStamp, x: e.clientX, y: e.clientY };
+}, true);
+addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (!e.repeat) entered = windowOf(e);
+  else if (windowOf(e) !== entered) e.preventDefault();
+}, true);
+
+// A form that opens: on a computer people can type at once. On a phone the keyboard would cover half of it, so it waits to be asked.
+const typeInto = field => !field.value && matchMedia('(hover: hover)').matches && field.focus();
+
 // Segmented control: the knob slides to the active button and stretches 12% on the way.
 function placeKnob(seg, move) {
   for (const b of seg.children) b.setAttribute('aria-pressed', b.classList.contains('active')); // for a screen reader
@@ -1217,6 +1236,7 @@ function openObs(obs, preset = {}, kept = null) {
   tempHelp();
   dlg.showModal();
   dlg.querySelector('.dlg-body').scrollTop = 0;
+  typeInto(form.site);
 
   if (!obsMap) {
     obsMap = newMap('obs-map', false);
@@ -1350,9 +1370,6 @@ const filePhotos = $('#file-photos');
 if (!navigator.vendor.startsWith('Apple') && !/Android/.test(navigator.userAgent)) for (const input of document.querySelectorAll('[accept="image/*"]')) input.accept += ',.heic,.heif';
 $('#obs-add-photos').onclick = $('#obs-drop').onclick = () => filePhotos.click();
 filePhotos.onchange = () => { addFiles([...filePhotos.files]); filePhotos.value = ''; };
-dlg.ondragover = e => { e.preventDefault(); dlg.classList.add('dragging'); };
-dlg.ondragleave = () => dlg.classList.remove('dragging');
-dlg.ondrop = e => { e.preventDefault(); dlg.classList.remove('dragging'); addFiles([...e.dataTransfer.files]); };
 
 $('#new-obs').onclick = () => openObs(null);
 $('#live-open').hidden = $('#obs-live').hidden = !canLive;
@@ -1380,6 +1397,7 @@ function keepDraft(now = false) {
 function holdDraft() {
   try { sessionStorage.drafting = 1; } catch {}
   keptDraft = null;
+  $('#draft-banner').hidden = true; // it is open again, or about to be thrown away
   if (!freeDraft) navigator.locks?.request('draft', { ifAvailable: true }, () => draft && new Promise(free => { freeDraft = free; }));
 }
 function endDraft() {
@@ -1408,7 +1426,7 @@ $('#obs-cancel').onclick = cancelObs;
 dlg.addEventListener('cancel', e => { if (e.target === dlg) { e.preventDefault(); cancelObs(); } });
 // Pressing Esc again and again closes a dialog without asking: the form is kept, not lost.
 dlg.addEventListener('close', () => {
-  if (!draft) return;
+  if (!draft || dlg.open) return; // this news comes a moment later: the next form may be open already
   keptDraft = unfinished();
   endDraft();
   api.saveDraft(keptDraft).catch(() => {});
@@ -1464,7 +1482,7 @@ document.querySelectorAll('#ai-filter button').forEach(b => b.onclick = () => {
 // Quick check: one photo in, the AI's answer out. Runs on the device; nothing is stored in the visits.
 let quickUrl, quickLast;
 async function quickCheck(file) {
-  if (!file) return toast(t('quickDrop'), true);
+  if (!file) return;
   quickLast = file;
   const result = $('#quick-result'), slow = setTimeout(() => { result.innerHTML = `<p class="hint">${t('quickOpens')}</p>`; }, 300);
   const small = await shrunk(file, 1600, 0.85).catch(e => e); // the size of a visit's photos: the answer is the same there
@@ -1480,10 +1498,44 @@ async function quickCheck(file) {
 const quickFile = $('#quick-file');
 $('#quick-drop').onclick = () => quickFile.click();
 quickFile.onchange = () => { quickCheck(quickFile.files[0]); quickFile.value = ''; };
-const quick = $('#quick');
-quick.ondragover = e => { e.preventDefault(); quick.classList.add('dragging'); };
-quick.ondragleave = () => quick.classList.remove('dragging');
-quick.ondrop = e => { e.preventDefault(); quick.classList.remove('dragging'); quickCheck(e.dataTransfer.files[0]); };
+
+// A photo may be dropped anywhere in the window, or pasted: "Copy image" on a website and then Ctrl+V here is the quickest way to try any
+// picture. It goes into the visit that is open, else into the quick check. (Left to itself the browser would leave the app and show the
+// file.) A picture of the app, dragged by mistake, stays where it is: it carries a mark.
+const OURS = 'text/x-blueguardian';
+addEventListener('dragstart', e => e.dataTransfer.setData(OURS, '1'));
+function taker() {
+  const open = [...document.querySelectorAll('dialog[open]')];
+  return !open.length ? $('#quick') : open.length === 1 && dlg.open ? dlg : null; // over the form lies a question, the kit or the camera
+}
+const lightUp = box => [dlg, $('#quick')].forEach(b => b.classList.toggle('dragging', b === box));
+function takePhotos(files) {
+  if (dlg.open) return addFiles([...files]);
+  if (waiting) waiting.on = 'ai'; // the welcome comes after the answer
+  show('ai');
+  quickCheck(files[0]);
+}
+addEventListener('dragover', e => {
+  const { types } = e.dataTransfer;
+  if (!types.includes('Files')) return;
+  e.preventDefault();
+  if (types.includes(OURS) || !taker()) e.dataTransfer.dropEffect = 'none'; else lightUp(taker());
+});
+addEventListener('dragleave', e => { if (!e.relatedTarget) lightUp(); }); // out of the window
+addEventListener('drop', e => {
+  const { types, files } = e.dataTransfer;
+  lightUp();
+  if (!types.includes('Files')) return;
+  e.preventDefault();
+  if (!types.includes(OURS) && taker() && files.length) takePhotos(files);
+});
+addEventListener('beforepaste', e => { if (taker()) e.preventDefault(); }); // Safari asks whether anything may be pasted outside of a field
+addEventListener('paste', e => {
+  const { files, types } = e.clipboardData;
+  if (!files.length || !taker() || (e.target.matches('input, textarea') && types.includes('text/plain'))) return; // cells from Excel are words and a picture
+  e.preventDefault();
+  takePhotos(files);
+});
 
 function renderAi() {
   const photos = allPhotos();
@@ -1874,6 +1926,7 @@ function openShare(o) {
   shareForm.people.checked = false;
   peopleCheck = checkPeople(o);
   shareDlg.showModal();
+  typeInto(shareForm.school);
 }
 // Photos that may show people stay out of a public share unless the students tick that they checked them.
 // A photo the AI could not read counts as unchecked.
@@ -2324,7 +2377,7 @@ const TRIES = [
   ['prResult', async () => { const { result } = await slideData(); return result.demo ? [false, t('ckDemo')] : [true, t('ckOwn', { site: result.site })]; }],
 ];
 // What a jury may ask, with short answers from the app's own numbers and the slide that shows it: to rehearse with.
-const ASKED = { done: 'end', limit: 'problem', worked: 'result', exact: 'result', right: 'good', trained: 'see', energy: null, warm: 'warm', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', new: 'idea', cost: 'end', all: null, offline: 'end', made: null, next: 'plan' };
+const ASKED = { done: 'end', limit: 'problem', goals: 'ways', worked: 'result', exact: 'result', right: 'good', try: canLive ? 'live' : null, trained: 'see', energy: null, warm: 'warm', sources: 'problem', open: null, private: null, real: 'twin', often: 'plan', lab: 'lab', new: 'idea', cost: 'end', all: null, offline: 'end', made: null, next: 'plan' };
 let asked; // as they stand there. What somebody has opened stays open, as long as nothing in them has changed
 async function renderAsked() {
   await refReady;
