@@ -22,7 +22,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 | | |
 |---|---|
-| **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. If the photos know when and where they were taken, they fill in the form. An iPhone's photos (HEIC) open in every browser too. |
+| **Visits** | Each trip to the beach: a spot on the map, the date, water temperature, pH, litter count and photos. On the beach you count with pictures: one press for every piece. If the groups of a class share the 100 metres among them, their visits become one. If the photos know when and where they were taken, they fill in the form. An iPhone's photos (HEIC) open in every browser too. |
 | **Smart Monitoring Kit** | The Arduino or the micro:bit connects by USB or Bluetooth, and the readings go into the visit by themselves, or show live in the presentation: temperature and pH and, with the sensors for them, salinity, turbidity, light and sound. A micro:bit V2 on its own already measures light and sound. The programs for both boards are in [`src/kit/`](src/kit/). |
 | **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. A picture from any website can be tried at once, with copy and paste. |
 | **Live camera** | Point the camera at something and the AI says what it sees, several times a second, on the device itself. If it is wrong, press the right category and it learns on the spot. |
@@ -43,7 +43,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 
 ### On your phone
 
-<table align="center"><tr><td align="center"><img src=".github/assets/m-dash-en.jpg" width="190" alt="Dashboard"><br><sub><b>Dashboard</b></sub></td><td align="center"><img src=".github/assets/m-ai-en.jpg" width="190" alt="BlueVision AI"><br><sub><b>BlueVision AI</b></sub></td><td align="center"><img src=".github/assets/m-compare-en.jpg" width="190" alt="Before / After"><br><sub><b>Before / After</b></sub></td><td align="center"><img src=".github/assets/m-observations-en.jpg" width="190" alt="Visits"><br><sub><b>Visits</b></sub></td></tr></table>
+<table align="center"><tr><td align="center"><img src=".github/assets/m-dash-en.jpg" width="190" alt="Dashboard"><br><sub><b>Dashboard</b></sub></td><td align="center"><img src=".github/assets/m-ai-en.jpg" width="190" alt="BlueVision AI"><br><sub><b>BlueVision AI</b></sub></td><td align="center"><img src=".github/assets/m-compare-en.jpg" width="190" alt="Before / After"><br><sub><b>Before / After</b></sub></td><td align="center"><img src=".github/assets/m-observations-en.jpg" width="190" alt="Counting on the beach: a picture for every kind of litter, and how many were counted"><br><sub><b>Counting on the beach</b></sub></td></tr></table>
 
 ### On your computer
 
@@ -122,7 +122,7 @@ npm run record          # films the website's video again (needs ffmpeg)
 
 | Folder | Contents |
 |---|---|
-| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `twin.js` the Digital Twin, `plan.js` how often a beach needs a clean-up, `space.js` the coast from space, `present.js` presentation, `poster.js` poster, `kit.js` the Smart Monitoring Kit, `card.js` pictures to share, `platform-web.js` storage and AI in the browser. |
+| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `count.js` counting with pictures, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `twin.js` the Digital Twin, `plan.js` how often a beach needs a clean-up, `space.js` the coast from space, `present.js` presentation, `poster.js` poster, `kit.js` the Smart Monitoring Kit, `card.js` pictures to share, `platform-web.js` storage and AI in the browser. |
 | `src/ai/` | The AI: descriptions, prediction, and its own thread (`worker.js`). |
 | `src/sw.js` | The service worker (photos, offline use). |
 | `src/cloud.js`, `supabase/` | The community: client, database schema, and the function that checks every share. |

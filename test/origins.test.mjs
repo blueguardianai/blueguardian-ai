@@ -9,7 +9,7 @@ const kinds = [...read('../src/app.js').match(/const ITEM_KEYS = \[([^\]]+)\]/)[
 assert.deepEqual(SOURCES.flatMap(s => s.kinds).concat('other').sort(), [...kinds].sort(), 'every kind the app counts has exactly one way');
 // Their pictures: a row for each, in this order (scripts/litter.mjs), and the styles know how many there are.
 const rows = kinds.length - 1, sheet = fs.readFileSync(new URL('../src/img/litter.webp', import.meta.url));
-assert.equal(sheet.readUIntLE(27, 3) + 1, 96 * rows, 'src/img/litter.webp has a row for every kind: run scripts/litter.mjs');
+assert.equal(sheet.readUIntLE(27, 3) + 1, 192 * rows, 'src/img/litter.webp has a row for every kind: run scripts/litter.mjs');
 assert.ok(read('../src/style.css').includes(`calc(var(--row) / ${rows - 1} * 100%) / 500% ${rows}00%`), 'the rows of .way-sand in src/style.css');
 for (const s of SOURCES) {
   for (const id of s.models) assert.ok(PROTOTYPES.some(p => p.id === id && p.kind === 'litter'), `${s.id}: the Lab has no ${id} against litter`);

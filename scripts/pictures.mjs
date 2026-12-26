@@ -31,8 +31,9 @@ const PICTURES = {
   },
   'm-': {
     dash: [tab('dashboard'), 2500],
-    observations: [tab('observations')],
-    ai: [tab('ai'), to('#ai-grid', 68)],
+    observations: [tab('observations'), `$('#new-obs').click()`, 700, `$('#obs-count').click()`, 500, // counting on the beach, with pictures
+      `Object.entries({ butts: 9, pieces: 3, foam: 1, caps: 4, wrappers: 2, bags: 1, bottles: 3, cups: 1 }).forEach(([k, n]) => { while (n--) $('.count-one[data-k=' + k + ']').click(); })`],
+    ai: [`$('#count').close()`, `$('#obs-cancel').click()`, `$('#ask-ok').click()`, tab('ai'), to('#ai-grid', 68)],
     compare: [tab('compare')],
     why, // for the banner only
   },

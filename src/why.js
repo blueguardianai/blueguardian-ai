@@ -63,7 +63,7 @@ function tell(photo, app, onChange) {
       <li style="--c:${CLASSES[w.k]?.color ?? 'var(--else)'};--w:${sure(w.share)}%"><span>${words(app, w)}</span><b>${sure(w.share)}%</b><i></i></li>`).join('')}</ul>
     ${near ? `<div class="why-near"><img src="${app.url(near)}" alt=""><p>${t('seeNear', { cls: cname(CLASSES[k]) })}</p></div>` : ''}
     ${learned ? `<p class="callout small" style="--c:var(--c-green)"><span class="badge">${app.icon('bulb')}</span><span>${learned}</span></p>` : ''}`;
-  if (onChange) app.wireBars(box, photo, () => { onChange(); tell(photo, app, onChange); });
+  if (onChange) app.wireBars(box, photo, was => { onChange(was); tell(photo, app, onChange); });
 }
 
 export const seeHtml = (photo, app) => `<figure class="see"><img src="${app.url(photo)}" alt=""><div class="see-dots" aria-hidden="true"></div><i class="see-frame" hidden></i></figure>`;

@@ -1,7 +1,7 @@
 // Pictures that the Digital Twin's own code draws. By hand, after changing something in src/shapes.js or src/shore.js:
 //   npm run build:web && node scripts/litter.mjs
 // - src/img/litter.webp: every kind of litter that has a known way to the sea (SOURCES in src/ideas-data.js, a row for
-//   each), in five looks.
+//   each), in five looks: small on the Lab page and on a slide, large in the window for counting (src/count.js).
 // - src/img/beach.webp: a clean beach, for the welcome window. src/img/beach-litter.webp has only what lay there before, to
 //   put on top of it.
 import fs from 'node:fs';
@@ -32,13 +32,13 @@ try {
     keep.forEach((k, i) => { if (!k) only.data[i * 4 + 3] = 0; });
     full.getContext('2d').putImageData(only, 0, 0);
 
-    const kinds = SOURCES.flatMap(s => s.kinds), sheet = Object.assign(document.createElement('canvas'), { width: 96 * 5, height: 96 * kinds.length }), pen = sheet.getContext('2d');
+    const SIZE = 192, kinds = SOURCES.flatMap(s => s.kinds), sheet = Object.assign(document.createElement('canvas'), { width: SIZE * 5, height: SIZE * kinds.length }), pen = sheet.getContext('2d');
     for (let look = 0; look < 5; look++) {
-      const all = beach.icons(kinds, 96, look);
+      const all = beach.icons(kinds, SIZE, look);
       for (const [row, k] of kinds.entries()) {
         const img = Object.assign(new Image(), { src: all[k] });
         await img.decode();
-        pen.drawImage(img, look * 96, row * 96);
+        pen.drawImage(img, look * SIZE, row * SIZE);
       }
     }
     return { litter: sheet.toDataURL('image/webp', .86), beach: clean.toDataURL('image/webp', .82), 'beach-litter': full.toDataURL('image/webp', .82) };

@@ -285,7 +285,7 @@ ul.legend { list-style: none; margin: 8px 0 0; padding: 0; }
 .metrics { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text) !important; font-variant-numeric: tabular-nums; }
 .metrics span { display: inline-flex; align-items: center; gap: 5px; }
 .metrics .i { color: var(--muted); }
-.notes { font-style: italic; }
+.notes { font-style: italic; white-space: pre-line; } /* a line for each group, where several visits have become one */
 /* What people type (a name, a note) may hold a word that is longer than the line. */
 .notes, .from, .insights li > span, .sheet-head :is(h2, .hint), .b-history small, .b-school, .b-cmp span, .ps-kicker, .ps-lead, .ps-source,
 .po-kicker, .po-result h2 small, .po-kit p, #report :is(h1, header p, li) { overflow-wrap: anywhere; }
@@ -387,7 +387,7 @@ html:not(.started) main::before { content: ""; position: fixed; inset: 0; margin
 .guide-offline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 14px; color: var(--muted); }
 .guide-offline > span { flex: 1; text-wrap: pretty; }
 .guide-offline > .i:has(+ span) { align-self: start; margin-top: .15em; }
-.link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; --iw: 2.4; }
+.link { display: inline-flex; align-items: center; gap: 4px; text-align: start; color: var(--accent); font-weight: 600; --iw: 2.4; }
 .photo .retry { margin: 0 8px 8px; }
 
 /* segmented filter: a knob slides behind the active button and stretches 12% while it travels (app.js placeKnob) */
@@ -515,7 +515,7 @@ dialog h2 { padding: var(--p) var(--p) 0; margin-bottom: 4px; font-size: 18px; }
 .banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 8px 8px 16px; margin-bottom: 12px; border-radius: 14px; color: color-mix(in oklab, var(--warm) 55%, var(--text)); background: color-mix(in oklch, var(--warm) 12%, transparent); border: 1px solid color-mix(in oklch, var(--warm) 28%, transparent); }
 .banner.install { color: var(--text); background: color-mix(in oklch, var(--accent) 10%, transparent); border-color: color-mix(in oklch, var(--accent) 28%, transparent); }
 .banner > span:first-child { flex: 1 1 260px; text-wrap: pretty; }
-.banner .acts { display: flex; gap: 6px; }
+.banner .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 p.banner { padding-right: 16px; text-wrap: pretty; } /* no button in it */
 .banner[hidden], .guide[hidden], .insights[hidden] { display: none; }
 
@@ -1446,6 +1446,37 @@ dialog.sheet { width: min(720px, 100dvw - 32px); }
 .tally-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px auto; align-items: center; gap: 6px; font-size: 14px; }
 .tally-row .btn.icon { width: 40px; height: 40px; }
 .tally-row input { text-align: center; padding-inline: 4px; }
+/* Counting with pictures (count.js): 19 kinds and "undo" fill 5 rows of 4, or 4 rows of 5. All of them are in sight at once. */
+#count { --rows: 4; }
+#count-body { display: flex; flex-direction: column; gap: 12px; max-height: calc(100dvh - 34px); padding: 16px 18px 18px; }
+#count-body header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#count-body h2 { padding: 0; margin: 0; font-size: 15px; color: var(--muted); }
+.count-sum { --c: var(--text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-weight: 600; }
+.count-sum b { font-size: 44px; line-height: 1.05; font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: color-mix(in oklab, var(--c) 80%, var(--text)); }
+.count-sum.good { --c: var(--good); } .count-sum.warm { --c: var(--warm); }
+.count-sum small { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+.count-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(76px, clamp(76px, (100dvh - 190px) / var(--rows), 124px)); gap: 7px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.count-grid button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: end; min-width: 0; padding: 4px 3px 6px; border: 0; border-radius: 14px; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; transition: scale .12s var(--ease); }
+.count-grid button:active { scale: .95; }
+.count-grid span { max-width: 100%; overflow-wrap: anywhere; }
+.count-one { color: oklch(0.32 0.05 70); color-scheme: only light; background: linear-gradient(in oklch, oklch(0.9 0.05 85), oklch(0.82 0.075 78)); }
+.count-one i { flex: 1; min-height: 0; max-width: 100%; aspect-ratio: 1; background: url("img/litter.webp") calc(var(--look) * 25%) calc(var(--row) / 17 * 100%) / 500% 1800%; filter: drop-shadow(0 2px 1px oklch(0.4 0.06 70 / .45)); }
+.count-grid .i { width: 28px; height: 28px; margin: auto; }
+.count-one b { position: absolute; top: 5px; right: 5px; min-width: 26px; padding: 0 7px; border-radius: 13px; font-size: 16px; line-height: 26px; font-variant-numeric: tabular-nums; color: #fff; background: var(--accent); }
+.count-one b:empty { display: none; }
+.count-undo { color: var(--text); background: color-mix(in oklab, var(--text) 8%, transparent); }
+.count-undo:disabled { opacity: .45; cursor: default; scale: none; }
+@media (max-width: 560px) { #count { --rows: 5; } .count-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .count-grid button { padding-inline: 1px; font-size: clamp(10.5px, 3.3vw, 13px); letter-spacing: -.015em; } #count-body { padding: 14px 12px max(12px, env(safe-area-inset-bottom)); } }
+@media (min-width: 1200px) and (min-height: 800px) { #count { width: 900px; } .count-grid { grid-auto-rows: clamp(76px, (100dvh - 190px) / var(--rows), 156px); } .count-grid button { font-size: 15px; } .count-grid .i { width: 40px; height: 40px; } }
+@media (min-width: 561px) and (max-height: 479px) { /* a phone held sideways: 2 rows of 10, on a small one 3 rows of 7 */
+  #count { --rows: 2; width: 100dvw; }
+  #count-body { gap: 8px; padding: 10px 14px 14px; }
+  .count-sum b { font-size: 34px; }
+  .count-sum small { flex-basis: auto; }
+  .count-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: clamp(62px, (100dvh - 124px) / var(--rows) - 5px, 130px); gap: 5px; }
+  .count-grid button { font-size: clamp(10px, 1.35vw, 12.5px); }
+}
+@media (min-width: 561px) and (max-width: 799px) and (max-height: 479px) { #count { --rows: 3; } .count-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } .count-grid button { font-size: clamp(10px, 1.7vw, 12.5px); } }
 .form input[readonly] { color: var(--muted); background: color-mix(in oklab, var(--surface) 70%, var(--bg)); }
 .metrics .types { color: var(--muted); }
 /* Beach sheet comparison: the school's own beach is the first bar. */
@@ -2330,4 +2361,5 @@ a.btn { text-decoration: none; color: var(--text); }
   :is(.tab .i, .seg button *):is(.active *) { color: inherit; }
   .bar.active, .choice.picked, #twin [aria-pressed="true"] { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: Highlight; box-shadow: inset 0 0 0 2px Highlight; }
   .quiz-opt:is(.right, .wrong) { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+  .count-one { background: ButtonFace; }
 }

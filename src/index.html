@@ -276,6 +276,7 @@
             <button class="btn" id="restore"><svg class="i"><use href="#i-upload"/></svg><span data-t="restoreBtn"></span></button>
           </div>
           <p class="note" id="restore-note" role="status"></p>
+          <button type="button" class="link" id="restore-see" hidden><span data-t="uniteSee"></span><svg class="i"><use href="#i-arrow"/></svg></button>
         </div>
         <div class="card"><h2 data-t="csvTitle"></h2><p data-t="csvText"></p>
           <div class="row"><button class="btn" id="export"><span class="swap"><svg class="i"><use href="#i-download"/></svg><svg class="i check-draw"><use href="#i-check"/></svg></span><span data-t="csvBtn"></span></button></div>
@@ -313,6 +314,7 @@
           <label><span><span data-t="fTemp"></span> <em data-t="optional"></em></span><input name="temp" type="number" step="0.1" min="-5" max="45" inputmode="decimal"><small id="temp-help"></small></label>
           <label><span><span data-t="fPh"></span> <em data-t="optional"></em></span><input name="ph" type="number" step="0.01" min="0" max="14" inputmode="decimal"><small data-t="phHelp"></small></label>
           <label><span><span data-t="fLitter"></span> <em data-t="optional"></em></span><input name="litter" type="number" step="1" min="0" max="100000" inputmode="numeric"><small id="litter-help"></small></label>
+          <button type="button" id="obs-count" class="btn wide"><svg class="i"><use href="#i-grid"/></svg><span data-t="countOpen"></span></button>
           <details class="wide count-by" id="obs-items"><summary><span data-t="countByType"></span> <em data-t="optional"></em></summary>
             <p class="hint" data-t="countByTypeHint"></p>
             <div class="tally" id="obs-tally"></div>
@@ -405,6 +407,7 @@
   <dialog id="why" class="sheet" aria-labelledby="why-title"><div id="why-body"></div></dialog>
   <dialog id="model" class="sheet" aria-labelledby="model-title"><div id="model-body"></div></dialog>
   <dialog id="kit" class="sheet" aria-labelledby="kit-title"><div id="kit-body"></div></dialog>
+  <dialog id="count" class="sheet" aria-labelledby="count-title"><div id="count-body"></div></dialog>
   <dialog id="card" class="sheet" aria-labelledby="card-title"><div id="card-body"></div></dialog>
   <!-- Live camera (live.js): the picture on one side, what the AI says on the other. -->
   <dialog id="live" class="waiting" aria-labelledby="live-title">

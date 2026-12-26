@@ -111,6 +111,7 @@ const T = { // what the captions say: [Greek, English]
   dash: [['Πίνακας Ελέγχου', 'όλες οι παραλίες σας με μια ματιά'], ['Dashboard', 'all your beaches at a glance']],
   charts: [['Γραφήματα', 'πόσο απέχουμε από το όριο της ΕΕ;'], ['Charts', 'how far are we from the EU limit?']],
   visit: [['Νέα καταγραφή', 'σημείο, μετρήσεις και φωτογραφίες'], ['New visit', 'place, measurements and photos']],
+  count: [['Μέτρηση με εικόνες', 'ένα πάτημα για κάθε απόρριμμα'], ['Counting with pictures', 'one press for every piece']],
   ai: [['BlueVision AI', 'βρίσκει τα απορρίμματα, μέσα στη συσκευή σας'], ['BlueVision AI', 'finds the litter, right on your device']],
   why: [['Τι βλέπει η AI', 'δείχνει πού είναι τα απορρίμματα, και γιατί'], ['What the AI sees', 'it shows where the litter is, and why']],
   teach: [['Ο άνθρωπος αποφασίζει', 'κάθε έλεγχος τη μαθαίνει κάτι'], ['People decide', 'every check teaches it something']],
@@ -270,7 +271,15 @@ async function film(chrome, lang) {
       await wait(400);
       await write('#obs-form [name=site]', lang === 'el' ? 'Η παραλία μας' : 'Our beach');
       await write('#obs-form [name=temp]', '21');
-      await write('#obs-form [name=litter]', '38');
+      caption('count');
+      await scroll('#obs-dialog .dlg-body', '#obs-count', 500);
+      await click('#obs-count', 500);
+      await wait(700);
+      for (const [kind, n] of [['butts', 4], ['caps', 2], ['bottles', 1], ['wrappers', 2]]) for (let i = 0; i < n; i++) await click(`[data-k=${kind}]`, i ? 20 : 380);
+      await wait(1100);
+      await click('#count [data-close]', 500);
+      await wait(300);
+      caption('visit');
       await scroll('#obs-dialog .dlg-body', '#obs-map', 800);
       await place('obs-map', 500, 37.905, 23.7155);
       await wait(1300);

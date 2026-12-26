@@ -1,6 +1,6 @@
 import { Scorer, predict, softmax, dot } from './ai/predict.js';
 import { snapshot, mergeVisits, unsaved, recover } from './store.js';
-import { rounds, complete, latestRound, change, surveys } from './stats.js';
+import { rounds, complete, latestRound, change, surveys, together, united } from './stats.js';
 import { pace, passes, enough } from './plan.js';
 import { planName, paceSays, onDay } from './ahead.js';
 import { t, lang, translate, inMonth } from './i18n.js';
@@ -13,6 +13,7 @@ import { openPhoto } from './heic.js';
 import { renderQuiz } from './quiz.js';
 import { beachPicture, resultPicture, openCard } from './card.js';
 import { canKit, openKit, SENSED, SENSORS } from './kit.js';
+import { openCount } from './count.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive, cameraProblem } from './live.js';
 import { openPresent, slideBack, slideName } from './present.js';
@@ -201,17 +202,20 @@ function barsHtml(photo, probs) {
       <i class="track"><i></i></i><b>${pct[i]}%</b></button>`;
   }).join('');
 }
-function wireBars(box, photo, onChange) {
+function wireBars(box, photo, onChange) { // onChange: gets the category that it had before
   box.querySelectorAll('.bar').forEach(b => b.onclick = () => {
+    const was = classify(photo)?.final;
     photo.label = photo.label === b.dataset.k ? null : b.dataset.k;
     fresh = photo;
-    onChange?.();
+    onChange?.(was);
     fresh = null;
   });
 }
-function photoCard(photo, { onChange, onRemove } = {}) {
+const cards = new WeakMap(); // photo -> its card
+function photoCard(photo, { onChange, onRemove, from } = {}) {
   const el = document.createElement('div');
   el.className = 'photo';
+  cards.set(photo, el);
   const render = () => {
     const r = classify(photo);
     const rows = r ? barsHtml(photo, r.probs)
@@ -225,7 +229,8 @@ function photoCard(photo, { onChange, onRemove } = {}) {
       ${onRemove ? `<button type="button" class="x" title="${t('remove')}" aria-label="${t('remove')}">${icon('x')}</button>` : ''}
       ${top ? `<div class="verdict" style="--c:${top.color}"><i class="dot"></i><b>${cname(top)}</b>
                  <small class="by" title="${t(photo.label ? 'isChecked' : 'isGuess')}">${photo.label ? icon('check') : 'AI'}</small></div>` : ''}
-      ${none ? `<p class="hint">${t('somethingElseHint')}</p>` : `<div class="bars"${onChange ? '' : ' inert'}>${rows}</div>${retry}`}`; // no onChange: read-only (quick check)
+      ${none ? `<p class="hint">${t('somethingElseHint')}</p>` : `<div class="bars"${onChange ? '' : ' inert'}>${rows}</div>${retry}`}
+      ${from ? `<small class="from">${from}</small>` : ''}`; // no onChange: read-only (quick check)
     wireBars(el, photo, onChange);
     el.querySelector('.why-btn')?.addEventListener('click', () => openWhy(photo, ai, { onChange }));
     el.querySelector('.x')?.addEventListener('click', () => onRemove(photo));
@@ -256,13 +261,29 @@ async function analyzeAll(photos, redraw = photoRead) {
       catch (e) { errors.set(p, aiProblem(e)); }
       const draw = queue.get(p);
       queue.delete(p);
-      draw();
+      while (down) await new Promise(r => setTimeout(r, 50));
+      draw(p);
     }
   } finally { reading = false; }
 }
 const analyzeRest = () => analyzeAll(allPhotos().map(p => p.ref));
-// These pages show what the AI says about the photos. The others stay as they are: the community map would load again.
-const photoRead = () => ['dashboard', 'observations', 'ai', 'compare', 'twin'].includes(current) && render();
+const drawCard = photo => cards.get(photo)?.render();
+// The AI has read this photo: only what says something about it is drawn again. Everything else on the page stays: under a finger, on its
+// place, with its open popup.
+const photoRead = photo => {
+  const shows = visits => visits.some(o => o?.photos.includes(photo)), beach = $('#twin-site').value;
+  if (current === 'dashboard') { renderFindings(); renderClasses(); }
+  if (current === 'observations') renderObservations();
+  if (current === 'ai') { if (photo.label) renderAi(); else drawCard(photo); } // with a label it is one of the checked ones now
+  if (current === 'compare' && shows(Object.values(cmpShown))) renderCompare();
+  if (current === 'twin' && beach.startsWith('own:') && shows(visitsAt(beach.slice(4)))) renderTwin();
+};
+// And nothing at all while a finger or the mouse button is down: a button that comes anew in between does not hear of the press.
+let down = false, letGo;
+addEventListener('pointerdown', () => { clearTimeout(letGo); letGo = null; down = true; }, true);
+const up = () => { if (down) letGo ??= setTimeout(() => { letGo = null; down = false; }, 100); }; // the click comes right after it
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, up, true);
+addEventListener('pointermove', e => { if (!e.buttons) up(); }, { capture: true, passive: true }); // let go outside the window
 
 // Phone photos are several MB each: shrink to 1600px JPEG before storing, so backups and browser storage stay small.
 const storePhoto = async blob => api.savePhoto(await (await shrunk(blob, 1600, 0.85)).arrayBuffer(), '.jpg');
@@ -284,6 +305,7 @@ const pages = { dashboard: renderDashboard, observations: renderObservations, ai
 let current = 'dashboard', next = current; // `next`: already on its way
 const TABS = [...document.querySelectorAll('.tab[data-tab]')];
 let waiting = null; // { on, then }: what comes once somebody leaves the page `on`
+let union = null; // { one, list, on }: the visits that have just become one. Until the page is left it can be undone
 function show(tab, step, still) { // step: the one that "back" or "forward" has gone to
   if (tab === next && tab !== current) return; // a double click
   tops.set(here, $('main').scrollTop);
@@ -300,6 +322,7 @@ function show(tab, step, still) { // step: the one that "back" or "forward" has 
     $('#more').hidePopover();
     $('#' + tab).classList.add('active', 'entering'); // rows stagger in only while the page is opening, not on every re-render
     setTimeout(() => $('#' + tab).classList.remove('entering'), 700);
+    if (tab !== current) union = null;
     current = tab;
     address(further);
     $('main').scrollTop = 0; // every page opens at its top
@@ -367,6 +390,19 @@ function render() {
   pages[current]();
 }
 const refresh = () => { save(); render(); analyzeRest(); };
+// Draws only the parts of a box that have changed. The others stay, with their pictures, and the keyboard keeps its place.
+const buttons = box => [...box.querySelectorAll('a, button, input, select')];
+function put(box, html) {
+  const fresh = document.createElement('template'), old = [...box.children], at = document.activeElement;
+  fresh.innerHTML = html;
+  const parts = [...fresh.content.children];
+  parts.forEach((el, i) => {
+    const was = old[i], n = was?.contains(at) ? buttons(was).indexOf(at) : -1;
+    if (!was) box.append(el); else if (!was.isEqualNode(el)) was.replaceWith(el);
+    if (n >= 0 && !at.isConnected) buttons(el)[n]?.focus({ preventScroll: true });
+  });
+  for (const el of old.slice(parts.length)) el.remove();
+}
 
 // Dialogs grow out of, and shrink back into, whatever was pressed to open them. A modal dialog is centred,
 // so the origin is the press point measured from the middle of the screen; no layout is needed yet.
@@ -431,10 +467,14 @@ function sites() {
   }
   return m; // site name -> latest observation, the beach visited last first
 }
-const visitsAt = site => db.observations.filter(o => o.site === site).sort((a, b) => a.date.localeCompare(b.date));
+const byTime = (a, b) => a.date.localeCompare(b.date);
+const visitsAt = site => db.observations.filter(o => o.site === site).sort(byTime);
 const lastCount = visits => surveys(visits).at(-1); // oldest first: the visit that says how much litter lies there now
 // The school's own clean-ups that say how many pieces they picked up, and how many that is.
-const cleanUps = visits => visits.filter(o => !o.demo && o.stage === 'action' && o.litter);
+function cleanUps(visits) { // where several have counted the same pieces (`same`), the last one speaks for all of them
+  const all = visits.filter(o => !o.demo && o.stage === 'action' && o.litter), again = together(all.filter(o => o.same)).flatMap(list => list.sort(byTime).slice(0, -1));
+  return all.filter(o => !again.includes(o));
+}
 const pickedUp = visits => cleanUps(visits).reduce((n, o) => n + o.litter, 0);
 
 // The beach somebody chose, or recorded last, is the one every page shows, also after a reload.
@@ -452,7 +492,7 @@ const measured = r => complete(r) && change(r.before.litter, r.after.litter); //
 const followed = visits => surveys(visits).length > 1; // counted more than once: there is something to watch
 function fillSiteSelect(sel, redraw, ...wishes) {
   const names = [...sites().keys()];
-  sel.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(''); // without a value it would be the text, which a browser may translate
+  put(sel, names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')); // without a value it would be the text, which a browser may translate
   sel.hidden = !names.length;
   sel.value = names.includes(sessionStorage.site) ? sessionStorage.site : opensWith(...wishes);
   sel.onchange = () => { chooseSite(sel.value); redraw(); };
@@ -1140,6 +1180,8 @@ function insights(only) {
     if (after?.litter != null && last.date > after.date && last.litter > after.litter) out.push({ tone: last.litter > EU_LIMIT ? 'bad' : 'warm',
       text: t('insBack', { site: esc(site), a: show2(after.litter), b: show2(last.litter), n: Math.max(1, Math.round((new Date(last.date) - new Date(after.date)) / DAY)) }) + (last.litter > EU_LIMIT ? ' ' + t('insCleanNow') : '') });
     if (all.at(-1)?.before && !all.at(-1).after) out.push({ tone: 'todo', text: t('insNeedAfter', { site: esc(site) }) });
+    const group = !only && groups(v.filter(o => !o.demo))[0];
+    if (group) out.push({ tone: 'todo', go: 'observations', site, text: t('insUnite', { site: esc(site), n: group.length }) });
     const days = Math.floor((Date.now() - new Date(v.at(-1).date)) / DAY);
     if (days >= 30 && !v.at(-1).demo) quiet.push({ site: esc(site), n: days });
     // When it is over the limit (again), if litter comes back as fast as it did between the visits so far, and what prevents it: for one beach.
@@ -1171,6 +1213,19 @@ function insights(only) {
   return out;
 }
 
+// What the data says, in numbers and in words.
+function renderFindings() {
+  const waste = wastePct(db.observations), found = insights(), box = $('#insights');
+  put($('#tiles'), tile(sites().size, t('beaches')) + tile(db.observations.length, t('visits')) + tile(allPhotos().length, t('photos')) + tile(waste == null ? '—' : waste + '%', t('wastePhotos')));
+  box.hidden = !found.length;
+  if (!box.firstElementChild) box.innerHTML = `<h2>${t('insights')}</h2><ul></ul>`;
+  put(box.lastElementChild, found.map(f => `
+    <li class="${f.tone ?? ''}"><i class="dot"></i><span>${f.text}</span>
+      ${f.go ? `<button data-go="${f.go}" data-site="${esc(f.site ?? '')}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community', ideas: 'Ideas', twin: 'Twin', observations: 'Visits' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join(''));
+  const to = { observations: seeGroups, ideas: site => openWays(`own:${site}`), twin: site => { goAhead = true; openTwin(site); } };
+  box.querySelectorAll('button').forEach(b => { b.onclick = () => { const { go, site } = b.dataset; if (to[go]) to[go](site); else if (site) openCompare(site); else show(go); }; });
+}
+
 function renderDashboard() {
   $('#draft-banner').hidden = !keptDraft;
   if (keptDraft) $('#draft-text').textContent = t('draftKept', { site: keptDraft.draft.site || t('noName') });
@@ -1178,20 +1233,7 @@ function renderDashboard() {
   $('#copy-banner').hidden = !(forgets || inside) || ownVisits().every(o => localStorage.copied?.includes(o.id));
   $('#install-banner').hidden = !installPrompt || !ownVisits().length;
   renderGuide();
-  const waste = wastePct(db.observations);
-  $('#tiles').innerHTML =
-    tile(sites().size, t('beaches')) +
-    tile(db.observations.length, t('visits')) +
-    tile(allPhotos().length, t('photos')) +
-    tile(waste == null ? '—' : waste + '%', t('wastePhotos'));
-
-  const found = insights();
-  $('#insights').hidden = !found.length;
-  $('#insights').innerHTML = `<h2>${t('insights')}</h2><ul>${found.map(f => `
-    <li class="${f.tone ?? ''}"><i class="dot"></i><span>${f.text}</span>
-      ${f.go ? `<button data-go="${f.go}" data-site="${esc(f.site ?? '')}">${t('tab' + { ai: 'Ai', compare: 'Compare', community: 'Community', ideas: 'Ideas', twin: 'Twin' }[f.go])}${icon('arrow')}</button>` : ''}</li>`).join('')}</ul>`;
-  const to = { ideas: site => openWays(`own:${site}`), twin: site => { goAhead = true; openTwin(site); } };
-  document.querySelectorAll('#insights button').forEach(b => { b.onclick = () => { const { go, site } = b.dataset; if (to[go]) to[go](site); else if (site) openCompare(site); else show(go); }; });
+  renderFindings();
 
   map ??= newMap('map', true, null); // its first view comes from fitTo below
   map.pins.clearLayers();
@@ -1252,7 +1294,7 @@ const seaPlace = () => ownVisits().filter(o => yearsAt(o.lat, o.lon)).sort((a, b
 const classBar = obs => sharesHtml(CLASSES.map(c => classShare(obs).counts[c.id]), ai);
 
 function renderSiteCharts() {
-  const site = $('#dash-site').value, charts = beachCharts(site), n = classShare(visitsAt(site)).n;
+  const site = $('#dash-site').value, charts = beachCharts(site);
   $('#charts').hidden = $('#dash-twin').hidden = !site;
   $('#charts-empty').hidden = !!(charts.litter || charts.temp || charts.ph);
   $('#charts-empty').textContent = t(site ? 'noNumbers' : 'noData');
@@ -1264,19 +1306,53 @@ function renderSiteCharts() {
   if (charts.place) $('#chart-place figcaption').innerHTML = placeText(charts.place.cmp);
   if (charts.sea) $('#chart-sea figcaption').innerHTML = `${t('seaHere')}: ${seaText(charts.sea.facts)}`;
   $('#chart-temp small').hidden = !charts.temp?.usual;
+  renderClasses();
+}
+function renderClasses() {
+  const visits = visitsAt($('#dash-site').value), { n } = classShare(visits);
   $('#chart-classes').hidden = !n;
   $('#classes-count').textContent = `(${n})`;
-  if (n) $('#chart-classes div').innerHTML = classBar(visitsAt(site));
+  if (n) $('#chart-classes div').innerHTML = classBar(visits);
 }
 const placeText = cmp => t('chartCleaner', { k: `<b>${cmp.dirtier}</b>`, of: cmp.of });
 
 // ---------- observations ----------
 
+// Several visits of one beach and day, with a count each: groups of a class. If they shared the 100 metres among them, their counts belong
+// together. `same`: somebody has said that each of them counted all of it.
+const groups = (visits = ownVisits()) => together(visits).filter(list => !list.every(o => o.same));
+const counts = list => list.filter(o => o.litter != null).sort(byTime).map(o => o.litter);
+function askUnite(first, list) {
+  const n = counts(list), all = `<b>${inItems(n.reduce((a, b) => a + b))}</b>`;
+  return `<div class="banner install" data-unite="${esc(first.id)}"><span>${t('uniteAsk', { site: `<b>${esc(first.site)}</b>`, day: fmtDay(first.date), n: list.length, sum: n.length > 9 ? all : `${n.map(show2).join(' + ')} = ${all}` })}</span>
+    <span class="acts"><button type="button" class="btn primary">${t('uniteYes')}</button><button type="button" class="btn">${t('uniteNo')}</button></span></div>`;
+}
+function unite(list) {
+  if (keptDraft && list.some(o => o.id === keptDraft.id)) { reopenDraft(); return toast(t('draftFirst')); }
+  const one = { id: crypto.randomUUID(), ...united(list, Object.fromEntries(SENSED.map(k => [k, SENSORS[k].digits]))) }, [first, ...others] = list.filter(o => o.shared);
+  if (first) one.shared = { ...first.shared, old: true }; // on the shared map it takes the place of the first one, the others go
+  takeBack(...others.map(o => o.shared));
+  for (const o of others) delete o.shared;
+  db.observations = db.observations.filter(o => !one.parts.includes(o.id)).concat(one);
+  union = { one, list, on: one.shared };
+  chooseSite(one.site);
+  refresh();
+  $('#unite-undo')?.focus();
+  if (first) toast(t('shareOld'));
+}
+let toGroups = false; // somebody came to answer that question: the page opens at it
+const newestFirst = () => [...db.observations].sort((a, b) => b.date.localeCompare(a.date));
+function seeGroups() {
+  const all = groups().flat();
+  pageSize.visits = Math.max(pageSize.visits, newestFirst().findIndex(o => all.includes(o)) + 1);
+  toGroups = true;
+  show('observations');
+}
 function renderObservations() {
-  const list = [...db.observations].sort((a, b) => b.date.localeCompare(a.date));
-  $('#obs-list').innerHTML = list.length ? list.slice(0, pageSize.visits).map(o => {
+  const list = newestFirst(), asks = new Map(groups().map(g => [list.find(o => g.includes(o)), g])); // over the first card of a group
+  put($('#obs-list'), list.length ? list.slice(0, pageSize.visits).map(o => {
     const share = classShare([o]);
-    return `
+    return `${asks.has(o) ? askUnite(o, asks.get(o)) : ''}${o === union?.one && o.shared === union.on ? `<div class="banner install"><span id="unite-says">${t('uniteDone', { n: union.list.length, sum: itemsOf(o) })}</span><button type="button" class="btn" id="unite-undo" aria-describedby="unite-says">${icon('back')}${t('undo')}</button></div>` : ''}
       <div class="obs card" data-id="${esc(o.id)}">
         ${thumbs(o)}
         <div class="grow">
@@ -1292,15 +1368,33 @@ function renderObservations() {
           ? `<button class="btn" data-share="${esc(o.id)}">${icon(o.shared ? 'refresh' : 'share')}${t(o.shared ? 'shareNew' : 'share')}</button>`
           : `<button class="btn shared" data-unshare="${esc(o.id)}" title="${t('unshare')}">${icon('check')}${t('shared')}</button>`}
       </div>`;
-  }).join('') : emptyState(`<b>${t('visitsEmpty')}</b>${t('stepVisitText')}`, icon('plus') + t('newVisit'), 'empty-new', 'list');
+  }).join('') : emptyState(`<b>${t('visitsEmpty')}</b>${t('stepVisitText')}`, icon('plus') + t('newVisit'), 'empty-new', 'list'));
   moreButton($('#obs-list'), 'visits', list.length);
-  $('#empty-new')?.addEventListener('click', () => openObs(null));
+  if ($('#empty-new')) $('#empty-new').onclick = () => openObs(null);
   const byId = id => db.observations.find(o => o.id === id);
   // The mouse may press anywhere on the card; its name is a button, for the keyboard and for a screen reader.
   document.querySelectorAll('#obs-list .obs').forEach(el => { el.onclick = () => openObs(byId(el.dataset.id)); });
   // The other buttons sit inside the clickable card: stop the click from also opening the editor.
   document.querySelectorAll('[data-share]').forEach(b => b.onclick = e => { e.stopPropagation(); openShare(byId(b.dataset.share)); });
   document.querySelectorAll('[data-unshare]').forEach(b => b.onclick = e => { e.stopPropagation(); unshare(byId(b.dataset.unshare)); });
+  document.querySelectorAll('[data-unite]').forEach(box => {
+    const first = byId(box.dataset.unite), group = asks.get(first), [yes, no] = box.querySelectorAll('button');
+    yes.onclick = () => unite(group);
+    no.onclick = () => {
+      for (const o of group) o.same = true;
+      refresh();
+      $(`#obs-list [data-id="${CSS.escape(first.id)}"] .obs-open`)?.focus();
+      toast(t('uniteSame', { sum: inItems(counts(group).at(-1)) }));
+    };
+  });
+  if ($('#unite-undo')) $('#unite-undo').onclick = () => {
+    db.observations = db.observations.filter(o => o !== union.one).concat(union.list);
+    union = null;
+    refresh();
+    $('[data-unite] button')?.focus();
+  };
+  if (toGroups) $('[data-unite]')?.scrollIntoView({ block: 'center' });
+  toGroups = false;
 }
 
 let obsMap, obsMarker, draft, original, addedFiles;
@@ -1319,10 +1413,12 @@ $('#obs-tally').innerHTML = ITEM_KEYS.map(k => `<div class="tally-row"><span id=
   <button type="button" class="btn icon" data-step="1" data-k="${k}" aria-label="+1">${icon('plus')}</button></div>`).join('');
 translate($('#obs-tally'));
 const tallyItems = () => Object.fromEntries(ITEM_KEYS.map(k => [k, Math.max(0, Math.round(num(form['it_' + k].value) ?? 0))]).filter(([, n]) => n > 0));
+let typed = ''; // the total that stood there before anything was counted by type
 function syncTally() {
   const items = tallyItems(), sum = Object.values(items).reduce((s, n) => s + n, 0);
+  if (sum > 0 && !form.litter.readOnly) typed = form.litter.value;
   if (sum > 0) form.litter.value = sum;
-  else if (form.litter.readOnly) form.litter.value = ''; // the counts were the total: with none left there is no total
+  else if (form.litter.readOnly) form.litter.value = typed; // the counts were the total: with none left it is what it was
   form.litter.readOnly = sum > 0;
 }
 $('#obs-tally').addEventListener('click', e => {
@@ -1334,6 +1430,10 @@ $('#obs-tally').addEventListener('click', e => {
   keepDraft();
 });
 $('#obs-tally').addEventListener('input', syncTally);
+$('#obs-count').onclick = () => openCount({
+  fields: Object.fromEntries(ITEM_KEYS.map(k => [k, form['it_' + k]])), limit: form.stage.value === 'action' ? null : EU_LIMIT,
+  changed: () => { syncTally(); keepDraft(); }, done: () => { if (form.litter.readOnly) $('#obs-items').open = true; },
+});
 
 // `preset` pre-fills a new observation, e.g. the beach and stage when coming from Before / After.
 // `kept` is a form that was open when the page closed.
@@ -1354,6 +1454,7 @@ function openObs(obs, preset = {}, kept = null) {
   for (const k of ITEM_KEYS) form['it_' + k].value = draft.items?.[k] ?? '';
   form.litter.readOnly = false;
   syncTally(); // with counts by type, the total is their sum
+  typed = '';
   $('#obs-items').open = !!draft.items;
   $('#obs-more').open = MORE.some(k => draft[k] != null);
   $('#obs-title').textContent = t(obs ? 'editVisit' : 'newVisit');
@@ -1380,7 +1481,7 @@ function openObs(obs, preset = {}, kept = null) {
     else { $('#obs-loc').textContent = ''; obsMap.setView(...DEFAULT_VIEW); }
   });
   renderDraftPhotos();
-  analyzeAll(draft.photos, renderDraftPhotos);
+  analyzeAll(draft.photos, drawCard);
 }
 $('#obs-kit').hidden = !canKit;
 $('#obs-kit').onclick = () => openKit(found => {
@@ -1495,7 +1596,7 @@ async function addFiles(files) {
   // And all of them once they are in, if nobody has gone on writing meanwhile.
   if (photos.length && Math.abs(body.scrollTop - at) < 2) $('#obs-add-photos').parentElement.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' });
   keepDraft();
-  await analyzeAll(photos, renderDraftPhotos);
+  await analyzeAll(photos, drawCard);
 }
 
 const filePhotos = $('#file-photos');
@@ -1699,15 +1800,10 @@ function renderAi() {
   if (filter === 'verified') shown = verified;
 
   const grid = $('#ai-grid');
-  grid.replaceChildren(...shown.slice(0, pageSize.ai).map(p => {
-    const was = classify(p.ref)?.final;
-    const card = photoCard(p.ref, { onChange: () => {
-      if (p.obs.shared && classify(p.ref)?.final !== was) p.obs.shared.old = true; // corrected: the map still shows the AI's mistake
-      refresh();
-    } });
-    card.insertAdjacentHTML('beforeend', `<small class="from">${esc(p.obs.site)} · ${fmtDate(p.obs.date)}</small>`);
-    return card;
-  }));
+  grid.replaceChildren(...shown.slice(0, pageSize.ai).map(p => photoCard(p.ref, { from: `${esc(p.obs.site)} · ${fmtDate(p.obs.date)}`, onChange: was => {
+    if (p.obs.shared && classify(p.ref)?.final !== was) p.obs.shared.old = true; // corrected: the map still shows the AI's mistake
+    refresh();
+  } })));
   moreButton(grid, 'ai', shown.length);
   if (!photos.length) {
     grid.innerHTML = emptyState(t('aiEmpty'), icon('plus') + t('newVisit'), 'ai-new', 'scan');
@@ -1787,6 +1883,7 @@ async function renderWays() {
 
 // ---------- before / after ----------
 
+let cmpShown = {}; // the round on the page
 let cmpRound = {}; // the round picked in a beach's list. None: the latest one with a result
 function renderCompare() {
   const sel = $('#cmp-site'), pickRound = $('#cmp-round');
@@ -1799,7 +1896,7 @@ function renderCompare() {
     return;
   }
   const all = rounds(visitsAt(site));
-  const r = (cmpRound.site === site && all[cmpRound.i]) || latestRound(all) || {};
+  const r = cmpShown = (cmpRound.site === site && all[cmpRound.i]) || latestRound(all) || {};
   $('#cmp-report').hidden = $('#cmp-twin').hidden = false;
   $('#cmp-twin').onclick = () => openTwin(site);
   $('#cmp-report').onclick = () => printReport(site, r);
@@ -1807,7 +1904,8 @@ function renderCompare() {
   $('#cmp-card').onclick = () => shareResult(site, r).catch(() => toast(t('err_other'), true));
   if (all.length > 1) { // cleaned more than once: one comparison per clean-up
     pickRound.hidden = false;
-    pickRound.innerHTML = all.map((x, i) => `<option value="${i}" ${x === r ? 'selected' : ''}>${roundName(x, i)}</option>`).join('');
+    put(pickRound, all.map((x, i) => `<option value="${i}">${roundName(x, i)}</option>`).join(''));
+    pickRound.value = all.indexOf(r);
     pickRound.onchange = () => { cmpRound = { site, i: +pickRound.value }; renderCompare(); };
   }
   // An "after" with an older date than every "before" cannot show a result: say so instead of only showing a gap.
@@ -1923,7 +2021,7 @@ async function renderTwin() {
   let key = keys.includes(wanted) ? wanted : own.length ? `own:${opensWith(...(goAhead ? [pace] : goUp ? [v => photoAt(v.findLast(o => o.lat != null) ?? {})] : [followed, lastCount]))}` : keys[0];
   if (goUp && !photoAt(twinOf(key))) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // the satellite's photos are of the coasts around the school, and of the map's beaches
   if (goAhead && !twinOf(key).plan) key = example.length ? 'demo' : `own:${DEMO_SITE}`; // two counts without a clean-up between them are needed
-  sel.innerHTML = options([[t('twinYours'), [...own, ...example]], [t('twinMap'), map]]);
+  put(sel, options([[t('twinYours'), [...own, ...example]], [t('twinMap'), map]]));
   sel.value = key;
   sel.onchange = () => { if (sel.value.startsWith('own:')) chooseSite(sel.value.slice(4)); else sessionStorage.twin = sel.value; renderTwin(); };
   if (key === 'demo') demoRead ??= await json('./demo/read.json').catch(() => ({}));
@@ -2039,7 +2137,7 @@ function printReport(site, round) {
     <div class="two">${charts.temp ? figure(`${t('temp')}${charts.temp.usual ? ` <small>${t('tempUsual')}</small>` : ''}`, charts.temp.draw(W / 2 - 12, 112), 'warm') : ''}${charts.ph ? figure(`pH <small>${t('phUsual')}</small>`, charts.ph.draw(W / 2 - 12, 112)) : ''}</div>
     ${items ? figure(t('chartItems'), items(W, 21)) : ''}
     ${classShare(obs).n ? figure(`${t('chartClasses')} (${classShare(obs).n})`, classBar(obs)) : ''}
-    ${notes.length ? `<h2>${t('fNotes')}</h2><ul>${notes.map(o => `<li><b>${stage(o.stage)}:</b> ${esc(o.notes)}</li>`).join('')}</ul>` : ''}
+    ${notes.length ? `<h2>${t('fNotes')}</h2><ul>${notes.map(o => `<li><b>${stage(o.stage)}:</b> ${esc(o.notes).replace(/\n+/g, '<br>')}</li>`).join('')}</ul>` : ''}
     <h2>${t('reportVisits')}</h2>
     <table><thead><tr><th>${t('fDate')}</th><th>${t('fStage')}</th><th>${t('litterItems')}</th><th>°C</th><th>pH</th>${more.map(k => `<th>${t(SENSORS[k].name)}</th>`).join('')}<th>${t('photos')}</th></tr></thead>
       <tbody>${obs.map(o => `<tr><td>${fmtDate(o.date)}</td><td>${stage(o.stage)}</td>${['litter', 'temp', 'ph'].map(k => `<td>${o[k] == null ? '–' : show2(o[k])}</td>`).join('')}${more.map(k => `<td>${o[k] == null ? '–' : inUnit(k, o[k])}</td>`).join('')}<td>${o.photos.length}</td></tr>`).join('')}</tbody></table>
@@ -2603,7 +2701,7 @@ $('#export').onclick = async () => {
   const comma = lang === 'el' || (0.5).toLocaleString().includes(','), sep = comma ? ';' : ',';
   const words = v => (/^[-+=@]/.test(v) ? ` ${v}` : v); // a note that begins with a dash: Excel would work it out like a formula
   const q = v => (v == null ? '' : typeof v === 'number' ? (comma ? `${v}`.replace('.', ',') : v) : /[",;\n]/.test(v) ? `"${words(v).replace(/"/g, '""')}"` : words(v));
-  const rows = visits.toSorted((a, b) => a.date.localeCompare(b.date)).map(o => {
+  const rows = visits.toSorted(byTime).map(o => {
     const s = classShare([o]);
     return [o.site, o.date.replace('T', ' '), stage(o.stage), o.lat, o.lon, o.temp, o.ph, ...more.map(k => o[k]), o.litter, ...kinds.map(k => (o.items ? o.items[k] ?? 0 : null)), s.n, ...CLASSES.map(c => s.counts[c.id]), o.notes];
   });
@@ -2661,16 +2759,27 @@ const addBackups = all => adding = adding.catch(() => {}).then(async () => { // 
     catch (e) { if (e.name === 'QuotaExceededError') { full = true; break; } bad++; }
   }
   if (added) refresh();
+  $('#restore-see').hidden = !added || !groups().length;
   $('#restore-note').textContent = [added ? t('restored', { n: added }) : !full && bad < all.length && t('restoredNone'), full && t('saveFull'), bad && t('restoreBad', { n: bad })].filter(Boolean).join(' ');
 });
+const partsOf = o => (Array.isArray(o.parts) ? o.parts.map(String) : []); // of a visit that was made of several (unite)
 async function addBackup(backupFile, alone) {
   const note = $('#restore-note'), visits = [], files = [];
+  let taken = [];
   try {
     const backup = JSON.parse(await backupFile.text());
     if (backup.app !== 'blueguardian' || !Array.isArray(backup.db?.observations)) throw new Error('not a backup');
     const sameModel = backup.db.model === TEXT.model;
-    const have = new Set(db.observations.map(o => o.id)), example = !hasDemo() && (alone || backup.db.observations.every(o => o.demo));
-    const missing = backup.db.observations.filter(o => !have.has(o.id) && (!o.demo || example));
+    const united = new Set(db.observations.flatMap(partsOf)), have = new Set([...db.observations.map(o => o.id), ...united]), example = !hasDemo() && (alone || backup.db.observations.every(o => o.demo));
+    let missing = backup.db.observations.filter(o => !have.has(o.id) && (!o.demo || example) && !(partsOf(o)[0] && partsOf(o).every(id => united.has(id))));
+    // A visit that was made of several elsewhere holds some that are here too: only one of the two may stay, or they count twice.
+    const inside = new Set(missing.flatMap(partsOf)), ids = o => (partsOf(o)[0] ? partsOf(o) : [o.id]);
+    taken = db.observations.filter(o => ids(o).every(id => inside.has(id)));
+    if (taken.length && !(await ask(t('uniteTake', { n: taken.length }), { ok: t('uniteTakeYes'), no: t('uniteTakeNo') }))) {
+      const stay = new Set(taken.flatMap(ids));
+      missing = missing.filter(o => !partsOf(o).some(id => stay.has(id)));
+      taken = [];
+    }
     let left = missing.reduce((n, o) => n + (o.photos?.length ?? 0), 0);
     for (const o of missing) {
       const photos = [];
@@ -2689,7 +2798,7 @@ async function addBackup(backupFile, alone) {
         stage: ['monitor', 'before', 'action', 'after'].includes(o.stage) ? o.stage : 'monitor',
         temp: num(o.temp), ph: num(o.ph), litter: num(o.litter), notes: String(o.notes ?? ''), photos, ...(o.demo && { demo: true }),
         ...Object.fromEntries(MORE.map(k => [k, num(o[k])]).filter(([, n]) => n != null)),
-        ...(o.items && typeof o.items === 'object' && { items: cleanItems(o.items) }),
+        ...(o.items && typeof o.items === 'object' && { items: cleanItems(o.items) }), ...(partsOf(o)[0] && { parts: partsOf(o) }), ...(o.same === true && { same: true }),
         ...(typeof o.shared?.id === 'string' && typeof o.shared?.key === 'string' && { shared: { id: o.shared.id, key: o.shared.key, ...(o.shared.old && { old: true }) } }),
       });
     }
@@ -2697,9 +2806,12 @@ async function addBackup(backupFile, alone) {
     api.removePhotos(files);
     throw e;
   }
-  db.observations.push(...visits);
+  takeBack(...taken.flatMap(o => o.shared ?? []).filter(s => !visits.some(o => o.shared?.id === s.id)));
+  api.removePhotos(taken.flatMap(o => o.photos.map(p => p.file)));
+  db.observations = db.observations.filter(o => !taken.includes(o)).concat(visits);
   return visits.length;
 }
+$('#restore-see').onclick = seeGroups;
 
 // For a computer that others use too. The language, the colours and how fast the AI may run say nothing about anybody: they stay.
 $('#wipe').onclick = async () => {

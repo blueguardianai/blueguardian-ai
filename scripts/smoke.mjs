@@ -179,7 +179,7 @@ const windowSticksOut = id => `(() => {
 async function checkWindows({ send, js }, lang) {
   const tab = name => `document.querySelector('.tab[data-tab=${name}]').click(); await pause(500);`, hit = what => `document.querySelector('${what}').click(); await pause(500);`;
   const visit = `${tab('observations')} ${hit('#obs-list .obs:has(.example)')} document.querySelectorAll('#obs-dialog details').forEach(d => d.open = true);`;
-  const windows = [['obs-dialog', visit], ['ask', visit + hit('#obs-delete')], ['kit', visit + hit('#obs-kit')], ['live', visit + hit('#obs-live') + "for (let i = 0; i < 150 && document.querySelector('#live').matches('.waiting'); i++) await pause(200);"], ['why', visit + hit('#obs-photos .why-btn')],
+  const windows = [['obs-dialog', visit], ['ask', visit + hit('#obs-delete')], ['kit', visit + hit('#obs-kit')], ['count', visit + hit('#obs-count')], ['live', visit + hit('#obs-live') + "for (let i = 0; i < 150 && document.querySelector('#live').matches('.waiting'); i++) await pause(200);"], ['why', visit + hit('#obs-photos .why-btn')],
     ['share-dialog', `if (!document.querySelector('[data-share]')) { ${hit('#new-obs')} document.querySelector('#obs-form').elements.site.value = 'Check Zero'; ${hit('#obs-form [type=submit]')} } ${tab('observations')} ${hit('[data-share]')}`],
     ['beach', tab('community') + hit('.beach-card')], ['card', hit('.beach-card') + hit('#beach [data-card]')], ['model', tab('ideas') + hit('[data-model]')], ['card', `${tab('compare')} const beach = document.querySelector('#cmp-site'); beach.value = 'Symphonia Bay'; beach.dispatchEvent(new Event('change', { bubbles: true })); await pause(300); ${hit('#cmp-card')}`], ['tour', hit('#guide-open')]];
   for (const [id, open] of windows) {
@@ -295,7 +295,8 @@ async function checkOlder() {
 async function checkSaving() {
   const app = ORIGIN + '/app/', one = await openTab('saving, tab 1', 1280), two = await openTab('saving, tab 2', 1280);
   const type = (tab, name, value) => tab.js(`(f => { f.value = ${JSON.stringify(value)}; f.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('#obs-form').elements[${JSON.stringify(name)}])`);
-  const saved = `new Promise(ok => { const q = indexedDB.open('blueguardian', 1); q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get('db'); r.onsuccess = () => { q.result.close(); ok(r.result.observations.map(o => o.site)); }; }; })`;
+  const stored = `new Promise(ok => { const q = indexedDB.open('blueguardian', 1); q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get('db'); r.onsuccess = () => { q.result.close(); ok(r.result.observations); }; }; })`;
+  const saved = `${stored}.then(all => all.map(o => o.site))`;
   const submit = "document.querySelector('#obs-form [type=submit]').click()";
   for (const tab of [one, two]) { await tab.send('Page.navigate', { url: app }); await sleep(2500); }
 
@@ -766,6 +767,48 @@ async function checkSaving() {
     const names = await ${saved};
     return (names.filter(s => s === 'Check Spelled').length === 2 && !names.includes('Check Spelt')) || names.join(', ');
   })()`);
+  // The two groups have shared the 100 metres of that beach: one visit says what both found. It can be undone, and their copies bring
+  // nothing new afterwards. A third one has counted all of it again: nobody is asked twice about that.
+  await one.expect('the counts of several groups do not become one', `(async () => {
+    const $ = s => document.querySelector(s), pause = ms => new Promise(r => setTimeout(r, ms)), out = [], all = async () => (await ${stored}).filter(o => o.site.startsWith('Check Spel')), [{ date }] = await all();
+    const look = async () => { await pause(700); out.push((await all()).map(o => o.litter).join('+') + ' ' + ($('[data-unite] b + b')?.textContent.match(/\\d+/) ?? '-')); }, press = async what => { $(what)?.click(); await look(); };
+    const add = async (...visits) => {
+      const list = new DataTransfer(), note = $('#restore-note');
+      for (const [id, litter] of visits) list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id, site: 'Check Spelled', date, litter }] } })], id + '.txt'));
+      note.textContent = '';
+      document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: list }));
+      for (let i = 0; i < 100 && !note.textContent; i++) await pause(100);
+    };
+    await press('.tab[data-tab=observations]');
+    await press('[data-unite] .primary');
+    await press('#unite-undo');
+    await press('[data-unite] .primary');
+    await add(['phone-a', 9], ['phone-b', 9]);
+    out.push($('#restore-see').hidden);
+    await add(['phone-c', 4]);
+    await press('#restore-see');
+    await press('[data-unite] .btn:not(.primary)');
+    return out.join(', ') === '9+9 18, 18 -, 9+9 18, 18 -, true, 18+4 22, 18+4 -' || out.join(', ');
+  })()`);
+  // While the AI reads photos the page shows what it finds. Never between pressing and letting go, or the press is lost; and a card that has
+  // nothing to do with the photo stays the same one.
+  await one.expect('a press is lost while the AI reads a photo', `(async () => {
+    const pause = ms => new Promise(r => setTimeout(r, ms)), list = new DataTransfer(), input = document.querySelector('#file-restore'), jpg = await (await fetch('demo/plastic_2.jpg')).blob();
+    const a = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(jpg); }), find = site => [...document.querySelectorAll('#obs-list .obs')].find(c => c.textContent.includes(site));
+    const wait = async ok => { for (let i = 0; i < 200 && !await ok(); i++) await pause(50); };
+    list.items.add(new File([JSON.stringify({ app: 'blueguardian', db: { observations: [{ id: 'check-read', site: 'Check Read', date: new Date().toISOString().slice(0, 16), photos: [{ file: 'a' }] }] }, photos: { a } })], 'read.txt'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await wait(() => find('Check Read'));
+    const other = find('Check Spelled'), button = find('Check Read').querySelector('[data-share]');
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1 }));
+    await wait(async () => (await ${stored}).find(o => o.id === 'check-read').photos[0].emb);
+    await pause(500);
+    const held = button.isConnected;
+    button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await wait(() => !button.isConnected);
+    return (held && !button.isConnected && other.isConnected) || [held, !button.isConnected, other.isConnected].join();
+  })()`);
   // A menu that was closed is no problem, but one that refuses the file is: then it is saved, to be sent by hand.
   await one.expect('a backup that cannot be sent is not saved as a file either', `(async () => {
     const files = [], save = api.saveFile;
@@ -1228,7 +1271,7 @@ const app = [
     if (Math.abs(a.children.length * 2 - share(a)) > 1) wrong.push(a.children.length + ' pictures for ' + share(a) + '%');
     pictures.src = getComputedStyle(a.firstElementChild, '::before').backgroundImage.slice(5, -2);
     await pictures.decode().catch(() => {});
-    if (pictures.naturalWidth !== 480) wrong.push('no pictures');
+    if (pictures.naturalWidth !== 960) wrong.push('no pictures');
     $('#ways [data-model=drain-filter]').click();
     await until(() => $('#model[open]')?.dataset.link === '#model-drain-filter', 'a solution does not open');
     $('#model [data-close]').click();
@@ -1409,6 +1452,32 @@ const app = [
   })()`, 900],
   ['the readings of the kit are not in the saved visit', "/18[,.]4\\s°C.*8[,.]05.*38[,.]5\\s‰.*10%.*63%.*20%/s.test([...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach'))?.innerText) || document.querySelector('#obs-list').innerText", 0],
   [null, "[...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Kit Beach')).click()", 300],
+  [null, "document.querySelector('#obs-delete').click(), document.querySelector('#ask-ok').click()", 600],
+  ['counting with pictures', `(async () => {
+    const fields = document.querySelector('#obs-form').elements, count = document.querySelector('#count'), pause = ms => new Promise(r => setTimeout(r, ms));
+    const press = (kind, times) => { for (let i = 0; i < times; i++) count.querySelector('[data-k=' + kind + ']').click(); }, undo = () => count.querySelector('.count-undo').click(), sum = () => count.querySelector('.count-sum').innerText;
+    document.querySelector('#new-obs').click();
+    fields.site.value = 'Count Beach';
+    fields.litter.value = 46;
+    document.querySelector('#obs-count').click();
+    const kinds = [...count.querySelectorAll('.count-one')], dumb = kinds.filter(b => !b.innerText.trim() || /^ct_|^it_/.test(b.innerText + b.title));
+    if (kinds.length !== 19 || dumb.length) return kinds.length + ' kinds, without a name: ' + dumb.length;
+    if (!count.querySelector('.count-undo').disabled) return 'there is something to undo before anything was counted';
+    press('caps', 1), undo();
+    if (fields.litter.value !== '46' || fields.litter.readOnly) return 'the total that was typed is lost: ' + fields.litter.value;
+    press('butts', 14), press('caps', 6);
+    const clean = count.querySelector('.good') && sum();
+    press('cans', 2), undo();
+    if (!clean || !count.querySelector('.warm') || !/^21 /.test(sum().replace(/\\s+/g, ' '))) return 'the total: ' + clean + ', then ' + sum();
+    if (document.querySelector('.count-grid').scrollWidth > document.querySelector('.count-grid').clientWidth) return 'the pictures are wider than the window';
+    count.querySelector('[data-close]').click();
+    await pause(500);
+    if (count.open || !document.querySelector('#obs-items').open || fields.litter.value !== '21') return 'the form after it: ' + fields.litter.value;
+    document.querySelector('#obs-form [type=submit]').click();
+    return true;
+  })()`, 900],
+  ['what was counted with pictures is not in the saved visit', "/21 \\S+ .*14 .*6 .*1/s.test([...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Count Beach'))?.innerText.replace(/\\s+/g, ' ')) || document.querySelector('#obs-list').innerText", 0],
+  [null, "[...document.querySelectorAll('#obs-list .obs')].find(o => o.innerText.includes('Count Beach')).click()", 300],
   [null, "document.querySelector('#obs-delete').click(), document.querySelector('#ask-ok').click()", 600],
   // Every page opens and shows something. On a phone every button of the bar has its name, and the last pages are behind "More".
   ['a page is missing', `(async () => {
