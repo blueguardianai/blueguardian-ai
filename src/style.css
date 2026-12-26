@@ -170,6 +170,7 @@ main { view-transition-name: main; overflow-x: hidden; }
 .chart figcaption small { display: inline-block; font-weight: 500; } /* on the next line as one piece */
 .chart > div { position: relative; }
 .tells { touch-action: pan-y pinch-zoom; } /* a finger that runs along a chart reads its values */
+.closer :is(.tells, #viewer, #viewer-img, #present-stage, .ps, .space) { touch-action: auto; } /* enlarged with two fingers (theme.js): one moves the view */
 @media (pointer: coarse) { .tells { user-select: none; -webkit-user-select: none; } }
 .ch { display: block; max-width: 100%; height: auto; overflow: visible; font-size: 12px; font-weight: 550; }
 .ch text { fill: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1197,7 +1198,7 @@ button, a, .btn { touch-action: manipulation; }
 .thumbs[data-photos] img { cursor: zoom-in; }
 
 /* Photo viewer */
-#viewer { width: min(1100px, 100dvw - 32px); background: oklch(0.13 0.01 250); border-color: oklch(1 0 0 / .12); color: #fff; touch-action: pan-y; }
+#viewer { width: min(1100px, 100dvw - 32px); background: oklch(0.13 0.01 250); border-color: oklch(1 0 0 / .12); color: #fff; touch-action: pan-y pinch-zoom; }
 #viewer figure { display: grid; }
 #viewer img { width: 100%; max-height: calc(100dvh - 90px); object-fit: contain; display: block; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
 #viewer figcaption { padding: 10px 16px; font-size: 13px; color: oklch(1 0 0 / .75); }
@@ -1303,7 +1304,7 @@ input:user-invalid, textarea:user-invalid { border-color: var(--bad); animation:
 @keyframes dissolve { to { color: #0000; filter: blur(4px); letter-spacing: .08em; } }
 
 /* Photo viewer: the photo follows the finger; app.js springs it back or on to the next one. */
-#viewer-img { touch-action: pan-y; cursor: grab; }
+#viewer-img { touch-action: pan-y pinch-zoom; cursor: grab; }
 #viewer-img:active { cursor: grabbing; }
 
 /* BlueVision quick check: drop zone beside the result card; stacked on phones. */
@@ -1685,7 +1686,8 @@ a.btn { text-decoration: none; color: var(--text); }
 #present::after { content: ""; position: absolute; inset: auto auto 0 0; height: 4px; width: calc(var(--done, 0) * 100%); background: var(--accent); transition: width .4s var(--ease); }
 #present.still { cursor: none; }
 #present.black::before { content: ""; position: absolute; inset: 0; z-index: 9; background: oklch(0 0 0); }
-#present-stage { position: relative; height: 100%; overflow: hidden; outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; } /* two quick clicks mark no word */
+#present-stage { position: relative; height: 100%; overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; } /* two quick clicks mark no word */
+#present-stage, .ps { touch-action: pan-y pinch-zoom; } /* the slide too: on an upright phone it scrolls by itself, and would take the swipe */
 #present-stage img { -webkit-user-drag: none; }
 .ps { position: absolute; inset: 0; isolation: isolate; display: flex; flex-direction: column; justify-content: safe center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 4) var(--edge); animation: ps-in .45s var(--ease); }
 .back > .ps { animation-name: ps-back; }
@@ -2133,7 +2135,7 @@ a.btn { text-decoration: none; color: var(--text); }
 .twin-photos span { display: flex; align-items: baseline; gap: 6px; padding: 0; }
 /* The shore from space (space.js): the older photo lies on the newer one, up to the line. The photos fill the box, with the
    beach as near to its middle as they allow. --s: a pixel for the mark and the line, more of it on a slide. */
-.space { --s: 1px; position: absolute; inset: 0; container-type: size; overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; color: #fff; background: oklch(0.25 0.05 250); transition: --split .3s var(--ease); }
+.space { --s: 1px; position: absolute; inset: 0; container-type: size; overflow: hidden; cursor: ew-resize; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; color: #fff; background: oklch(0.25 0.05 250); transition: --split .3s var(--ease); }
 .space.held { transition: none; }
 .space figure { position: absolute; inset: 0; container-type: size; overflow: hidden; }
 .space .then { clip-path: inset(0 calc(100% - var(--split) * 100%) 0 0); }

@@ -49,7 +49,7 @@ export function spaceView(photo, place) {
     e.stopPropagation(); // a presentation would take it for a swipe
     if (e.button) return;
     el.setPointerCapture(e.pointerId);
-    from = e.clientX;
+    from = e.isPrimary ? e.clientX : null; // a second finger: they enlarge the photos
   };
   el.onpointermove = e => {
     if (from == null || (e.pointerType === 'touch' && Math.abs(e.clientX - from) < 8)) return; // a finger that goes up or down scrolls the page

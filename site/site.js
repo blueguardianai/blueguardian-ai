@@ -86,7 +86,7 @@ addEventListener('DOMContentLoaded', () => {
     const at = e => { const r = space.getBoundingClientRect(); to(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); };
     range.oninput = () => to(range.value / 100);
     let from = null; // where the finger or the mouse was pressed
-    space.onpointerdown = e => { if (!e.button) { space.setPointerCapture(e.pointerId); from = e.clientX; } };
+    space.onpointerdown = e => { if (!e.button) { space.setPointerCapture(e.pointerId); from = e.isPrimary ? e.clientX : null; } }; // a second finger: they enlarge the photos
     space.onpointermove = e => {
       if (from == null || (e.pointerType === 'touch' && Math.abs(e.clientX - from) < 8)) return; // a finger that goes up or down scrolls the page
       from = -Infinity;

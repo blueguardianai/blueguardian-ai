@@ -19,6 +19,8 @@ document.addEventListener('touchstart', e => {
     if (menu.matches(':popover-open') && !menu.contains(e.target) && !e.target.closest(`[popovertarget="${menu.id}"]`)) menu.hidePopover();
   }
 }, { passive: true });
+// Two fingers have enlarged the page (.closer): then one finger moves it, also over what it otherwise swipes.
+if (window.visualViewport) visualViewport.addEventListener('resize', () => document.documentElement.classList.toggle('closer', visualViewport.scale > 1.05));
 
 // Instant theme switch: the colours flip in one frame. Transitions are off for that frame (.theme-now),
 // so nothing fades over at its own speed.

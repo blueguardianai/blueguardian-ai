@@ -194,7 +194,7 @@ function go(i) {
   const slide = stage.firstElementChild;
   leave = slides[i].enter?.(slide);
   place();
-  try { history.replaceState(null, '', `#present-${slides[i].id}`); } catch {} // Safari: not more than 100 times in 30 seconds
+  try { history.replaceState(history.state, '', `#present-${slides[i].id}`); } catch {} // Safari: not more than 100 times in 30 seconds
   dlg.style.setProperty('--done', (i + 1) / slides.length);
   Object.assign(document.createElement('div'), { innerHTML: slides[i + 1]?.html ?? '' }); // its pictures load now, not when it comes
   slides[i + 1]?.soon?.();
@@ -202,6 +202,13 @@ function go(i) {
   slide.setAttribute('aria-label', slideName(slides[i].id)); // a screen reader says which one has come
   slide.focus({ preventScroll: true });
   later(slides[i].stay ?? 15);
+}
+
+// The browser's "back" goes to the slide before. From the first one it leaves the show: false.
+export function slideBack() {
+  const more = at > 0;
+  go(at - 1);
+  return more;
 }
 
 // It runs by itself: after the last slide comes the first, with another photo and another model.
@@ -333,7 +340,7 @@ function press(e) {
   e.preventDefault();
 }
 let from = null, swiped = false;
-stage.onpointerdown = e => { from = e.clientX; swiped = false; };
+stage.onpointerdown = e => { from = e.isPrimary ? e.clientX : null; swiped = false; }; // a second finger: they enlarge the slide
 stage.onpointerup = e => {
   const by = e.clientX - (from ?? e.clientX);
   if (Math.abs(by) < 60) return;

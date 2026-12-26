@@ -316,7 +316,7 @@ export async function openModel(id, pressed) { // pressed: which of the two butt
   body.scrollTop = 0;
   if (!dlg.open) dlg.showModal();
   dlg.dataset.link = `#model-${p.id}`; // app.js keeps it in the address too: a phone may load the page again when it comes back from its camera
-  history.replaceState(null, '', dlg.dataset.link);
+  history.replaceState(history.state, '', dlg.dataset.link);
   ways[pressed]?.focus({ preventScroll: true }); // the keyboard goes on from here
   const row = body.querySelector('.years'), [play, slide, out] = row.children, size = body.querySelector('[data-size]');
   let on = false; // is it being printed?

@@ -37,6 +37,12 @@ async function openTab(label, width) {
 
 // A real key, as the keyboard sends it: it goes to whatever has the focus.
 const press = async (tab, key, code) => { for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); await sleep(500); };
+// The browser's own "back", as its button does it. Unlike history.back(), it does not listen to the page while it is on its way.
+async function back({ send }) {
+  const { result: { currentIndex, entries } } = await send('Page.getNavigationHistory');
+  await send('Page.navigateToHistoryEntry', { entryId: entries[currentIndex - 1].id });
+  await sleep(900);
+}
 // A real double click in the middle of something.
 async function twice({ send, js }, what) {
   const [x, y] = await js(`(() => { const e = document.querySelector('${what}'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
@@ -897,19 +903,23 @@ const app = [
     return wrong.join(', ') || !!document.querySelector('#present .ps-qr svg');
   })()`, 0],
   // In a window that is wider than a slide (without the full screen, or a phone held sideways) it stands in the middle, whole.
-  ...[[1280, 593], [932, 430], [1440, 900]].map(([width, height]) => [null, async ({ send, expect }) => {
-    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-    if (height < 600) await expect(`a slide does not fit in a low window (${width}x${height})`, `(async () => {
-      const go = key => document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })), wrong = [];
-      go('Home');
-      for (let was = '', now; (now = document.querySelector('#present-at').textContent) !== was; was = now, go('ArrowRight')) {
-        const slide = document.querySelector('#present .ps');
-        slide.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
-        if (slide.scrollHeight > slide.clientHeight + 1 || slide.scrollWidth > slide.clientWidth + 1) wrong.push(now);
-      }
-      return wrong.join(', ') || true;
-    })()`, 0);
-  }, 0]),
+  [null, async ({ send, js, expect }) => {
+    const [own, high] = await js('[innerWidth, innerHeight]'), size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+    for (const [width, height] of [[1280, 593], [932, 430]]) {
+      await size(width, height);
+      await expect(`a slide does not fit in a low window (${width}x${height})`, `(async () => {
+        const go = key => document.querySelector('#present').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })), wrong = [];
+        go('Home');
+        for (let was = '', now; (now = document.querySelector('#present-at').textContent) !== was; was = now, go('ArrowRight')) {
+          const slide = document.querySelector('#present .ps');
+          slide.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
+          if (slide.scrollHeight > slide.clientHeight + 1 || slide.scrollWidth > slide.clientWidth + 1) wrong.push(now);
+        }
+        return wrong.join(', ') || true;
+      })()`);
+    }
+    await size(own, high);
+  }, 300],
   // The number of the slide opens the list of all of them: its rows lead there, the keys move in it, and Esc closes only the list.
   ['the list of all slides does not lead to them', `(async () => {
     const $ = s => document.querySelector(s), wrong = [], n = +$('#present-at').textContent.split(' / ')[1];
@@ -944,6 +954,33 @@ const app = [
     const back = swipe(-25), kept = getComputedStyle(document.documentElement).overscrollBehaviorX;
     return there === was + 1 && back === was && !said.includes(true) && kept === 'none' || [was, there, back, said, kept].join(', ');
   })()`, 0],
+  // A finger that goes sideways turns the slide, on an upright phone too. Two enlarge it, and then one only moves the view.
+  [null, async ({ send, js, expect }) => {
+    if (!await js("matchMedia('(pointer: coarse)').matches")) return;
+    await js('Element.prototype.requestFullscreen = async () => {}, 1'); // a real press would bring it: once back from there, a finger scrolls nothing in this browser without a window
+    const seen = [], look = async () => seen.push(await js("parseInt(document.querySelector('#present-at').textContent) + (document.documentElement.classList.contains('closer') ? ' closer' : '')"));
+    const fingers = async (...ways) => { // each from x to x
+      for (let i = 0; i <= 10; i++) await send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: ways.map(([from, to], id) => ({ x: from + (to - from) * i / 10, y: 330, id })) }), await sleep(16);
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(900);
+      await look();
+    };
+    await look();
+    await fingers([300, 110]);
+    await fingers([90, 280]);
+    await fingers([170, 60], [220, 330]);
+    await fingers([250, 130]);
+    await fingers([20, 170], [370, 220]);
+    const at = +seen[0];
+    await expect('fingers do not turn or enlarge a slide', JSON.stringify(seen.join() === [at, at + 1, at, at + ' closer', at + ' closer', at].join() || seen.join(', ')));
+  }, 0],
+  // The browser's "back", by a wrong press in the middle of the show: the slide before.
+  [null, async tab => {
+    const at = () => tab.js("document.querySelector('#present').open && parseInt(document.querySelector('#present-at').textContent)"), was = await at();
+    await back(tab);
+    const now = await at();
+    await tab.expect('"back" does not turn the presentation one slide back', JSON.stringify(was > 1 && now === was - 1 || `from ${was} to ${now}`));
+  }, 0],
   // In Windows' contrast themes: the slides stay as they are, what is chosen is marked, and what speaks with its colour keeps it.
   [null, async ({ send, expect }) => {
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
@@ -1333,6 +1370,32 @@ const app = [
   [null, "document.querySelector('#beach [data-card]').click()", 0],
   ['the picture of a beach did not come', until("document.querySelector('#card[open] img')?.naturalHeight === 1350"), 0],
   [null, "document.querySelector('#card').close(); document.querySelector('#beach').close()", 300],
+  // "Back" closes the window on top, and only then goes to the page before: to the place where it was left.
+  [null, async tab => {
+    const seen = [], look = () => tab.js("[location.hash, document.querySelector('.page.active').id, document.querySelector('dialog[open]')?.id ?? '-', document.querySelector('main').scrollTop > 150].join(' ')");
+    await tab.js("document.querySelector('main').scrollTop = 200; document.querySelector('#com-list .beach-card').click()");
+    await sleep(600);
+    seen.push(await look());
+    await back(tab);
+    seen.push(await look());
+    await tab.js("document.querySelector('.tab[data-tab=data]').click()");
+    await sleep(900);
+    seen.push(await look());
+    await back(tab);
+    seen.push(await look());
+    const right = ['#community community beach true', '#community community - true', '#data data - false', '#community community - true'];
+    await tab.expect('"back" does not close a window, or does not go to the page before', JSON.stringify(seen.join() === right.join() || seen.join(' -> ')));
+    // On a phone the keyboard's own key puts the keyboard away. It must not save a visit that has only a name yet.
+    if (!await tab.js("matchMedia('(pointer: coarse)').matches")) return;
+    await tab.js("document.querySelector('#new-obs').click(), document.querySelector('#obs-form [name=site]').focus()");
+    await tab.send('Input.insertText', { text: 'Check Key' });
+    for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' && { text: '\r' }) });
+    await sleep(500);
+    await tab.expect("the key of a phone's keyboard saves the visit, or leaves the keyboard open", "document.querySelector('#obs-dialog').open && document.activeElement !== document.querySelector('#obs-form [name=site]')");
+    await tab.js("document.querySelector('#obs-cancel').click()");
+    await sleep(500);
+    await tab.js("document.querySelector('#ask[open] #ask-ok').click()");
+  }, 600],
   ['the page scrolls sideways after the tabs', 'document.documentElement.scrollWidth <= innerWidth', 0],
   // The game and the quiz: a reload in the middle, then on to the end.
   [null, "document.querySelector('.tab[data-tab=ideas]').click(), document.querySelector('[data-sub=game]').click(), document.querySelector('.game-start').click()", 300],

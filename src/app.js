@@ -15,7 +15,7 @@ import { beachPicture, resultPicture, openCard } from './card.js';
 import { canKit, openKit, SENSED, SENSORS } from './kit.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive, cameraProblem } from './live.js';
-import { openPresent, slideName } from './present.js';
+import { openPresent, slideBack, slideName } from './present.js';
 import { columns, line, stripes, strip, dumbbell, plot } from './charts.js';
 import { loadSea, usualAt, usualOn, yearsAt } from './sea.js';
 import { loadSpace, photoAt, rings, shows } from './space.js';
@@ -277,8 +277,10 @@ const pages = { dashboard: renderDashboard, observations: renderObservations, ai
 let current = 'dashboard', next = current; // `next`: already on its way
 const TABS = [...document.querySelectorAll('.tab[data-tab]')];
 let waiting = null; // { on, then }: what comes once somebody leaves the page `on`
-function show(tab) {
+function show(tab, step, still) { // step: the one that "back" or "forward" has gone to
   if (tab === next && tab !== current) return; // a double click
+  tops.set(here, $('main').scrollTop);
+  const further = document.documentElement.classList.contains('started') && !step && tab !== current;
   const again = tab === current && tab === next, tabs = TABS.map(b => b.dataset.tab);
   next = tab;
   document.documentElement.dataset.dir = tabs.indexOf(tab) < tabs.indexOf(current) ? 'up' : 'down'; // directional slide (style.css)
@@ -292,18 +294,62 @@ function show(tab) {
     $('#' + tab).classList.add('active', 'entering'); // rows stagger in only while the page is opening, not on every re-render
     setTimeout(() => $('#' + tab).classList.remove('entering'), 700);
     current = tab;
-    address();
+    address(further);
     $('main').scrollTop = 0; // every page opens at its top
     render();
+    if (step) $('main').scrollTop = tops.get(step.n) ?? 0; // or where it was left
     if (waiting && waiting.on !== tab) { setTimeout(waiting.then, 400); waiting = null; }
   };
   // Not in Safari: after such a soft change its engine may show an empty page for good.
-  if (!again && document.startViewTransition && !document.hidden && !navigator.vendor.startsWith('Apple')) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
+  if (!again && !still && document.startViewTransition && !document.hidden && !navigator.vendor.startsWith('Apple')) document.startViewTransition(swap).ready.catch(() => {}); // skipped, e.g. by a quick second click: the page still changes
   else swap();
 }
 TABS.forEach(b => b.onclick = () => show(b.dataset.tab));
-// The address names the open page, or the open 3D model, so a reload (F5, the other language) comes back to it.
-const address = () => history.replaceState(null, '', $('#model').open ? $('#model').dataset.link : current === 'dashboard' ? location.pathname : '#' + (current === 'ideas' ? sub : current));
+// The address names the open page, or the open 3D model, so a reload (F5, the other language) comes back to it. Every page that somebody
+// goes to is also a step in the browser's history, for its "back": on a phone the most pressed button of all.
+const PARTS = ['lab', 'game', 'quiz'], pageName = () => (current === 'ideas' ? sub : current), tops = new Map(); // how far down each step was scrolled
+let here; // the step on the screen; its number is the time when it was made
+function address(further) {
+  const { n = Date.now(), first = true } = history.state ?? {}, page = pageName();
+  here = further ? Date.now() : n;
+  const link = $('#model').open ? $('#model').dataset.link : page === 'dashboard' ? location.pathname : '#' + page;
+  try { history[further ? 'pushState' : 'replaceState']({ n: here, page, first: first && !further }, '', link); } catch {} // Safari: not more than 100 times in 30 seconds
+}
+// "Back" closes the window on top, like Esc, and turns the presentation one slide back. With no window open it goes to the page before,
+// to the place where it was left. So a wrong press in the middle of a show does not lead out of the app.
+let onTop = null, tries; // the window that is about to close
+function closeTop() {
+  const top = onTop;
+  onTop = null;
+  if (top.id === 'present' && slideBack()) return;
+  if (top.requestClose) top.requestClose();
+  else if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
+}
+// Before that the browser goes forward again, to the step of this page. A new step would not do: browsers skip those that a page adds
+// without a press. And they do not listen while their own step is not over yet: so a moment later, and again if need be.
+function comeBack() {
+  if (!onTop) return;
+  if (history.state?.n === here || !tries--) return closeTop();
+  history[history.state?.n < here ? 'forward' : 'back']();
+  setTimeout(comeBack, 400);
+}
+addEventListener('popstate', ({ state, hasUAVisualTransition: still }) => {
+  if (!state) return; // somebody has typed or pressed a link: see hashchange
+  const top = onTop ?? document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('dialog[open]') ?? document.querySelector('dialog[open]');
+  if (state.n !== here && top) {
+    if (!onTop) tries = 5;
+    onTop = top;
+    setTimeout(comeBack, 30);
+  } else if (onTop) closeTop();
+  else if (state.page === pageName()) { // a window was open over this page
+    if (state.n < here) setTimeout(() => history.back(), 30);
+    here = state.n;
+  } else {
+    const part = PARTS.includes(state.page);
+    if (part) setSub(state.page);
+    show(part ? 'ideas' : state.page, state, still);
+  }
+});
 function render() {
   const todo = allPhotos().filter(p => !p.label).length;
   $('#todo-count').textContent = todo;
@@ -317,9 +363,20 @@ const refresh = () => { save(); render(); analyzeRest(); };
 let press;
 addEventListener('pointerdown', e => press = e, true);
 addEventListener('beforetoggle', e => {
-  if (e.target instanceof HTMLDialogElement && e.newState === 'open' && press)
-    e.target.style.transformOrigin = `calc(50% + ${press.clientX - innerWidth / 2}px) calc(50% + ${press.clientY - innerHeight / 2}px)`;
+  if (!(e.target instanceof HTMLDialogElement) || e.newState !== 'open' || !press) return;
+  e.target.style.transformOrigin = `calc(50% + ${press.clientX - innerWidth / 2}px) calc(50% + ${press.clientY - innerHeight / 2}px)`;
+  overFirst();
 }, true);
+// A window over the app's first page gets a step of its own in the browser's history: "back" must close it, not lead to another website.
+// If a link has opened it, that comes with the first press: without one the browser would skip the step.
+function overFirst() {
+  if (!history.state?.first || onTop) return;
+  const link = location.href;
+  address(); // this step is the page
+  address(true); // and this one what is open over it
+  history.replaceState(history.state, '', link);
+}
+for (const type of ['click', 'keydown']) addEventListener(type, () => document.querySelector('dialog[open]') && overFirst(), true);
 
 // Many people double-click everything. The second click belongs to the window of the first: it must not press what has just come up
 // there (the first slide would be skipped), or what lay behind (another visit would open after "Save"). The same goes for Enter held down.
@@ -335,6 +392,8 @@ addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (!e.repeat) entered = windowOf(e);
   else if (windowOf(e) !== entered) e.preventDefault();
+  // On a phone it puts the keyboard away, and no more: it would save a visit that has only a name yet, or share one at once.
+  if (e.target.matches?.(':is(#obs-form, #share-form) input, #com-search') && matchMedia('(pointer: coarse)').matches) { e.preventDefault(); e.target.blur(); }
 }, true);
 
 // A form that opens: on a computer people can type at once. On a phone the keyboard would cover half of it, so it waits to be asked.
@@ -1003,7 +1062,11 @@ function spring(el, from, v0) { // critically damped spring, in 60 fps keyframes
   el.animate(frames, { duration: frames.length * 1000 / 60, easing: 'linear' });
 }
 let drag = null;
-vImg.onpointerdown = e => { drag = { x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0 }; vImg.setPointerCapture(e.pointerId); };
+vImg.onpointerdown = e => {
+  if (!e.isPrimary) return vImg.onpointerup(e); // a second finger: they enlarge the photo
+  drag = { x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0 };
+  vImg.setPointerCapture(e.pointerId);
+};
 vImg.onpointermove = e => {
   if (!drag) return;
   drag.v = .8 * ((e.clientX - drag.x) / Math.max(1, e.timeStamp - drag.t) * 1000) + .2 * drag.v; // px/s, smoothed
@@ -1012,11 +1075,11 @@ vImg.onpointermove = e => {
   const dx = drag.x - drag.x0;
   vImg.style.translate = `${gallery.length > 1 ? dx : rubber(dx)}px 0`;
 };
-vImg.onpointerup = vImg.onpointercancel = e => {
+vImg.onpointerup = vImg.onpointercancel = e => { // cancelled: the browser has taken over, to enlarge or to scroll
   if (!drag) return;
   const dx = drag.x - drag.x0, v = e.timeStamp - drag.t > 80 ? 0 : drag.v; // a finger that stopped has no speed left
   drag = null;
-  if (gallery.length > 1 && (Math.abs(dx) > 90 || (Math.abs(v) > 600 && Math.abs(dx) > 20))) {
+  if (gallery.length > 1 && e.type === 'pointerup' && (Math.abs(dx) > 90 || (Math.abs(v) > 600 && Math.abs(dx) > 20))) {
     vImg.style.translate = '';
     return slidePhoto(dx < 0 ? 1 : -1);
   }
@@ -2623,14 +2686,16 @@ $('#lang').onclick = () => {
 if (!(await navigator.locks?.query())?.held.some(l => l.name === 'draft')) keptDraft = await api.loadDraft().catch(() => null);
 
 const hash = location.hash.slice(1);
+history.replaceState({ n: Date.now(), page: 'dashboard', first: true, ...history.state }, '');
+here = history.state.n;
 // QR code from a beach report: start a new visit at that beach.
 const link = hash.startsWith('visit?') && Object.fromEntries(new URLSearchParams(hash.slice(6)));
 if (link) {
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   const lat = Number(link.lat), lon = Number(link.lon), ok = link.lat && link.lon && Number.isFinite(lat) && Number.isFinite(lon);
   render();
   openObs(null, { site: String(link.site ?? '').slice(0, 80), ...(ok && { lat, lon }) });
-} else if (['lab', 'game', 'quiz'].includes(hash)) { setSub(hash); show('ideas'); } // links from the website
+} else if (PARTS.includes(hash)) { setSub(hash); show('ideas'); } // links from the website
 else if (hash === 'ways') { toWays = true; show('ideas'); }
 else if (hash.startsWith('model-')) { show('ideas'); openModel(hash.slice(6)); } // a 3D Lab model
 else if (Object.hasOwn(pages, hash)) show(hash); // e.g. app/#community from the website
@@ -2654,7 +2719,7 @@ else if (!stored) {
   renderIntro(welcome);
   // What a link asked for comes first. The presentation, the camera or a model: the welcome waits until it is closed (with both
   // open, one Esc would close the two of them). A page: until they go to another one, and if they have used the app by then it stays away.
-  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = ['lab', 'game', 'quiz', 'ways'].includes(hash) ? 'ideas' : ['space', 'plan'].includes(hash) ? 'twin' : hash;
+  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = [...PARTS, 'ways'].includes(hash) ? 'ideas' : ['space', 'plan'].includes(hash) ? 'twin' : hash;
   const open = () => document.querySelector('dialog[open]') || db.observations.length || welcome.showModal();
   if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true });
   else if (Object.hasOwn(pages, on) && on !== 'dashboard') waiting = { on, then: open };
@@ -2667,6 +2732,6 @@ else if (!stored) {
 if (hash === 'live' && canLive) openLive(ai); // from the website
 // The same links while the app is open, pasted or from the menu of its icon (manifest.webmanifest). Closing what a link
 // opened takes the link out of the address: it can then be followed again.
-addEventListener('hashchange', () => location.hash && location.reload());
+addEventListener('hashchange', () => location.hash && !history.state && location.reload()); // with a state it is a step of address()
 for (const id of ['#present', '#live', '#model']) $(id).addEventListener('close', () => $('#present').open || address());
 $('#present').addEventListener('close', () => { if (current === 'twin') render(); }); // its slides have borrowed the picture
