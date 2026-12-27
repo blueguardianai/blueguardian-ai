@@ -115,6 +115,7 @@ const T = { // what the captions say: [Greek, English]
   ai: [['BlueVision AI', 'βρίσκει τα απορρίμματα, μέσα στη συσκευή σας'], ['BlueVision AI', 'finds the litter, right on your device']],
   why: [['Τι βλέπει η AI', 'δείχνει πού είναι τα απορρίμματα, και γιατί'], ['What the AI sees', 'it shows where the litter is, and why']],
   teach: [['Ο άνθρωπος αποφασίζει', 'κάθε έλεγχος τη μαθαίνει κάτι'], ['People decide', 'every check teaches it something']],
+  duel: [['Εσείς ή η AI;', 'ποιος ξεχωρίζει καλύτερα δέκα φωτογραφίες;'], ['You or the AI?', 'who sorts ten photos better?']],
   compare: [['Πριν / Μετά', 'είχε αποτέλεσμα η δράση μας;'], ['Before / After', 'did our action make a difference?']],
   share: [['Το αποτέλεσμα', 'μια εικόνα έτοιμη για κοινοποίηση'], ['The result', 'a picture, ready to be shared']],
   twin: [['Ψηφιακό Δίδυμο', 'η παραλία σε μικρογραφία, από όσα μετρήσατε'], ['Digital Twin', 'the beach in miniature, from what you counted']],
@@ -275,7 +276,7 @@ async function film(chrome, lang) {
       await scroll('#obs-dialog .dlg-body', '#obs-count', 500);
       await click('#obs-count', 500);
       await wait(700);
-      for (const [kind, n] of [['butts', 4], ['caps', 2], ['bottles', 1], ['wrappers', 2]]) for (let i = 0; i < n; i++) await click(`[data-k=${kind}]`, i ? 20 : 380);
+      for (const [kind, n] of [['butts', 4], ['caps', 2], ['bottles', 1], ['wrappers', 2]]) for (let i = 0; i < n; i++) await click(`#count [data-k=${kind}]`, i ? 20 : 380);
       await wait(1100);
       await click('#count [data-close]', 500);
       await wait(300);
@@ -309,6 +310,30 @@ async function film(chrome, lang) {
         await click('#ai-grid .photo:nth-child(1) .bar[data-k=plastic]', ms, .3);
         await wait(1000);
       }
+    },
+    async duel() {
+      caption('duel');
+      js(`stage.scroll('main', -9999, 700)`);
+      await move('#duel-open', 750);
+      await app(`(s => { app.Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; })(514)`); // bottles first, then a shell that the AI takes for litter
+      await click('#duel-open', 100);
+      await until('the photos to sort', `$('#duel .quiz-opt')`);
+      const right = () => app(`app.fetch('duel/photos.json').then(r => r.json()).then(all => all.find(p => $('.duel-photo img').src.includes(p.id)).is)`);
+      await wait(900);
+      await click(`#duel [data-k=${await right()}]`, 700, .3);
+      await wait(1300);
+      await click('#duel [data-next]', 500);
+      await wait(900);
+      await click(`#duel [data-k=${await right()}]`, 700, .3);
+      await wait(1900);
+      await blink(async () => { // the other eight, as fast as people are
+        for (let i = 2; i < 10; i++) { await app(`$('#duel [data-next]').click()`); await sleep(1300); await app(`$('#duel [data-k=${await right()}]').click()`); }
+        await app(`$('#duel [data-next]').click()`);
+        await sleep(500);
+      });
+      await wait(2600);
+      await click('#duel [data-close]', 500);
+      await wait(250);
     },
     async compare() {
       caption('compare');
