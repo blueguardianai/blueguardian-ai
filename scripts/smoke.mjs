@@ -829,6 +829,26 @@ async function checkSaving() {
     return (files[0] === 'AbortError' && files[1].endsWith('.json') && files[2] === 'DataError') || files.join();
   })()`);
 
+  // Visits exist only on this device: every browser's dashboard says so until they are in a copy. One press more, and a copy comes by
+  // itself after every visit. Whoever changes a visit after its copy hears about it again.
+  const banner = "document.querySelector('#copy-banner')", listed = "document.querySelector('.tab[data-tab=observations]').click()", home = "document.querySelector('.tab[data-tab=dashboard]').click()";
+  await one.js(`(() => { delete localStorage.copied; window.copies = []; api.saveFile = async (name, text) => copies.push(JSON.parse(text).db.observations); ${home}; })()`);
+  await one.expect('nobody says that the visits exist only here', until(`!${banner}.hidden && ${banner}.checkVisibility()`));
+  await one.js("document.querySelector('#copy-each').click()");
+  await one.expect('a copy does not count', until(`copies.length === 1 && ${banner}.hidden`));
+  await one.js("document.querySelector('#new-obs').click()");
+  await type(one, 'site', 'Check Copy');
+  await one.js(submit);
+  await one.expect('no copy comes by itself after a visit', until(`copies.length === 2 && copies[1].some(o => o.site === 'Check Copy') && ${banner}.hidden && document.querySelector('#backup-each').checked`));
+  await one.js("document.querySelector('#backup-each').click()");
+  await one.js(listed);
+  await sleep(700);
+  await one.js(`${card('Check Copy')}.click()`);
+  await type(one, 'notes', 'changed after the copy');
+  await one.js(submit);
+  await one.js(home);
+  await one.expect('a visit that was changed after its copy counts as copied, or copies still come', until(`!${banner}.hidden && copies.length === 2 && !localStorage.autoCopy`));
+
   // An iPhone, or Safari on a Mac, deletes visits after 7 days: the dashboard says so until they are in a copy.
   await one.send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(navigator, 'vendor', { get: () => 'Apple Computer, Inc.' })" });
   await one.js('delete localStorage.copied'); // the copy from the step before

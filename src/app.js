@@ -128,7 +128,14 @@ addEventListener('visibilitychange', () => document.visibilityState === 'visible
 // 7 days of use: fewer than there are between a "Before" and an "After". An app on the home screen keeps it, in a place of its own.
 const forgets = navigator.vendor.startsWith('Apple') && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 const ownVisits = () => db.observations.filter(o => !o.demo);
-const copied = () => { localStorage.copied = ownVisits().map(o => o.id); render(); }; // these are in a backup now
+// Which visits are in a backup, and how they were then: one that somebody has changed since, or added photos to, needs a new backup.
+// What the AI says about the photos changes by itself: that does not count. Until December 2026 only the ids were kept.
+const printOf = o => [...JSON.stringify(Object.entries({ ...o, shared: null, photos: o.photos.map(p => p.file) }).filter(([, v]) => v != null).sort(([a], [b]) => (a < b ? -1 : 1)))]
+  .reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7);
+const inCopy = () => { try { return JSON.parse(localStorage.copied) ?? {}; } catch { return Object.fromEntries((localStorage.copied ?? '').split(',').map(id => [id, null])); } };
+const uncopied = () => { const there = inCopy(); return ownVisits().filter(o => there[o.id] !== null && there[o.id] !== printOf(o)); };
+const noteCopied = (visits, more) => { localStorage.copied = JSON.stringify({ ...more, ...Object.fromEntries(visits.map(o => [o.id, printOf(o)])) }); };
+const copied = () => { noteCopied(ownVisits()); render(); }; // all of them are in a backup now
 // Inside another app (model.js) it is worse: Chrome and Safari never see what is recorded there, and files are often not saved.
 const insideSays = () => t('inside', { browser: apple ? 'Safari' : 'Chrome' });
 if (inside) {
@@ -1239,8 +1246,10 @@ function renderDashboard() {
   $('#draft-banner').hidden = !keptDraft;
   if (keptDraft) $('#draft-text').textContent = t('draftKept', { site: keptDraft.draft.site || t('noName') });
   $('#demo-banner').hidden = !hasDemo();
-  $('#copy-banner').hidden = !(forgets || inside) || ownVisits().every(o => localStorage.copied?.includes(o.id));
-  $('#install-banner').hidden = !installPrompt || !ownVisits().length;
+  const alone = uncopied().length; // they exist only here
+  $('#copy-banner').hidden = !alone;
+  if (!inside) $('#copy-banner > span').textContent = t(forgets ? 'copyHint' : 'copyOnly');
+  $('#install-banner').hidden = !installPrompt || !ownVisits().length || !!alone; // one after the other
   renderGuide();
   renderFindings();
 
@@ -1697,6 +1706,7 @@ $('#obs-form').onsubmit = () => {
   endDraft();
   refresh();
   if (visit.shared?.old) toast(t('shareOld'));
+  if (localStorage.autoCopy && uncopied().length) pack().then(text => saveBackup(text, visit.shared?.old)).catch(() => {}); // if it did not work, the dashboard still says so
   if (original && original.site !== visit.site) setTimeout(renameBeach, 300, original.site, visit.site); // once the form is gone
   navigator.storage?.persist?.(); // now there is something to keep. Firefox asks the visitor about it, so not before
 };
@@ -2658,6 +2668,7 @@ $('#check-go').onclick = async () => {
   b.ariaBusy = 'true';
   const power = await navigator.getBattery?.().catch(() => null); // laptops slow down on battery, or stop in the middle
   const tries = [...TRIES];
+  if (ownVisits().length) tries.push(['backupTitle', () => { const n = uncopied().length; return n ? [false, t('ckNoCopy', { n })] : [true, t('ckCopy')]; }]);
   if (dark()) tries.push(['ckDark', () => [false, t('ckDark')]]); // a projector's black is only as dark as the room
   if (power && !power.charging) tries.push(['ckBattery', () => [false, t('ckBattery', { n: Math.round(power.level * 100) })]]);
   list.replaceChildren(...tries.map(([name]) => Object.assign(document.createElement('li'), { className: 'wait', innerHTML: `<i></i><span class="${name === 'analyzing' ? 'busy' : ''}">${t(name)}</span>` }))); // .busy: how far the AI's download is
@@ -2728,10 +2739,11 @@ async function pack() {
   }
   return JSON.stringify({ app: 'blueguardian', version: 1, db, photos });
 }
-const saveBackup = async text => {
+const saveBackup = async (text, quiet) => {
   if (!await api.saveFile(`blueguardian-backup-${today()}.json`, text)) return;
   flashDone($('#backup'));
   if (!inside) copied();
+  if (!quiet && !$('#data').classList.contains('active')) toast(t('copyMade'));
 };
 $('#backup').onclick = async () => saveBackup(await pack());
 // From a phone straight to the class's computer, by mail or whatever the phone offers. As .txt: Chrome sends no .json.
@@ -2745,7 +2757,20 @@ $('#send').onclick = async () => {
   if (!problem) copied();
   else if (problem !== 'AbortError') saveBackup(text); // too big for the menu (Chrome: 50 MB): the file, to be sent by hand
 };
-$('#copy-now').onclick = () => $($('#send').hidden ? '#backup' : '#send').click();
+// A phone sends the copy away, so that it is not on the phone alone. A computer puts it into the downloads.
+const sends = !$('#send').hidden && matchMedia('(pointer: coarse)').matches;
+$('#copy-now use').setAttribute('href', sends ? '#i-share' : '#i-download');
+$('#copy-now').onclick = () => $(sends ? '#send' : '#backup').click();
+// After every visit by itself: not on an iPhone or iPad, which ask about every file.
+const each = $('#backup-each');
+$('#copy-each').hidden = each.parentElement.hidden = apple || inside;
+each.checked = !!localStorage.autoCopy;
+each.onchange = () => {
+  if (!each.checked) return delete localStorage.autoCopy;
+  localStorage.autoCopy = 1;
+  if (uncopied().length) $('#backup').click(); // the first one at once
+};
+$('#copy-each').onclick = () => { each.checked = true; each.onchange(); };
 
 // Restore adds the visits that aren't here yet. It never overwrites or deletes anything. The example comes along only once, and only
 // when a single copy moves to a device that has no visits of its own yet: not with every phone of a class.
@@ -2756,7 +2781,7 @@ let adding = Promise.resolve();
 const addBackups = all => adding = adding.catch(() => {}).then(async () => { // a class brings one from each phone: one after the other
   const alone = all.length === 1 && !ownVisits().length;
   let added = 0, bad = 0, full = false;
-  for (const file of all) {
+  for (const file of all.toSorted((a, b) => b.lastModified - a.lastModified)) { // of a visit that is in several of them, the newest counts
     try { added += await addBackup(file, alone); }
     catch (e) { if (e.name === 'QuotaExceededError') { full = true; break; } bad++; }
   }
@@ -2811,6 +2836,7 @@ async function addBackup(backupFile, alone) {
   takeBack(...taken.flatMap(o => o.shared ?? []).filter(s => !visits.some(o => o.shared?.id === s.id)));
   api.removePhotos(taken.flatMap(o => o.photos.map(p => p.file)));
   db.observations = db.observations.filter(o => !taken.includes(o)).concat(visits);
+  noteCopied(visits.filter(o => !o.demo), inCopy());
   return visits.length;
 }
 $('#restore-see').onclick = seeGroups;

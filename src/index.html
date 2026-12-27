@@ -132,8 +132,11 @@
         <button class="btn" id="demo-remove" data-t="demoRemove"></button>
       </div>
       <div id="copy-banner" class="banner" hidden>
-        <span data-t="copyHint"></span>
-        <button class="btn" id="copy-now"><svg class="i"><use href="#i-share"/></svg><span data-t="copyNow"></span></button>
+        <span></span>
+        <span class="acts">
+          <button class="btn" id="copy-now"><svg class="i"><use href="#i-download"/></svg><span data-t="copyNow"></span></button>
+          <button class="btn" id="copy-each" data-t="copyEach"></button>
+        </span>
       </div>
       <div id="install-banner" class="banner install" hidden>
         <span data-t="installHint"></span>
@@ -271,6 +274,7 @@
           <div class="row"><button class="btn danger" id="wipe"><svg class="i"><use href="#i-trash"/></svg><span data-t="wipeBtn"></span></button></div>
         </div>
         <div class="card"><h2 data-t="backupTitle"></h2><p data-t="backupText"></p>
+          <label class="check"><input type="checkbox" id="backup-each"><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span data-t="backupEach"></span></label>
           <div class="row">
             <button class="btn" id="backup"><span class="swap"><svg class="i"><use href="#i-download"/></svg><svg class="i check-draw"><use href="#i-check"/></svg></span><span data-t="backupBtn"></span></button>
             <button class="btn" id="send" hidden><svg class="i"><use href="#i-share"/></svg><span data-t="sendBtn"></span></button>

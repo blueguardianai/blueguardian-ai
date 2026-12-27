@@ -76,6 +76,7 @@ On first launch the app offers an example beach and a four-step guide.
 - Only the pictures of the maps load from the internet (OpenStreetMap and Esri). Without a connection the maps have the outline of Greece.
 - On an Android phone, install the app from the browser's menu: then "Share" in the gallery sends photos straight into a visit.
 - The "Data" page makes a backup file, moves your data to another device and brings the visits from a whole class's phones together on one computer.
+- Your visits exist only on your device. The app reminds you of those that are in no backup yet and, if you like, keeps one by itself after every visit.
 - Older phones and computers work too, with a browser from 2022 or later: Chrome or Edge 104, Firefox 104, Safari 15.4. The AI needs Firefox 114 or Safari 16.4 (2023).
 - On an iPhone, an iPad and in Safari on a Mac, the browser may delete what a page has stored if you do not open it for 7 days. Add the app to the home screen before your first visit, or keep a copy: the app reminds you.
 
