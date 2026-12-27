@@ -26,6 +26,7 @@ Works on any computer, tablet or phone. Free, no account, nothing to install.
 | **Smart Monitoring Kit** | The Arduino or the micro:bit connects by USB or Bluetooth, and the readings go into the visit by themselves, or show live in the presentation: temperature and pH and, with the sensors for them, salinity, turbidity, light and sound. A micro:bit V2 on its own already measures light and sound. The programs for both boards are in [`src/kit/`](src/kit/). |
 | **BlueVision AI** | Sorts every photo into Clean Beach, Plastic Waste, Other Waste or Natural Materials, and always shows how confident it is. A picture from any website can be tried at once, with copy and paste. |
 | **Live camera** | Point the camera at something and the AI says what it sees, several times a second, on the device itself. If it is wrong, press the right category and it learns on the spot. |
+| **You or the AI?** | A visitor and the AI sort the same ten photos, and at the end it shows who got more of them right. They are among those we measured the AI with. |
 | **Why?** | For every photo the AI shows at which spots it sees litter, and which descriptions the photo fits. |
 | **People decide** | Students check the predictions. Every correction becomes an example, and similar photos update straight away. |
 | **Before / After** | Puts the state before, the day of the action and the state after side by side, and works out the difference. The result also comes as a picture, ready to be shared. |
@@ -122,7 +123,7 @@ npm run record          # films the website's video again (needs ffmpeg)
 
 | Folder | Contents |
 |---|---|
-| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `count.js` counting with pictures, `live.js` live camera, `why.js` what the AI sees, `model.js` the 3D models, `twin.js` the Digital Twin, `plan.js` how often a beach needs a clean-up, `space.js` the coast from space, `present.js` presentation, `poster.js` poster, `kit.js` the Smart Monitoring Kit, `card.js` pictures to share, `platform-web.js` storage and AI in the browser. |
+| `src/` | The app. `app.js` UI, `i18n.js` texts, `charts.js` charts, `count.js` counting with pictures, `live.js` live camera, `why.js` what the AI sees, `duel.js` "You or the AI?", `model.js` the 3D models, `twin.js` the Digital Twin, `plan.js` how often a beach needs a clean-up, `space.js` the coast from space, `present.js` presentation, `poster.js` poster, `kit.js` the Smart Monitoring Kit, `card.js` pictures to share, `platform-web.js` storage and AI in the browser. |
 | `src/ai/` | The AI: descriptions, prediction, and its own thread (`worker.js`). |
 | `src/sw.js` | The service worker (photos, offline use). |
 | `src/cloud.js`, `supabase/` | The community: client, database schema, and the function that checks every share. |

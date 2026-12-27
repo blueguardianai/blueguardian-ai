@@ -179,9 +179,11 @@ const windowSticksOut = id => `(() => {
 async function checkWindows({ send, js }, lang) {
   const tab = name => `document.querySelector('.tab[data-tab=${name}]').click(); await pause(500);`, hit = what => `document.querySelector('${what}').click(); await pause(500);`;
   const visit = `${tab('observations')} ${hit('#obs-list .obs:has(.example)')} document.querySelectorAll('#obs-dialog details').forEach(d => d.open = true);`;
+  const duel = `${tab('ai')} ${hit('#duel-open')} const answer = () => document.querySelector('#duel .quiz-opt').click(); for (let i = 0; i < 50 && !document.querySelector('#duel .quiz-opt'); i++) await pause(100);`; // after an answer, and its result
   const windows = [['obs-dialog', visit], ['ask', visit + hit('#obs-delete')], ['kit', visit + hit('#obs-kit')], ['count', visit + hit('#obs-count')], ['live', visit + hit('#obs-live') + "for (let i = 0; i < 150 && document.querySelector('#live').matches('.waiting'); i++) await pause(200);"], ['why', visit + hit('#obs-photos .why-btn')],
     ['share-dialog', `if (!document.querySelector('[data-share]')) { ${hit('#new-obs')} document.querySelector('#obs-form').elements.site.value = 'Check Zero'; ${hit('#obs-form [type=submit]')} } ${tab('observations')} ${hit('[data-share]')}`],
-    ['beach', tab('community') + hit('.beach-card')], ['card', hit('.beach-card') + hit('#beach [data-card]')], ['model', tab('ideas') + hit('[data-model]')], ['card', `${tab('compare')} const beach = document.querySelector('#cmp-site'); beach.value = 'Symphonia Bay'; beach.dispatchEvent(new Event('change', { bubbles: true })); await pause(300); ${hit('#cmp-card')}`], ['tour', hit('#guide-open')]];
+    ['beach', tab('community') + hit('.beach-card')], ['card', hit('.beach-card') + hit('#beach [data-card]')], ['model', tab('ideas') + hit('[data-model]')], ['card', `${tab('compare')} const beach = document.querySelector('#cmp-site'); beach.value = 'Symphonia Bay'; beach.dispatchEvent(new Event('change', { bubbles: true })); await pause(300); ${hit('#cmp-card')}`], ['tour', hit('#guide-open')],
+    ['duel', duel + "answer();"], ['duel', duel + "while (document.querySelector('#duel .quiz-opt')) { answer(); document.querySelector('#duel [data-next]').click(); }"]];
   for (const [id, open] of windows) {
     await screen(send, 390);
     await js(`(async () => { const pause = ms => new Promise(r => setTimeout(r, ms)); ${open} })()`);
@@ -266,6 +268,8 @@ async function checkSent() {
   await comes('photos from the gallery come twice', "!window.old && document.documentElement.matches('.started') && !document.querySelector('#obs-dialog').open");
   tab.close();
 }
+// The page that was asked for is there, and no colour is on its way to another one: a slow computer needs more than half a second.
+const settled = tab => `document.querySelector('#${tab}').matches('.active') && !document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running')`;
 async function checkOlder() {
   for (const page of ['/', '/data.html', '/app/']) for (const theme of ['light', 'dark']) {
     const both = [];
@@ -277,10 +281,12 @@ async function checkOlder() {
       await sleep(1500);
       await expect(older ? 'older.js does not help' : 'older.js is there for nothing', `!!document.querySelector('style.older') === ${older}`);
       if (page === '/app/') {
+        await js(until("document.documentElement.matches('.started')"));
         await js("document.querySelectorAll('dialog[open]').forEach(d => d.close())");
         for (const tab of await js("[...document.querySelectorAll('.tab[data-tab]')].map(b => b.dataset.tab)")) {
           await js(`document.querySelector('.tab[data-tab=${tab}]').click()`);
           await sleep(500);
+          await js(until(settled(tab)));
           (both[+older] ??= []).push(...(await js(colours)).map(([what, colour]) => [`${tab}: ${what}`, colour]));
         }
       } else both.push(await js(colours));
@@ -998,6 +1004,31 @@ const app = [
   ['the AI gives no reasons', "document.querySelectorAll('.why-list li').length === 3", 0],
   ['a correction in the big view does not reach the photo', "(() => { const label = () => document.querySelectorAll('#ai-grid .bar.active').length, before = label(); document.querySelector('#why .bar').click(); const after = label(); document.querySelector('#why .bar').click(); return Math.abs(after - before) === 1 && label() === before; })()", 0],
   [null, "document.querySelector('#why').close()", 300],
+  // "You or the AI?": ten different photos, one wrong answer, what the AI saw in one of them, and the result.
+  [null, "document.querySelector('#duel-open').click()", 0],
+  ['"You or the AI?" does not count right', `(async () => {
+    const $ = s => document.querySelector(s), pause = ms => new Promise(r => setTimeout(r, ms)), photos = await (await fetch('duel/photos.json')).json(), seen = new Set();
+    for (let i = 0; i < 50 && !$('#duel .quiz-opt'); i++) await pause(100);
+    let ai = 0, why = 0;
+    for (let i = 0; i < 10; i++) {
+      const photo = photos.find(p => $('.duel-photo img').src.endsWith(p.id + '.webp')), keys = [...document.querySelectorAll('#duel .quiz-opt')].map(b => b.dataset.k);
+      seen.add(photo.id);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: String((keys.indexOf(photo.is) + (i === 3)) % 4 + 1), bubbles: true }));
+      ai += !!$('#duel .right .ai');
+      if (i === 5) { $('#duel .why-btn').click(); await pause(300); why = document.querySelectorAll('#why .why-list li').length; $('#why').close(); }
+      $('#duel [data-next]').click();
+    }
+    const says = [...document.querySelectorAll('#duel .duel-end .duel-score em')].map(e => e.textContent).join();
+    return says === '9,' + ai && seen.size === 10 && why === 3 && document.querySelectorAll('.duel-all li').length === 10 || [says, ai, seen.size, why].join(' | ');
+  })()`, 0],
+  ['the AI does not see in the photos of "You or the AI?" what src/duel/photos.json says (node scripts/duel.mjs)', `(async () => {
+    for (const { id, emb } of (await (await fetch('duel/photos.json')).json()).filter((p, i) => i % 5 === 0)) {
+      const like = (await api.embed(await (await fetch('duel/' + id + '.webp')).blob())).reduce((n, x, i) => n + x * emb[i], 0);
+      if (like < .99) return id + ' ' + like;
+    }
+    return true;
+  })()`, 0],
+  [null, "document.querySelector('#duel').close()", 300],
   // The live camera: it answers, learns what it is told, and a photo taken there ends up in a visit.
   [null, "document.querySelector('#live-open').click()", 0],
   ['the live camera does not answer', until("!document.querySelector('#live').classList.contains('waiting') && document.querySelector('#live-name').textContent"), 0],

@@ -665,7 +665,7 @@ const T = {
   duelSameAll1: ['Συμφωνήσατε σε μία φωτογραφία, και ήταν σωστή.', 'You agreed on one photo, and it was right.'],
   duelSame: ['Συμφωνήσατε σε {n} φωτογραφίες. Σωστές απαντήσεις: {ok}.', 'You agreed on {n} photos. Right answers: {ok}.'],
   duelSame1: ['Συμφωνήσατε σε μία φωτογραφία, και ήταν λάθος.', 'You agreed on one photo, and it was wrong.'],
-  duelWhy: ['Στην εφαρμογή δουλεύουν μαζί: η AI προτείνει, ο άνθρωπος ελέγχει.', 'In the app they work together: the AI suggests, people check.'],
+  duelWhy: ['Στην εφαρμογή δουλεύουν μαζί: η\u00a0AI προτείνει, ο\u00a0άνθρωπος ελέγχει.', 'In the app they work together: the AI suggests, people check.'],
   duelTime: ['Για τις δέκα χρειαστήκατε {you} δευτερόλεπτα. Η AI, σε αυτή τη συσκευή, {ai}.', 'The ten took you {you} seconds. They take the AI {ai} on this device.'],
   duelTimeYou: ['Για τις δέκα χρειαστήκατε {you} δευτερόλεπτα.', 'The ten took you {you} seconds.'],
   duelAgain: ['Άλλες δέκα', 'Ten more'],

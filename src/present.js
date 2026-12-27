@@ -74,7 +74,7 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <button type="button" class="btn primary" data-main>${app.icon('camera')}${t('liveOpen')} <kbd>Enter</kbd></button>
         <ul>${[...app.CLASSES.map(c => [app.cname(c), c.color]), [t('somethingElse'), 'var(--else)']].map(([name, color]) => `<li style="--c:${color}"><i class="dot"></i>${name}</li>`).join('')}</ul></section>`,
       enter: el => { el.querySelector('[data-main]').onclick = () => openLive({ ...app, keep: files => taken.push(...files) }); } },
-    { id: 'good', stay: 16, html: `<section class="ps ps-two ps-good">${tested(measured, app)}<div>${head(t('prGood'), t('prGoodTitle'))}<div class="ps-nums">
+    { id: 'good', stay: 16, html: `<section class="ps ps-two ps-good">${tested(measured, app)}<div>${head(t('prGood'), t('prGoodTitle'))}<div class="ps-nums${score ? ' three' : ''}">
         <p>${count(share(measured.all.right, measured.all.photos), '', '%')}<span>${t('prRight')}</span></p>
         <p>${count(share(measured.all.litter, measured.all.photos), '', '%')}<span>${t('prLitter')}</span></p>
         ${score ? `<p>${count(share(score.after, score.n), '', '%')}<span>${t('prOwn', { n: score.n })}</span></p>` : ''}</div>
