@@ -8,6 +8,7 @@ import { waysHtml } from './ideas.js';
 import { PROTOTYPES } from './ideas-data.js';
 import { kitTile, showKit, stopKit, kitAsks, kitMoves, SENSED } from './kit.js';
 import { openLive, canLive, stayAwake } from './live.js';
+import { openDuel } from './duel.js';
 import { showModel, turnHtml, tableQr } from './model.js';
 import { shows, spaceView, sweep, yearsOf } from './space.js';
 import { planSlide, movePlan } from './ahead.js';
@@ -77,7 +78,8 @@ function build({ greece, refs, own, limit, photos, result, score, measured, kit,
         <p>${count(share(measured.all.right, measured.all.photos), '', '%')}<span>${t('prRight')}</span></p>
         <p>${count(share(measured.all.litter, measured.all.photos), '', '%')}<span>${t('prLitter')}</span></p>
         ${score ? `<p>${count(share(score.after, score.n), '', '%')}<span>${t('prOwn', { n: score.n })}</span></p>` : ''}</div>
-        <p class="ps-lead">${sentences(t('prPeople'))}</p></div></section>` },
+        <p class="ps-lead">${sentences(t('prPeople'))}</p><button type="button" class="btn ps-duel">${app.icon('compare')}${t('duel')}</button></div></section>`,
+      enter: el => { el.querySelector('.ps-duel').onclick = () => openDuel(app); } },
     { id: 'kit', stay: 13, html: `<section class="ps ps-two ps-kit"><div>${head('Smart Monitoring Kit', t('prKitTitle'))}<p class="ps-lead">${t('prKitText')}</p><p>${t('prKitWhy')}</p>
         <div class="ps-kit-do"><div class="row kit-ways"></div><p class="kit-note" role="status"></p></div></div>
         <div><div class="kit-now">${SENSED.filter(k => kit.read[k] != null).map(k => kitTile(k, kit.read[k])).join('')}</div><p class="ps-source kit-from">${app.esc(kit.from)}</p></div></section>`,
@@ -216,7 +218,10 @@ export function slideBack() {
 function later(seconds) {
   clearTimeout(next);
   if (auto) next = setTimeout(() => {
-    if ($('#live[open], #why[open]')) return later(20); // somebody is trying the camera
+    if (above()) { // somebody is trying the camera, or plays against the AI. Whoever walks away from the game leaves it open
+      if (!$('#live').open && performance.now() - pressed > 9e4) aside();
+      return later(20);
+    }
     if (kitMoves() && held++ < 9) return later(5); // or warms a sensor in the hand. One that never settles gets a minute
     held = 0;
     const on = [...slides.keys()].filter(i => !slides[i].hands), to = on.find(i => i > at) ?? on[0];
@@ -268,6 +273,10 @@ async function fill() {
 // Whoever comes by a link, or loads the page again, has pressed nothing yet, and a question of the browser or its print window
 // takes the full screen away: the next press brings it.
 const refill = () => { if (dlg.open && !document.fullscreenElement && !making && !asked()) fill(); };
+// What somebody may open over the slides: the camera, the game against the AI, and what the AI sees in a photo of either.
+const above = () => ['#why', '#duel', '#live'].map($).find(d => d.open), aside = () => { while (above()) above().close(); };
+let pressed = 0; // when somebody last pressed anything
+for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, () => { pressed = performance.now(); }, true);
 const asked = () => kitAsks() || document.querySelector('#live[open].waiting'); // may we use the camera, or which board?
 
 // data: see present() in app.js; it may take a moment, but full screen has to be asked for while the press is fresh.
@@ -301,19 +310,18 @@ dlg.onclose = () => {
 document.addEventListener('fullscreenchange', () => { // left full screen: with the camera open only that closes
   if (document.fullscreenElement || !dlg.open || making || asked()) return; // Firefox leaves it to ask its question
   if (!list.hidden) return showList(false);
-  const top = document.querySelector('#why[open]') ?? document.querySelector('#live[open]') ?? dlg;
-  top.close();
+  (above() ?? dlg).close();
 });
 
 // The keys, wherever the focus is: a button that goes away (the kit's, once it is connected) leaves it on the page itself.
 document.addEventListener('keydown', e => {
   if (dlg.open && e.key === 'F5' && !e.ctrlKey) e.preventDefault(); // the start button of a clicker, as PowerPoint wants it
-  if (dlg.open && $('#live[open]') && ['PageDown', 'PageUp'].includes(e.key)) { // with the object in one hand and the clicker in the other
-    for (const over of ['#why', '#live']) $(over).close();
+  if (dlg.open && above() && ['PageDown', 'PageUp'].includes(e.key)) { // with the object in one hand and the clicker in the other
+    aside();
     if (e.key === 'PageDown') go(at + 1);
     return e.preventDefault();
   }
-  if (!dlg.open || !(dlg.contains(e.target) || e.target === document.body) || $('#live[open], #why[open]')) return;
+  if (!dlg.open || !(dlg.contains(e.target) || e.target === document.body) || above()) return;
   press(e);
   if (e.defaultPrevented) awake(); // a key it knows: not Alt+Tab
   else later(60);

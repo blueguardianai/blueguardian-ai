@@ -16,6 +16,7 @@ import { canKit, openKit, SENSED, SENSORS } from './kit.js';
 import { openCount } from './count.js';
 import { openWhy, sharesHtml } from './why.js';
 import { openLive, canLive, cameraProblem } from './live.js';
+import { openDuel } from './duel.js';
 import { openPresent, slideBack, slideName } from './present.js';
 import { columns, line, stripes, strip, dumbbell, plot } from './charts.js';
 import { loadSea, usualAt, usualOn, yearsAt } from './sea.js';
@@ -177,14 +178,23 @@ addEventListener('ai-progress', e => {
 
 // What the live camera (live.js) and "What the AI sees" (why.js) need from here.
 const ai = {
-  CLASSES, TEXT, NOTHING, icon, esc, cname, percents, classify, isOther, analyze, busyText, barsHtml, wireBars,
+  CLASSES, TEXT, NOTHING, MEASURED, icon, esc, cname, percents, classify, isOther, analyze, busyText, barsHtml, wireBars,
   aiProblem: e => aiProblem(e),
   url: photo => photo.src ?? api.photoUrl(photo.file),
   checkedPhoto: file => db.observations.flatMap(o => o.photos).find(p => p.file === file),
   checked: () => { learn(); return [...scorer.examples].map(([key, x]) => ({ key, ...x })); },
   keep: photos => { if (!draft) openObs(null); addFiles(photos); }, // into the open visit, or a new one
   entitle: name => entitle(name),
+  speed: async () => (offline && !offline.ai ? aiSpeed() : null),
 };
+// How many seconds the AI needs for a photo on this computer. The first one waits until it has started.
+async function aiSpeed() {
+  const photo = await (await fetch('demo/plastic_1.jpg')).blob();
+  await api.embed(photo);
+  const at = performance.now();
+  await api.embed(photo);
+  return (performance.now() - at) / 1000;
+}
 
 // ---------- photo cards ----------
 
@@ -1606,6 +1616,7 @@ filePhotos.onchange = () => { addFiles([...filePhotos.files]); filePhotos.value 
 $('#new-obs').onclick = () => openObs(null);
 $('#live-open').hidden = $('#obs-live').hidden = !canLive;
 $('#live-open').onclick = $('#obs-live').onclick = () => openLive(ai);
+$('#duel-open').onclick = () => openDuel(ai);
 
 function readForm() {
   const { items: _, ...rest } = draft, items = tallyItems(), more = MORE.map(k => [k, num(form[k].value)]).filter(([, n]) => n != null);
@@ -2615,13 +2626,7 @@ $('#offline-get').onclick = async () => {
 // everyone. Each one gives back whether it works, and what to say: that it does, or what to do.
 const TRIES = [
   ['offTitle', async () => (await checkOffline()) ? [true, t('ckOffline')] : [false, t(offline ? 'ckOnline' : 'offCannot')]],
-  ['analyzing', async () => {
-    const photo = await (await fetch('demo/plastic_1.jpg')).blob();
-    await api.embed(photo); // the first one waits until the AI has started
-    const at = performance.now();
-    await api.embed(photo);
-    return [true, t('ckAi', { s: ((performance.now() - at) / 1000).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })];
-  }, e => aiProblem(e)],
+  ['analyzing', async () => [true, t('ckAi', { s: (await aiSpeed()).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })], e => aiProblem(e)],
   ['liveOpen', async () => {
     (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach(track => track.stop());
     return [true, t('ckCamera')];
@@ -2867,7 +2872,7 @@ else if (Object.hasOwn(pages, hash)) show(hash); // e.g. app/#community from the
 else if (hash === 'space') { goUp = true; show('twin'); }
 else if (hash === 'plan') { goAhead = true; show('twin'); }
 else if (hash.split('-')[0] === 'present') { render(); present(hash.slice(8)); } // its slide: present-twin
-else if (hash === 'live') show('ai');
+else if (hash === 'live' || hash === 'duel') show('ai');
 else render();
 document.documentElement.classList.add('started'); // the page is up: see .no-start
 checkOffline().then(() => current === 'dashboard' && renderGuide());
@@ -2885,7 +2890,7 @@ else if (!stored) {
   renderIntro(welcome);
   // What a link asked for comes first. The presentation, the camera or a model: the welcome waits until it is closed (with both
   // open, one Esc would close the two of them). A page: until they go to another one, and if they have used the app by then it stays away.
-  const before = { present: $('#present'), live: canLive && $('#live'), model: $('#model') }[hash.split('-')[0]], on = [...PARTS, 'ways'].includes(hash) ? 'ideas' : ['space', 'plan'].includes(hash) ? 'twin' : hash;
+  const before = { present: $('#present'), live: canLive && $('#live'), duel: $('#duel'), model: $('#model') }[hash.split('-')[0]], on = [...PARTS, 'ways'].includes(hash) ? 'ideas' : ['space', 'plan'].includes(hash) ? 'twin' : hash;
   const open = () => document.querySelector('dialog[open]') || db.observations.length || welcome.showModal();
   if (before) before.addEventListener('close', () => setTimeout(open, 300), { once: true });
   else if (Object.hasOwn(pages, on) && on !== 'dashboard') waiting = { on, then: open };
@@ -2896,8 +2901,9 @@ else if (!stored) {
   $('#welcome-demo').onclick = async () => { welcome.close(); await loadDemo(); setTimeout(startTour, 250); };
 }
 if (hash === 'live' && canLive) openLive(ai); // from the website
+if (hash === 'duel') openDuel(ai);
 // The same links while the app is open, pasted or from the menu of its icon (manifest.webmanifest). Closing what a link
 // opened takes the link out of the address: it can then be followed again.
 addEventListener('hashchange', () => location.hash && !history.state && location.reload()); // with a state it is a step of address()
-for (const id of ['#present', '#live', '#model']) $(id).addEventListener('close', () => $('#present').open || address());
+for (const id of ['#present', '#live', '#duel', '#model']) $(id).addEventListener('close', () => $('#present').open || address());
 $('#present').addEventListener('close', () => { if (current === 'twin') render(); }); // its slides have borrowed the picture

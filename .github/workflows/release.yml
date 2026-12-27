@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
+        env: { ONNXRUNTIME_NODE_INSTALL: skip } # its files for graphics cards come from another server, and a release once failed because that one did not answer
       - run: npm test
       - run: npm run prepare-model
       - run: npm run build:web

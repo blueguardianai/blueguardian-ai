@@ -1,0 +1,26 @@
+Photos of "You or the AI?", all from Open Images (Flickr), CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/):
+6c2df42b38dc6eee  "walking after you" by -gm-, https://www.flickr.com/photos/giamnarco/14881305912
+f5103693e5fe838c  "Carlsbad Beach" by vicki watkins, https://www.flickr.com/photos/jakesmome/2299849504
+d4a54f82891e74da  "Manowar Cove" by jayhem, https://www.flickr.com/photos/jayhem/208474535
+26062053361f57cb  "Calaguas" by Allan Ascaño, https://www.flickr.com/photos/allan_the_colorblind/8763464643
+ec65ce7333142f81  "Sapphire Beach, St. Thomas" by Skellig2008, https://www.flickr.com/photos/15546071@N04/3487860166
+babd8f77382cb247  "Footprints (Claveria, Cagayan)" by Shubert Ciencia, https://www.flickr.com/photos/bigberto/1722680391
+41ccb8593dc0eba5  "Untitled" by Hillary Daniels, https://www.flickr.com/photos/51763198@N00/12140848366
+7a0068e4a418c102  "trash from the recent hurricane" by Mario Bollini, https://www.flickr.com/photos/mesaba/5030416407
+2f569b53bb094a75  "mar de plástico" by Laboratorio Enmovimiento, https://www.flickr.com/photos/26630539@N04/2588494260
+a20173500486dc6d  "Plastic bottles and garbage on the bank of a river" by Horia Varlan, https://www.flickr.com/photos/horiavarlan/4290848934
+5638946960b950da  "one too many" by cea +, https://www.flickr.com/photos/centralasian/5467266885
+f13b7106f53aac99  "The filth that accumulates at at a derelict office site." by robertsharp, https://www.flickr.com/photos/robertsharp59/10363731856
+e1f5846a166181ce  "Compostmodern Build Day" by Colin Mutchler, https://www.flickr.com/photos/activefree/5352640378
+25513b062bd77087  "Soggy Junk" by Bart Everson, https://www.flickr.com/photos/editor/47531021
+501727520e6af47d  "Local pride" by Timothy Krause, https://www.flickr.com/photos/timothykrause/7687600294
+d7496311b72ed28d  "ZAPATOvelcro" by volante bb, https://www.flickr.com/photos/vacunovolante/4031495573
+324d956f459c8752  "surfin usa" by Nadya Peek, https://www.flickr.com/photos/nadya/4774316995
+35b694048bae8555  "Door" by Timothy Krause, https://www.flickr.com/photos/timothykrause/8197298349
+b46acca234769e07  "Mussel on the beach" by Renke Lühken, https://www.flickr.com/photos/105811994@N02/10346940905
+386f741f5848ef33  "Weeds by the shore" by Selena N. B. H., https://www.flickr.com/photos/moonlightbulb/8711978161
+a08114ead7d63931  "Knot a Drift" by USFWSmidwest, https://www.flickr.com/photos/usfwsmidwest/22154640231
+33e0d8e3e557d9cc  "Some fucus" by Isaac Wedin, https://www.flickr.com/photos/izik/3576290190
+4bf2b0e46a972d3a  "Lido di Venezia beach" by Michela Simoncini, https://www.flickr.com/photos/comunicati/6754096355
+b0f3cfc35e5d69fc  "seaweed" by Neil H, https://www.flickr.com/photos/neilghamilton/16382605012
+Cut to 4:3 and made smaller. What they show, and the list itself: scripts/duel.json.

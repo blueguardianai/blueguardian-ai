@@ -174,7 +174,8 @@
 
     <section id="ai" class="page">
       <header class="head"><div><h1>BlueVision AI</h1><p class="hint" data-t="aiHint"></p></div>
-        <button type="button" class="btn primary big" id="live-open"><svg class="i"><use href="#i-camera"/></svg><span data-t="liveOpen"></span></button></header>
+        <div class="row"><button type="button" class="btn big" id="duel-open"><svg class="i"><use href="#i-compare"/></svg><span data-t="duel"></span></button>
+          <button type="button" class="btn primary big" id="live-open"><svg class="i"><use href="#i-camera"/></svg><span data-t="liveOpen"></span></button></div></header>
       <div class="ai-top">
         <div class="card quick" id="quick">
           <div>
@@ -404,6 +405,7 @@
       <ol id="present-list" data-t-aria-label="prAll" hidden></ol></footer>
   </dialog>
   <div id="slides"></div>
+  <dialog id="duel" class="sheet" aria-labelledby="duel-title"><div id="duel-body"></div></dialog>
   <dialog id="why" class="sheet" aria-labelledby="why-title"><div id="why-body"></div></dialog>
   <dialog id="model" class="sheet" aria-labelledby="model-title"><div id="model-body"></div></dialog>
   <dialog id="kit" class="sheet" aria-labelledby="kit-title"><div id="kit-body"></div></dialog>
